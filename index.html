@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
 <header><div class="wrap">
@@ -16,83 +16,302 @@
 </div></header>
 
 <div class="drawer" id="drawer"><nav>
-  <a href="#home">Home</a><a href="#inventory">Product catalogue</a><a href="#tabletops">Tabletops</a><a href="#inspiration">Inspiration</a><a href="#process">Process</a><a href="#production">Production</a><a href="#about">About</a><a href="#faq">FAQ</a><a href="#inquiries">My inquiries</a><a href="#samples">Request samples</a>
+  <a href="#home">Home</a><a href="#inventory">Product catalogue</a><a href="#cases">Client cases</a><a href="#production">Production</a><a href="#about">About</a><a href="#inquiry">Inquiry</a>
 </nav></div>
 
 <main class="wrap">
 
 <!-- 1 HOME -->
 <section class="view" id="home">
-  <div class="hero">
-    <div class="hero-stage">
-      <h1 class="hero-opening"><span>Your inspiration,</span><span>Extraordinary Stone</span></h1>
-    <section class="hero-carousel" aria-label="Explore SlabMatch" aria-roledescription="carousel">
-      <div class="hero-slides" aria-hidden="true">
-        <div class="hero-slide dine is-active" data-title="Marble top tables" data-href="#tabletops"></div>
-        <div class="hero-slide team" data-title="Fabrication techniques" data-href="#production" hidden></div>
-        <div class="hero-slide room" data-title="Case study" data-href="#inspiration" hidden></div>
-      </div>
-      <div class="hero-navigation">
-        <a class="hero-caption" data-hero-link href="#tabletops">Marble top tables →</a>
-        <div class="hero-controls" aria-label="Slideshow controls">
-          <button type="button" data-hero-prev aria-label="Previous slide">←</button>
-          <span data-hero-count aria-label="Slide 1 of 3">01 / 03</span>
-          <button type="button" data-hero-next aria-label="Next slide">→</button>
-          <button type="button" data-hero-pause aria-label="Pause slideshow" aria-pressed="false">Pause</button>
+  <!-- SECTION 1: 4-SLIDE HERO CAROUSEL -->
+  <section class="hero-banner" aria-label="Featured highlights" aria-roledescription="carousel">
+    <div class="hc-notice" role="note">
+      <p>Our team will inform you about the <strong>availability of the slabs</strong>.</p>
+    </div>
+    <div class="hc-slides">
+      <!-- SLIDE 1: INTRODUCTION -->
+      <article class="hc-slide is-active" data-hc-slide="0" aria-hidden="false">
+        <div class="hc-media" style="background-image:url('hero-intro.jpg')"></div>
+        <div class="hc-scrim" aria-hidden="true"></div>
+        <div class="hc-content">
+          <h1 class="hc-title">Photo to real marble.</h1>
+          <ol class="hc-diagram hc-d3" aria-label="How SlabMatch works in 3 steps">
+            <li>
+              <span class="hc-node-idx">01</span>
+              <b>Send a photo</b>
+              <small>Room or stone reference</small>
+            </li>
+            <li>
+              <span class="hc-node-idx">02</span>
+              <b>On-site match</b>
+              <small>Inspected in person</small>
+            </li>
+            <li>
+              <span class="hc-node-idx">03</span>
+              <b>QC &amp; export</b>
+              <small>Shipped to your site</small>
+            </li>
+          </ol>
+        </div>
+      </article>
+
+      <!-- SLIDE 2: FABRICATION VIDEO -->
+      <article class="hc-slide" data-hc-slide="1" aria-hidden="true">
+        <div class="hc-media hc-media-video" style="background-image:url('hero-fabrication.jpg')"></div>
+        <video class="hc-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate" poster="hero-fabrication.jpg" aria-hidden="true">
+          <source src="fabrication-process.mp4" type="video/mp4">
+        </video>
+        <div class="hc-scrim" aria-hidden="true"></div>
+        <div class="hc-content">
+          <h2 class="hc-title">From raw block to finished slab.</h2>
+          <ol class="hc-diagram hc-d4" aria-label="4-stage fabrication process">
+            <li>
+              <span class="hc-node-idx">01</span>
+              <b>Scan</b>
+              <small>Digital layout</small>
+            </li>
+            <li>
+              <span class="hc-node-idx">02</span>
+              <b>Cut</b>
+              <small>Site sizing</small>
+            </li>
+            <li>
+              <span class="hc-node-idx">03</span>
+              <b>Dry-lay</b>
+              <small>Video QC</small>
+            </li>
+            <li>
+              <span class="hc-node-idx">04</span>
+              <b>Pack</b>
+              <small>Export crate</small>
+            </li>
+          </ol>
+        </div>
+      </article>
+
+      <!-- SLIDE 3: CLIENT CASES -->
+      <article class="hc-slide" data-hc-slide="2" aria-hidden="true">
+        <div class="hc-media" style="background-image:url('hero-cases.jpg')"></div>
+        <div class="hc-scrim" aria-hidden="true"></div>
+        <div class="hc-content">
+          <h2 class="hc-title">Supplied for real spaces.</h2>
+          <div class="hc-spec-row" aria-label="Project applications">
+            <div><b>Villas</b><small>Feature walls</small></div>
+            <div><b>Dining</b><small>Custom tops</small></div>
+            <div><b>Commercial</b><small>Lounges &amp; floors</small></div>
+          </div>
+          <div class="hc-actions">
+            <a class="btn" href="#cases">View client cases →</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- SLIDE 4: PRODUCT CATALOGUE -->
+      <article class="hc-slide" data-hc-slide="3" aria-hidden="true">
+        <div class="hc-media" style="background-image:url('hero-catalog.jpg')"></div>
+        <div class="hc-scrim" aria-hidden="true"></div>
+        <div class="hc-content">
+          <h2 class="hc-title">Browse available slabs.</h2>
+          <div class="hc-board-row" aria-label="Stone material summary">
+            <div class="hc-chips-board" aria-hidden="true">
+              <span class="cal" title="Calacatta Gold"></span>
+              <span class="trav" title="Ivory Travertine"></span>
+              <span class="grey" title="Pietra Grey"></span>
+              <span class="verde" title="Verde Alpi"></span>
+              <span class="nero" title="Nero Marquina"></span>
+            </div>
+            <div class="hc-board-meta">
+              <span><b>10+</b> stones</span>
+              <span><b>20 mm</b> slabs</span>
+              <span><b>Free</b> samples</span>
+            </div>
+          </div>
+          <div class="hc-actions">
+            <a class="btn" href="#inventory">View product catalogue →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="hc-controls" aria-label="Hero slideshow controls">
+      <div class="hc-nav-inline">
+        <span data-hc-count aria-live="polite">01 of 04</span>
+        <div class="hc-nav-btns">
+          <button type="button" data-hc-prev aria-label="Previous slide">←</button>
+          <button type="button" data-hc-next aria-label="Next slide">→</button>
+          <button type="button" data-hc-pause aria-label="Pause slideshow" aria-pressed="false">Pause</button>
         </div>
       </div>
-    </section>
-    <div class="hero-copy" id="heroUpload">
-      <h2>Start with your inspiration.</h2>
-      <p class="lead">Match a photo to real marble, sourced on the ground in China.</p>
-      <div class="cta">
-        <button class="btn" id="pick">Upload photo ↑</button>
-        <button class="btn o" id="snap">Take photo</button>
+      <div class="hc-progress" role="tablist" aria-label="Choose a slide">
+        <button type="button" class="hc-prog is-active" data-hc-dot="0" role="tab" aria-selected="true" aria-label="Slide 1: Introduction"><span></span></button>
+        <button type="button" class="hc-prog" data-hc-dot="1" role="tab" aria-selected="false" aria-label="Slide 2: Fabrication process"><span></span></button>
+        <button type="button" class="hc-prog" data-hc-dot="2" role="tab" aria-selected="false" aria-label="Slide 3: Client cases"><span></span></button>
+        <button type="button" class="hc-prog" data-hc-dot="3" role="tab" aria-selected="false" aria-label="Slide 4: Product catalogue"><span></span></button>
       </div>
-      <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
-      <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-      <p class="drop mu sm" id="drop">or drop a photo here · max 20 MB</p>
-      <button class="lnk" data-demo>Try demo preview →</button>
-      <p class="sm mu mt2">Private. No sign-up.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 2: PHOTO MATCH (PREVIOUS HERO SECTION) -->
+  <div class="hero">
+    <div class="hero-stage">
+      <h2 class="hero-opening"><span>Your inspiration,</span><span>Extraordinary Stone</span></h2>
+      <div class="hero-carousel" aria-hidden="true">
+        <div class="hero-slides">
+          <div class="hero-slide dine is-active"></div>
+        </div>
+      </div>
+      <div class="hero-copy" id="heroUpload">
+        <h2>Match a photo to marble.</h2>
+        <div class="hero-mini-flow" aria-label="Photo match steps">
+          <span><b>01</b> Upload</span><i>→</i><span><b>02</b> Match</span><i>→</i><span><b>03</b> On-site QC</span>
+        </div>
+        <div class="cta">
+          <button class="btn" id="pick">Upload photo ↑</button>
+          <button class="btn o" id="snap">Take photo</button>
+        </div>
+        <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+        <p class="drop mu sm" id="drop">or drop a photo here · max 20 MB</p>
+        <button class="lnk" data-demo>Try demo preview →</button>
+        <p class="sm mu mt2">Private. No sign-up.</p>
+      </div>
     </div>
   </div>
-  </div>
-  <h2 class="mt">From inspiration to inquiry.</h2>
-<ol class="sm-process" aria-label="How SlabMatch works"><li><div class="sm-step-top"><span>01</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5"/></svg></div><h3>Upload your inspiration photo</h3><p>Start with an interior or stone reference.</p><button class="lnk" data-upload>Choose a clear photo →</button></li><li><div class="sm-step-top"><span>02</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="12" height="15"/><path d="M8 7h12v14H8"/></svg></div><h3>Explore matching stone materials</h3><p>Browse preliminary matches by color and veining.</p><button class="lnk" data-go="inventory">Explore the inventory →</button></li><li><div class="sm-step-top"><span>03</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 5h16v14H4zM8 12l3 3 6-7"/></svg></div><h3>Select your preferred slabs</h3><p>Compare dimensions, material, and finish.</p><button class="lnk" data-compare-link>Compare slab dimensions →</button></li><li><div class="sm-step-top"><span>04</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 12h7"/></svg></div><h3>Submit your project inquiry</h3><p>Share sizes, finish, and your timeline.</p><button class="lnk" data-go="inquiry">Start your inquiry →</button></li></ol><h2 class="mt">Why SlabMatch</h2>
-<div class="sm-proof sm-atlas">
- <div class="sm-stone-art" aria-hidden="true"><svg viewBox="0 0 400 380" fill="none"><defs><pattern id="stoneHatch" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0v7" stroke="#bfa066" stroke-opacity=".22"/></pattern></defs>
- <g class="sm-slab-layer sm-layer-1"><path d="M94 28h220v164H94z" fill="#262216"/><path d="M94 28h220v164H94z" fill="url(#stoneHatch)"/></g>
- <g class="sm-slab-layer sm-layer-2"><path d="M45 125h136v209H45z" fill="#655236" stroke="#bfa066" stroke-opacity=".5"/><path d="M47 246l47-25 36 8 50-19" stroke="#17140e" stroke-opacity=".35"/></g>
- <g class="sm-slab-layer sm-layer-3"><path d="M139 88h132v188H139z" fill="#ac8d57" stroke="#bfa066" stroke-opacity=".5"/><path d="M139 88h132v188H139z" fill="url(#stoneHatch)"/><path d="M172 89l23 58-18 53 39 75" stroke="#17140e" stroke-opacity=".35"/></g>
- <g class="sm-slab-layer sm-layer-4"><path d="M247 176h109v84H247z" fill="#433a2a" stroke="#bfa066" stroke-opacity=".5"/></g>
- </svg></div>
- <article class="sm-callout sm-callout-top"><div class="sm-callout-copy"><h3>Human review</h3><p>Your preliminary shortlist, checked within 24 hours.</p></div><b class="sm-editorial-number" aria-label="24 hours"><span aria-hidden="true">24</span><small aria-hidden="true">h</small></b></article>
- <article class="sm-callout sm-callout-left"><b class="sm-editorial-word">By hand.</b><h3>Selected for your project</h3><p>Every shortlisted slab is checked by our team.</p></article>
- <article class="sm-callout sm-callout-right"><b class="sm-editorial-word">On site.</b><h3>On the ground in China</h3><p>Quarries, markets, and materials sourced beyond stock.</p></article>
- <article class="sm-callout sm-callout-bottom"><b class="sm-editorial-word">To you.</b><div class="sm-callout-copy"><h3>QC through export</h3><p>Dry-lay, inspection, packing, documents, and shipping assistance.</p></div></article>
-</div>
-  <h2 class="mt">Made for your project</h2>
-  <div class="ig-tiles t4">
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/></svg></span><div><h3>Architects</h3></div></div>
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg></span><div><h3>Designers</h3></div></div>
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M14 9h5v12M8 8h3M8 12h3M8 16h3M3 21h18"/></svg></span><div><h3>Builders</h3></div></div>
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5M10 21v-6h4v6"/></svg></span><div><h3>Homeowners</h3></div></div>
-  </div>
-  <p class="note">Villa and commercial projects abroad.</p>
-  <div class="g3 mt2">
-    <a class="card" href="#inventory"><h3>Product catalogue</h3><span class="lnk sm">Types, colors, pricing →</span></a>
-    <a class="card" href="#tabletops"><h3>Affordable tabletops</h3><span class="lnk sm">Remnants and bases →</span></a>
-    <a class="card" href="#samples"><h3>Request marble samples</h3><span class="lnk sm">Free samples →</span></a>
-  </div>
-  <div class="home-path-footer">
-    <p class="note">Matches are preliminary. Our team confirms every slab.</p>
-    <a class="lnk" href="#process">See the process →</a>
-  </div>
+
+  <!-- SECTION 3: ABOUT US SUMMARY -->
+  <section class="sm-about-brief mt" aria-labelledby="home-about-title">
+    <div class="sm-about-grid">
+      <div class="img team sm-about-img" role="img" aria-label="SlabMatch team inspecting natural marble slabs"></div>
+      <div class="sm-about-body">
+        <h2 id="home-about-title">Direct stone sourcing.</h2>
+        <p class="mu">We source, inspect, and export natural marble directly from quarries and stone markets.</p>
+        <a class="lnk mt2" href="#about">More about us →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: HOW IT WORKS (BORDERLESS SWISS EDITORIAL LIST) -->
+  <section class="sm-flow-section mt" aria-labelledby="home-flow-title">
+    <div class="sm-flow-wrap">
+      <div class="sm-flow-intro">
+        <h2 id="home-flow-title">From inspiration to inquiry.</h2>
+        <p class="mu">Start with a reference photo or browse our slabs. Our team confirms every piece in person.</p>
+      </div>
+      <ol class="sm-flow-list" aria-label="How SlabMatch works">
+        <li>
+          <button type="button" class="sm-flow-row" data-upload>
+            <span class="sm-flow-num">01</span>
+            <span class="sm-flow-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </span>
+            <span class="sm-flow-copy">
+              <b>Upload photo</b>
+              <small>Room or stone reference</small>
+            </span>
+            <span class="sm-flow-go" aria-hidden="true">→</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sm-flow-row" data-go="inventory">
+            <span class="sm-flow-num">02</span>
+            <span class="sm-flow-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </span>
+            <span class="sm-flow-copy">
+              <b>Match stone</b>
+              <small>Preview similar slabs</small>
+            </span>
+            <span class="sm-flow-go" aria-hidden="true">→</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sm-flow-row" data-compare-link>
+            <span class="sm-flow-num">03</span>
+            <span class="sm-flow-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+            </span>
+            <span class="sm-flow-copy">
+              <b>Select slabs</b>
+              <small>Check size &amp; specs</small>
+            </span>
+            <span class="sm-flow-go" aria-hidden="true">→</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sm-flow-row" data-go="inquiry">
+            <span class="sm-flow-num">04</span>
+            <span class="sm-flow-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </span>
+            <span class="sm-flow-copy">
+              <b>Send inquiry</b>
+              <small>Confirmed by our team</small>
+            </span>
+            <span class="sm-flow-go" aria-hidden="true">→</span>
+          </button>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PRODUCT CATALOGUE MARQUEE (10 CARDS, CONTINUOUS AUTO-SCROLL) -->
+  <section class="sm-prod-band mt" aria-labelledby="home-prod-title">
+    <div class="sm-prod-head">
+      <div>
+        <h2 id="home-prod-title">Selected marble &amp; travertine.</h2>
+      </div>
+      <a class="lnk" href="#inventory">View full catalogue →</a>
+    </div>
+    <div class="sm-marquee-viewport" aria-label="Scrolling product catalogue">
+      <div class="sm-marquee-track" id="homeProdTrack"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: AUDIENCE (BORDERLESS ARCHITECTURAL GRID) -->
+  <section class="sm-aud-section mt" aria-labelledby="home-aud-title">
+    <div class="sm-aud-head">
+      <div>
+        <h2 id="home-aud-title">Made for your project.</h2>
+      </div>
+      <p class="sm mu">Villa and commercial projects worldwide.</p>
+    </div>
+    <ul class="sm-aud-grid">
+      <li>
+        <span class="sm-aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"><path d="M12 3l7 17M12 3L5 20M8 14h8"/></svg></span>
+        <h3>Architects</h3>
+        <p>Slab matching to drawings</p>
+      </li>
+      <li>
+        <span class="sm-aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="16" height="7"/></svg></span>
+        <h3>Designers</h3>
+        <p>Veining &amp; finish curation</p>
+      </li>
+      <li>
+        <span class="sm-aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"><path d="M4 20h16M6 20V8l6-4 6 4v12M10 20v-5h4v5"/></svg></span>
+        <h3>Builders</h3>
+        <p>Cut to size &amp; export ready</p>
+      </li>
+      <li>
+        <span class="sm-aud-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"><path d="M3 11l9-7 9 7"/><path d="M6 10v10h12V10"/></svg></span>
+        <h3>Homeowners</h3>
+        <p>Direct villa stone sourcing</p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- SECTION 7: TOP 4 FAQ BEFORE FOOTER -->
+  <section class="sm-home-faq mt" aria-labelledby="home-faq-title">
+    <div class="sm-sec-head">
+      <div>
+        <h2 id="home-faq-title">Key questions, answered.</h2>
+      </div>
+    </div>
+    <div id="homeFaqList"></div>
+  </section>
 </section>
 
 <!-- 2 REVIEW -->
 <section class="view" id="review">
-  <p class="eb">PHOTO MATCH / REVIEW PHOTO</p>
   <h1>A clear photo. A closer match.</h1>
   <p class="lead">Check your photo before matching.</p>
   <div class="steps"><span class="on">01 Upload photo</span><span>02 Match results</span><span>03 Inquiry</span></div>
@@ -112,14 +331,13 @@
 
 <!-- 3 RESULTS -->
 <section class="view" id="results">
-  <p class="eb">PHOTO MATCH / MATCH RESULTS</p>
   <h1>Your material options.</h1>
   <p class="lead">Pick a material to view or inquire.</p>
-  <div class="steps"><span>1 Upload photo</span><span class="on">2 Match results</span><span>3 Inquiry</span></div>
+  <div class="steps"><span>01 Upload photo</span><span class="on">02 Match results</span><span>03 Inquiry</span></div>
   <div class="split s24">
     <div class="card"><h3>Your photo</h3><div class="img kit mt2" id="resBox" style="aspect-ratio:1.45/1"></div>
       <p class="mt2 sm"><b>Identified surface</b></p><p class="gold sm">Kitchen countertop</p>
-      <p class="sm mu mt2">Dominant colors: ivory, sand, taupe</p>
+      <p class="sm mu mt2">Dominant tones: ivory, sand, taupe</p>
       <button class="btn o s mt2" data-go="review">Change photo</button></div>
     <div>
       <p class="sm" style="margin-bottom:8px"><b>4 similar materials</b> <span class="mu">· Visual similarity</span></p>
@@ -132,53 +350,83 @@
 
 <!-- 4 INVENTORY -->
 <section class="view" id="inventory">
-  <p class="eb">SLABMATCH / INVENTORY</p>
-  <h1>Find a slab for your space.</h1>
-  <p class="lead">Compare specs and check availability.</p>
-  <input id="q" type="search" placeholder="Search material name or slab code…" aria-label="Search">
-  <p class="note" id="invCount"></p>
-  <div class="g4" id="invGrid"></div>
-  <h2 class="mt">Sourced marble collection</h2>
-  <p class="lead" style="margin-bottom:16px">Six more stones from our network.</p>
-  <div class="g4" id="srcGrid"></div>
-  <p class="note">Sample prices only. Final pricing confirmed at the yard.</p>
-</section>
-
-<!-- 5 DETAIL -->
-<section class="view" id="detail">
-  <p class="eb" id="dCrumb"></p>
-  <div class="split eq">
-    <div class="img" id="dImg" style="aspect-ratio:1.55/1"></div>
-    <div class="card">
-      <span class="tag" style="position:static;display:inline-block;margin-bottom:12px">Available · 1 slab</span>
-      <h1 id="dName" style="font-size:30px"></h1>
-      <p class="sm mu" id="dCode"></p>
-      <p class="mu mt2" id="dDesc"></p>
-      <div class="mt2" id="dSpec"></div>
-      <div class="mt2"><button class="btn w" id="dAdd">+ Add to inquiry</button></div>
-      <div class="mt2"><button class="btn o w" data-sample-current>Request this sample →</button></div><div class="mt2"><button class="btn o w" id="dDl">Download specifications</button></div>
+  <div class="cat-topbar">
+    <div class="cat-top-left">
+      <h1>Stone collection</h1>
+    </div>
+    <div class="cat-top-right">
+      <input id="q" type="search" placeholder="Search stone…" aria-label="Search stone">
+      <div class="cat-nav">
+        <button type="button" id="catPrev" aria-label="Previous page">←</button>
+        <button type="button" id="catNext" aria-label="Next page">→</button>
+      </div>
     </div>
   </div>
 
-  <h2 class="mt">Material details</h2>
-  <div class="ig-tiles">
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5M10 21v-6h4v6"/></svg></span><div><h3>Recommended uses</h3><p>Accent walls, floors, countertops.</p></div></div>
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg></span><div><h3>Everyday care</h3><p>pH-neutral cleaner, soft cloth.</p></div></div>
-    <div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></span><div><h3>Every slab is unique</h3><p>Colors and veining vary. Request a sample.</p></div></div>
+  <div class="cat-pages" id="invGrid" tabindex="0" role="region" aria-label="Swipeable product card grid"></div>
+
+  <div class="cat-bottom">
+    <span class="cat-hint">Swipe right to discover more →</span>
   </div>
-  <p class="note">Photos are for inspiration. Availability confirmed on inquiry.</p>
 </section>
 
 <!-- 6 INQUIRY -->
-<section class="view" id="inquiry"><p class="eb">SLABMATCH / INQUIRY</p><h1>Discuss your project</h1><p class="lead">Send your selection directly to our team.</p><div class="card contact-request">
-  <h2 class="contact-request-title">Selected material</h2>
-  <div data-contact-summary></div>
-  <div class="contact-request-row"><label>Quantity required<select data-contact-qty aria-label="Quantity required"><option value="1">1 slab</option><option value="2">2 slabs</option><option value="3">3 slabs</option><option value="4">4 slabs</option><option value="5">5 slabs</option></select></label></div>
-  <div class="contact-request-row"><span>Estimated slab area</span><strong data-contact-area></strong></div>
-  <label class="contact-request-consent"><input type="checkbox" data-contact-consent required><span>I agree to the Privacy Policy and to be contacted.</span></label>
-  <div class="contact-request-actions"><a class="btn" data-contact-wa target="_blank" rel="noopener">Send to WhatsApp →</a><a class="btn o" data-contact-email>Send to Email →</a></div>
-</div><p class="note">WhatsApp opens a prepared message. Select our contact to send it.</p><a class="lnk mt2" href="#inventory">Choose from the product catalogue →</a><div hidden class="legacy-form">
-  <p class="eb">INQUIRY / PROJECT DETAILS</p>
+<section class="view" id="inquiry">
+  <div class="inq-head">
+    <div class="inq-head-main">
+      <h1>Discuss your project.</h1>
+    </div>
+    <p class="lead">Send your material selection directly to our team.</p>
+  </div>
+  <div class="inq-grid">
+    <div class="inq-material">
+      <div class="inq-section-bar">
+        <span class="inq-label">Selected material</span>
+        <a class="lnk sm" href="#inventory">Change stone →</a>
+      </div>
+      <div class="inq-summary" data-contact-summary></div>
+    </div>
+    <div class="inq-panel contact-request">
+      <div class="inq-section-bar">
+        <span class="inq-label">Specification</span>
+      </div>
+      <div class="inq-row">
+        <div class="inq-row-label">
+          <label for="inqQty">Quantity required</label>
+          <span class="inq-sub">Enter any number of slabs</span>
+        </div>
+        <div class="inq-qty-wrap">
+          <div class="inq-qty-box">
+            <button type="button" class="inq-step" data-qty-dec aria-label="Decrease quantity">−</button>
+            <input id="inqQty" class="inq-qty-input" type="number" min="1" max="9999" step="1" inputmode="numeric" value="1" data-contact-qty aria-label="Quantity required">
+            <button type="button" class="inq-step" data-qty-inc aria-label="Increase quantity">+</button>
+          </div>
+          <span class="inq-unit" data-qty-unit>slab</span>
+        </div>
+      </div>
+      <div class="inq-row">
+        <div class="inq-row-label">
+          <span>Estimated slab area</span>
+        </div>
+        <strong class="inq-area" data-contact-area></strong>
+      </div>
+      <div class="inq-row inq-row-note">
+        <label class="inq-note-label" for="inqNote">Project note <span class="inq-opt">(optional)</span></label>
+        <input id="inqNote" class="inq-note-input" type="text" data-contact-note placeholder="City, application, or timeline" autocomplete="off">
+      </div>
+      <label class="contact-request-consent inq-consent">
+        <input type="checkbox" data-contact-consent required>
+        <span>I agree to the Privacy Policy and to be contacted.</span>
+      </label>
+      <div class="inq-actions">
+        <a class="btn" data-contact-wa target="_blank" rel="noopener">Send to WhatsApp →</a>
+        <a class="btn o" data-contact-email>Send to Email →</a>
+      </div>
+      <p class="inq-note">Opens a prepared message with your selected stone and slab quantity.</p>
+    </div>
+  </div>
+  <div hidden class="legacy-form">
+  <p class="eb">PROJECT DETAILS</p>
   <h1>Tell us about your project.</h1>
   <p class="lead">We’ll confirm pricing and availability.</p>
   <div class="split w2">
@@ -223,7 +471,7 @@
   <div class="card">
     <div class="bar kv"><b id="sNo"></b><span id="sDate"></span></div>
     <div class="mat mt2"><div class="thumb" id="sThumb" style="width:82px;height:72px"></div><div><b id="sName"></b><p class="sm mu" id="sInfo"></p></div></div>
-    <p class="sm"><b>Your inquiry journey</b><br><span class="gold">✓ Inquiry sent</span> — 2 Team review — 3 We’ll contact you</p>
+    <p class="sm"><b>Your inquiry journey</b><br><span class="gold">✓ Inquiry sent</span> · 2 Team review · 3 We’ll contact you</p>
   </div>
   <p class="sm mu" style="margin-bottom:20px">A copy was sent to <span id="sMail"></span>.</p>
   <div class="cta" style="justify-content:center"><a class="btn" href="#inventory">Explore inventory →</a><a class="btn o" href="#home">Match another photo</a></div>
@@ -232,12 +480,12 @@
 
 <!-- 8 MY INQUIRIES -->
 <section class="view" id="inquiries">
-  <div class="bar" style="align-items:flex-start"><div><p class="eb">YOUR PROJECTS / INQUIRIES</p><h1>My inquiries</h1><p class="mu" style="margin:0">Your material choices in one place.</p></div><a class="btn" href="#inventory">Start a new inquiry +</a></div>
+  <div class="bar" style="align-items:flex-start"><div><h1>My inquiries.</h1><p class="lead" style="margin:0">Your material choices in one place.</p></div><a class="btn" href="#inventory">Start a new inquiry +</a></div>
   <div class="card mt2" style="padding:18px 22px"><p>Saved on this device only.</p></div>
   <h3 id="inqHead" style="font-size:18px;margin:28px 0 12px"></h3>
   <div class="g2 inq">
     <div id="inqList"></div>
-    <div class="card"><h3>Your next step</h3><p class="mt2">We follow up within 24 hours. Quote your inquiry number.</p><a class="btn s mt2" href="#about">Talk to our team →</a></div>
+    <div class="card"><h3>Your next step</h3><p class="mt2">Our team reviews every selection and confirms pricing directly.</p><a class="btn s mt2" href="#inquiry">Start an inquiry →</a></div>
   </div>
   <h2 class="mt">What happens next?</h2>
   <div class="ig-flow">
@@ -249,50 +497,97 @@
 
 <!-- 9 INQUIRY DETAIL -->
 <section class="view" id="idetail">
-  <p class="eb" id="xCrumb"></p>
+  <p class="sm mu" id="xCrumb"></p>
   <h1>Your project, in detail.</h1>
   <p class="lead" id="xSub"></p>
   <div class="split eq">
     <div class="img kit" id="xImg" style="aspect-ratio:1.55/1"></div>
     <div class="card">
       <h2 id="xName"></h2><p class="sm mu" id="xSpec"></p>
-      <p class="eb mt2">PROJECT</p><p id="xProj"></p>
-      <p class="eb mt2">QUANTITY &amp; TIMELINE</p><p id="xQty"></p>
-      <div class="cta mt2"><a class="btn s" style="background:#25895e;border-color:#25895e;color:#fff" href="https://wa.me/" target="_blank" rel="noopener">WhatsApp</a><a class="btn s" style="background:#3f5a94;border-color:#3f5a94;color:#fff" href="mailto:hello@slabmatch.com">Email our team</a></div>
+      <p class="sm mu mt2">Project</p><p id="xProj"></p>
+      <p class="sm mu mt2">Quantity &amp; timeline</p><p id="xQty"></p>
+      <div class="cta mt2"><a class="btn s" href="https://wa.me/" target="_blank" rel="noopener">WhatsApp →</a><a class="btn o s" href="mailto:hello@slabmatch.com">Email our team →</a></div>
     </div>
   </div>
   <div class="card mt2"><h3>Your notes</h3><p id="xMsg"></p></div>
   <h2 class="mt">Matching slabs</h2>
   <p class="lead" style="margin-bottom:16px">Preliminary options, confirmed by our team.</p>
   <div class="g3" id="xMatch"></div>
-  <a class="lnk mt2" href="#inventory">Browse the full inventory →</a>
+  <a class="lnk mt2" href="#inventory">Browse the full catalogue →</a>
 </section>
 
 <!-- 10 SAMPLES -->
-<section class="view" id="samples"><p class="eb">SLABMATCH / SAMPLE</p><h1>Request a sample</h1><p class="lead">Send your selection directly to our team.</p><div class="card contact-request">
-  <h2 class="contact-request-title">Selected material</h2>
-  <div data-contact-summary></div>
-  <div class="contact-request-row"><label>Quantity required<select data-contact-qty aria-label="Quantity required"><option value="1">1 slab</option><option value="2">2 slabs</option><option value="3">3 slabs</option><option value="4">4 slabs</option><option value="5">5 slabs</option></select></label></div>
-  <div class="contact-request-row"><span>Estimated slab area</span><strong data-contact-area></strong></div>
-  <label class="contact-request-consent"><input type="checkbox" data-contact-consent required><span>I agree to the Privacy Policy and to be contacted.</span></label>
-  <div class="contact-request-actions"><a class="btn" data-contact-wa target="_blank" rel="noopener">Send to WhatsApp →</a><a class="btn o" data-contact-email>Send to Email →</a></div>
-</div><p class="note">WhatsApp opens a prepared message. Select our contact to send it.</p><a class="lnk mt2" href="#inventory">Choose from the product catalogue →</a><div hidden class="legacy-form">
-  <p class="eb">SAMPLES / REQUEST</p>
+<section class="view" id="samples">
+  <div class="inq-head">
+    <div class="inq-head-main">
+      <h1>Request a sample.</h1>
+    </div>
+    <p class="lead">Check stone veining and tone in person before ordering.</p>
+  </div>
+  <div class="inq-grid">
+    <div class="inq-material">
+      <div class="inq-section-bar">
+        <span class="inq-label">Selected material</span>
+        <a class="lnk sm" href="#inventory">Change stone →</a>
+      </div>
+      <div class="inq-summary" data-contact-summary></div>
+    </div>
+    <div class="inq-panel contact-request">
+      <div class="inq-section-bar">
+        <span class="inq-label">Specification</span>
+      </div>
+      <div class="inq-row">
+        <div class="inq-row-label">
+          <label for="sampQty">Estimated project quantity</label>
+          <span class="inq-sub">Enter any number of slabs</span>
+        </div>
+        <div class="inq-qty-wrap">
+          <div class="inq-qty-box">
+            <button type="button" class="inq-step" data-qty-dec aria-label="Decrease quantity">−</button>
+            <input id="sampQty" class="inq-qty-input" type="number" min="1" max="9999" step="1" inputmode="numeric" value="1" data-contact-qty aria-label="Quantity required">
+            <button type="button" class="inq-step" data-qty-inc aria-label="Increase quantity">+</button>
+          </div>
+          <span class="inq-unit" data-qty-unit>slab</span>
+        </div>
+      </div>
+      <div class="inq-row">
+        <div class="inq-row-label">
+          <span>Estimated slab area</span>
+        </div>
+        <strong class="inq-area" data-contact-area></strong>
+      </div>
+      <div class="inq-row inq-row-note">
+        <label class="inq-note-label" for="sampNote">Shipping city or note <span class="inq-opt">(optional)</span></label>
+        <input id="sampNote" class="inq-note-input" type="text" data-contact-note placeholder="Destination city or project details" autocomplete="off">
+      </div>
+      <label class="contact-request-consent inq-consent">
+        <input type="checkbox" data-contact-consent required>
+        <span>I agree to the Privacy Policy and to be contacted.</span>
+      </label>
+      <div class="inq-actions">
+        <a class="btn" data-contact-wa target="_blank" rel="noopener">Send to WhatsApp →</a>
+        <a class="btn o" data-contact-email>Send to Email →</a>
+      </div>
+      <p class="inq-note">Opens a prepared message with your selected stone and sample request.</p>
+    </div>
+  </div>
+  <div hidden class="legacy-form">
+  <p class="eb">SAMPLE REQUEST</p>
   <h1>Feel the stone. See the difference.</h1>
-  <p class="lead">Check color and veining first.</p>
+  <p class="lead">Check stone veining in person.</p>
   <div class="split eq">
     <form class="card" id="sform" novalidate>
       <h3>Tell us what you have in mind</h3>
       <div class="fg mt2">
-        <div><label>Name / company<input placeholder="Your name or company"></label></div>
+        <div><label>Name or company<input placeholder="Your name or company"></label></div>
         <div><label>You are inquiring as<select><option>Architect</option><option>Designer</option><option>Builder</option><option>Homeowner</option></select></label></div>
         <div class="full"><label>Stone or marble type of interest<input placeholder="e.g. Calacatta Gold"></label></div>
         <div><label>Project type<select><option>Villa living area</option><option>Commercial project</option><option>Kitchen</option></select></label></div>
-        <div><label>Destination country / city<input placeholder="Where to ship?"></label></div>
+        <div><label>Destination country &amp; city<input placeholder="Where to ship?"></label></div>
         <div><label>WhatsApp number<input id="swa" type="tel" placeholder="+65 9xxx xxxx"></label></div>
         <div><label>Email address<input id="sem" type="email" placeholder="you@example.com"></label></div>
         <p class="sm mu full" id="sHint" style="margin-top:-4px">Add at least one contact method.</p>
-        <div class="full"><label>Notes<textarea placeholder="Finish, sizes, quantity…"></textarea></label></div>
+        <div class="full"><label>Notes<textarea placeholder="Sizes, quantity, timeline…"></textarea></label></div>
       </div>
       <p class="sm mu" style="margin-bottom:12px">You agree to be contacted about your sample.</p>
       <button class="btn w" type="submit">Send sample request →</button>
@@ -304,104 +599,203 @@
   </div>
 </div></section>
 
-<!-- 11 TABLETOPS -->
-<section class="view" id="tabletops">
-  <p class="eb">COLLECTIONS / TABLETOPS</p>
-  <h1>A remarkable table. A considered price.</h1>
-  <p class="lead">Pre-cut marble remnants, matched to your size.</p>
-  <div class="img dine" style="aspect-ratio:3.8/1;margin-bottom:24px"></div>
-  <h2>Make more of beautiful stone.</h2>
-  <p class="lead">Pre-cut remnants at a lower price per top. We match your size and suggest a base.</p>
-  <h2>Choose your tabletop</h2>
-  <div class="flt" id="shapes"></div>
-  <div class="g4" id="topGrid"></div>
-  <div class="card mt2"><h3>Have a different size in mind?</h3><p>Send your size, shape, and finish. We’ll check remnants and bases.</p><a class="lnk sm mt2" href="#inquiry">Discuss your tabletop →</a></div>
-  <h2 class="mt">Complete it with a base</h2>
-  <p class="lead" style="margin-bottom:16px">Confirm size and load rating before ordering.</p>
-  <div class="g4" id="baseGrid"></div>
-  <p class="note">Sample data only. Confirm size, load rating, and price with the workshop.</p>
-  <div class="card bar"><div><h3>Let’s make the right match.</h3><p>Your stone, your size.</p></div><a class="btn" href="#inquiry">Start a tabletop inquiry →</a></div>
-</section>
-
-<!-- 12 INSPIRATION -->
-<section class="view" id="inspiration">
-  <p class="eb">INSPIRATION / PROJECT REFERENCES</p>
-  <h1>Stone that transforms a space.</h1>
-  <p class="lead">Residential and commercial applications.</p>
-  <div class="split f18">
-    <div class="img room" style="aspect-ratio:1.68/1"></div>
-    <div class="card" style="height:100%"><p class="eb">FEATURED APPLICATION</p><h2 style="font-size:28px">A statement in<br>natural stone.</h2><p>Bookmatched Calacatta Gold creates a continuous feature wall.</p><p class="sm mu mt2">Singapore · Residential reference</p><a class="lnk sm mt2" href="#samples">Source a similar look →</a></div>
+<!-- 12 CLIENT CASES -->
+<section class="view" id="cases">
+  <div class="cases-head">
+    <h1>Client projects.</h1>
+    <p class="lead">Residential and commercial stone projects.</p>
   </div>
-  <h2 class="mt">Explore the details</h2>
-  <div class="g3">
-    <div class="card"><div class="img room" style="aspect-ratio:2/1"></div><h3 class="mt2">Bookmatched feature wall</h3><p class="gold sm">Calacatta Gold</p><p class="sm">Living room · Singapore</p></div>
-    <div class="card"><div class="img rdine" style="aspect-ratio:2/1"></div><h3 class="mt2">Calacatta dining set</h3><p class="gold sm">Calacatta White</p><p class="sm">Apartment · Singapore</p></div>
-    <div class="card"><div class="img lounge" style="aspect-ratio:2/1"></div><h3 class="mt2">Marble lounge feature</h3><p class="gold sm">Calacatta Gold</p><p class="sm">Showroom lounge · Honed</p></div>
-  </div>
-  <p class="note">Sample references, not verified projects.</p>
-  <div class="card bar"><h3 style="margin:0">Have a space in mind?</h3><a class="lnk" href="#inquiry">Send us your reference →</a></div>
-</section>
-
-<!-- 13 PROCESS -->
-<section class="view" id="process">
-  <p class="eb">THE PROCESS / HOW IT WORKS</p>
-  <h1>From first photo to final shipment.</h1>
-  <p class="lead">End-to-end sourcing, with people behind every selection.</p>
-  <div class="card" style="margin-bottom:12px"><h3>Every slab is unique.</h3><p>Options are preliminary. We validate each piece in person.</p></div>
-  <div class="ig-flow n4" style="--n:4"><div class="ig-st"><b class="ig-num m">01</b><h3>Submit your inquiry</h3><p>Share a stone name or photo.</p></div><div class="ig-st"><b class="ig-num m">02</b><h3>Review preliminary options</h3><p>Browse a shortlist by name and look.</p></div><div class="ig-st"><b class="ig-num m">03</b><h3>Human review · 24 hours</h3><p>We inspect and confirm availability.</p></div><div class="ig-st"><b class="ig-num m">04</b><h3>Select &amp; source</h3><p>Review photos and pricing.</p></div><div class="ig-st"><b class="ig-num m">05</b><h3>Request a sample</h3><p>Free samples; you pay courier.</p></div><div class="ig-st"><b class="ig-num m">06</b><h3>QC &amp; dry lay</h3><p>Dry-lay with video before packing.</p></div><div class="ig-st"><b class="ig-num m">07</b><h3>Confirm payment</h3><p>Full payment before shipping.</p></div><div class="ig-st"><b class="ig-num m">08</b><h3>Fabricate &amp; export</h3><p>Production, packing, documents, shipping.</p></div></div>
-  <h2 class="mt">Start with a reference.</h2>
-  <div class="cta"><a class="btn" href="#samples">Request a sample →</a><a class="btn o" href="#about">Speak to our team →</a></div>
+  <div class="case-grid" id="casesGrid" aria-label="15 client case photos"></div>
 </section>
 
 <!-- 14 ABOUT -->
 <section class="view" id="about">
-  <p class="eb">ABOUT / SLABMATCH</p>
-  <h1>A local eye. A global perspective.</h1>
-  <p class="lead">Marble sourcing for projects abroad.</p>
-  <div class="split eq">
-    <div class="img team" style="aspect-ratio:1.56/1"></div>
-    <div><h2>Your team on the ground.</h2><p class="mu">We source across China’s quarries and markets, so you don’t need to be there.</p><p class="mu mt2">Our range covers Chinese and imported stones, each checked by our team.</p><p class="gold sm mt2">From first inspiration to export-ready stone.</p></div>
-  </div>
-  <div class="ig-dial">
-    <div class="ig-dl">
-      <div class="ig-stat"><b class="ig-num m" ><span data-count="24">24</span><small>h</small></b><p>Human follow-up</p></div>
-      <div class="ig-stat"><b class="sm-word">Hand-checked</b><p>Shortlisted slabs checked by our team</p></div>
-      <div class="ig-stat"><b class="ig-num m">China</b><p>Quarries &amp; markets</p></div>
+  <div class="about-head">
+    <div class="about-head-main">
+      <h1>About SlabMatch.</h1>
     </div>
-    <div class="ig-gl">
-      <div class="ig-gp"><div><b>Human-validated shortlist</b><p>We check each slab.</p></div><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/></svg></span></div>
-      <div class="ig-gp"><div><b>On-ground inspection</b><p>Veins, cracks, finish, thickness.</p></div><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
-      <div class="ig-gp"><div><b>Fabrication, QC &amp; export</b><p>Cutting, packing, shipping.</p></div><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span></div>
-    </div>
+    <p class="lead">Direct natural stone sourcing for international projects.</p>
   </div>
-  <p class="note">Draft company information, pending review.</p>
-  <a class="lnk" href="#inquiry">Tell us about your project →</a>
+
+  <div class="about-photo team" role="img" aria-label="SlabMatch team inspecting natural marble slabs"></div>
+
+  <ul class="about-icons" aria-label="What we do">
+    <li>
+      <span class="about-ic" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter">
+          <rect x="4" y="5" width="20" height="18"/>
+          <path d="M4 13c4-1.5 7 2 11 .5S21 10 24 11"/>
+          <path d="M4 18c5 1 8-2.5 13-1s5 1 7 .5"/>
+        </svg>
+      </span>
+      <h2>Direct sourcing</h2>
+      <p>Quarries &amp; stone markets</p>
+    </li>
+    <li>
+      <span class="about-ic" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter">
+          <circle cx="12.5" cy="12.5" r="7.5"/>
+          <path d="M18 18l5.5 5.5"/>
+          <path d="M9.5 12.5l2 2 4-4"/>
+        </svg>
+      </span>
+      <h2>On-site QC</h2>
+      <p>Veining &amp; thickness checked</p>
+    </li>
+    <li>
+      <span class="about-ic" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M5 23V5h18"/>
+          <path d="M5 11h3M5 17h3M11 5v3M17 5v3"/>
+          <rect x="12" y="12" width="11" height="11"/>
+        </svg>
+      </span>
+      <h2>Custom fabrication</h2>
+      <p>Cut to size &amp; dry-lay</p>
+    </li>
+    <li>
+      <span class="about-ic" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M14 3.5l9.5 5.2v10.6L14 24.5l-9.5-5.2V8.7L14 3.5z"/>
+          <path d="M4.5 8.7L14 14l9.5-5.3"/>
+          <path d="M14 14v10.5"/>
+        </svg>
+      </span>
+      <h2>Export packing</h2>
+      <p>Crated for global delivery</p>
+    </li>
+  </ul>
+
+  <div class="about-clients">
+    <span class="about-label">Built for</span>
+    <ul class="about-who">
+      <li>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M10 3l6 14M10 3L4 17M6.5 12h7"/></svg>
+        <span>Architects</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="14" height="6"/></svg>
+        <span>Interior designers</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 16h14M5 16V7l5-3 5 3v9M9 16v-4h2v4"/></svg>
+        <span>Contractors</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 9.5L10 3.5l7.5 6"/><path d="M5 8.5V16.5h10V8.5"/></svg>
+        <span>Private villas</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="about-foot">
+    <a class="btn" href="#inquiry">Discuss your project →</a>
+    <a class="lnk" href="#inventory">Explore product catalogue →</a>
+  </div>
 </section>
 
 <!-- 15 PRODUCTION -->
 <section class="view" id="production">
-  <p class="eb">CRAFT / PRODUCTION TECHNIQUES</p>
-  <h1>Natural material. Precise execution.</h1>
-  <p class="lead">From digital layout to carved and patterned finishes.</p>
-  <div class="img team" style="aspect-ratio:4.5/1"></div>
-<section class="sm-journey sm-road" aria-labelledby="journey-title"><div class="sm-section-head"><div><p class="eb">FROM SOURCE TO SHIPMENT</p><h2 id="journey-title">Your stone, step by step.</h2></div><p>Explore each stage.<br>Details confirmed for your project.</p></div><div class="sm-road-viewport" tabindex="0" role="region" aria-label="Sourcing journey, scroll horizontally on smaller screens"><div class="sm-road-canvas"><svg class="sm-road-line" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true"><path d="M83 210C150 210 170 185 250 185S335 270 417 270S510 260 583 260S675 220 750 220S845 280 917 280" fill="none" stroke="#625338" stroke-width="1.3"/><path class="sm-road-trace" d="M83 210C150 210 170 185 250 185S335 270 417 270S510 260 583 260S675 220 750 220S845 280 917 280" fill="none" stroke="#bfa066" stroke-width="1.3" pathLength="1"/></svg><ol class="sm-timeline"><li><details><summary><span class="sm-index">01</span><h3>Sourcing</h3><span class="sm-stage-caption">Quarries & markets</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>We source Chinese and imported stones across China’s quarries and markets.</p></details></li><li><details><summary><span class="sm-index">02</span><h3>Inspection</h3><span class="sm-stage-caption">An on-ground check</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>Our team checks veining, cracks, finish, and thickness, and confirms availability.</p></details></li><li><details><summary><span class="sm-index">03</span><h3>Fabrication</h3><span class="sm-stage-caption">Made to measure</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>Digital layout, cutting, and polishing to your site measurements.</p></details></li><li><details><summary><span class="sm-index">04</span><h3>Quality control</h3><span class="sm-stage-caption">Review before packing</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>Digital and physical dry-lay, with video before packing.</p></details></li><li><details><summary><span class="sm-index">05</span><h3>Packing</h3><span class="sm-stage-caption">Prepared for shipment</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>Packing and inspection are completed before shipping.</p></details></li><li><details><summary><span class="sm-index">06</span><h3>Export</h3><span class="sm-stage-caption">Documents & shipping</span><span class="sm-toggle" aria-hidden="true">+</span></summary><p>Export documentation and shipping assistance. Methods and lead times are confirmed per project.</p></details></li></ol></div></div><p class="sm-road-hint">Swipe or scroll sideways to explore all six stages →</p><p class="note">Full payment before shipping. Final terms on the proforma invoice.</p></section>  <div class="ig-stages"><div class="ig-stage"><div class="ig-sh"><b class="ig-num m">01</b><h2>Planning &amp; measurement</h2></div><div class="ig-tiles"><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6"/></svg></span><div><h3>Marble scanning &amp; digital dry-lay</h3><p>Slabs are scanned and arranged against your floor plan before cutting.</p></div></div><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/></svg></span><div><h3>Cutting &amp; polishing to site measurements</h3><p>Cut to site measurements and polished.</p></div></div></div></div><div class="ig-stage"><div class="ig-sh"><b class="ig-num m">02</b><h2>Lamination onto substrates</h2></div><div class="ig-tiles"><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><div><h3>Honeycomb panel</h3><p>Lightweight panels for facades and sinks.</p></div></div><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg></span><div><h3>Sintered stone</h3><p>Under marble floors to block rising moisture.</p></div></div><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg></span><div><h3>Polycarbonate</h3><p>Backlit marble, light and easy to fit.</p></div></div></div></div><div class="ig-stage"><div class="ig-sh"><b class="ig-num m">03</b><h2>Shaping &amp; carving</h2></div><div class="ig-tiles"><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3-6 6-6 9 0s6 6 9 0"/></svg></span><div><h3>Curved marble features</h3><p>Single or multiple curves, polished seamless.</p></div></div><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg></span><div><h3>Artwork &amp; relief carving</h3><p>Relief and artwork carved from thick marble.</p></div></div></div></div><div class="ig-stage"><div class="ig-sh"><b class="ig-num m">04</b><h2>Pattern &amp; inlay work</h2></div><div class="ig-tiles"><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span><div><h3>Marble marquetry (stone inlay)</h3><p>Custom inlay for tabletops and floors.</p></div></div><div class="ig-tile"><span class="ig-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><div><h3>Marble mosaic</h3><p>Made to order or from our existing range.</p></div></div></div></div></div>
-  <p class="note mt">Fabrication, QC, or a factory visit? <a class="lnk" href="#inquiry">Discuss your project →</a></p>
-</section>
+  <div class="prod-head">
+    <h1>What we make.</h1>
+    <p class="lead">Finished marble fabricated to your drawings, ready to install.</p>
+  </div>
 
-<!-- 16 FAQ -->
-<section class="view" id="faq">
-  <p class="eb">SUPPORT / FREQUENTLY ASKED QUESTIONS</p>
-  <h1>Good questions. Clear answers.</h1>
-  <p class="lead">Sourcing, samples, QC, payment, and shipping.</p>
-  <div id="faqList"></div>
-  <p class="note">General guidance. Final terms on the proforma invoice.</p>
-  <a class="lnk" href="#about">Still need help? Talk to us →</a>
+  <ol class="prod-list">
+    <li class="prod-row">
+      <span class="prod-num">01</span>
+      <div class="prod-info">
+        <h2>Bookmatched walls &amp; floors</h2>
+        <p>Slabs cut to your floor plan and vein-matched before shipping.</p>
+        <span class="prod-use">Feature walls · Flooring · Kitchen islands</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('hero-cases.jpg')" role="img" aria-label="Bookmatched cut-to-size marble wall"></div>
+    </li>
+
+    <li class="prod-row">
+      <span class="prod-num">02</span>
+      <div class="prod-info">
+        <h2>Curved marble</h2>
+        <p>Seamless single or multi-curved surfaces shaped from solid stone.</p>
+        <span class="prod-use">Walls · Columns · Reception counters</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('prod-curved.jpg')" role="img" aria-label="Seamless curved marble counter and wall"></div>
+    </li>
+
+    <li class="prod-row">
+      <span class="prod-num">03</span>
+      <div class="prod-info">
+        <h2>Backlit &amp; lightweight panels</h2>
+        <p>Thin marble backed with polycarbonate for lighting, or honeycomb for lower weight.</p>
+        <span class="prod-use">Backlit walls · Facades · Basins</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('prod-backlit.jpg')" role="img" aria-label="Backlit translucent marble feature wall"></div>
+    </li>
+
+    <li class="prod-row">
+      <span class="prod-num">04</span>
+      <div class="prod-info">
+        <h2>Fluted &amp; carved stone</h2>
+        <p>Sculpted grooves, carved sinks, and custom relief cut from thick marble.</p>
+        <span class="prod-use">Fluted walls · Vanity basins · Relief art</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('prod-carved.jpg')" role="img" aria-label="Fluted and relief-carved solid marble panel"></div>
+    </li>
+
+    <li class="prod-row">
+      <span class="prod-num">05</span>
+      <div class="prod-info">
+        <h2>Stone inlay &amp; mosaic</h2>
+        <p>Custom geometric marquetry and mosaic work with tight stone joints.</p>
+        <span class="prod-use">Tabletops · Entry floors · Feature panels</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('prod-inlay.jpg')" role="img" aria-label="Geometric natural marble marquetry inlay"></div>
+    </li>
+
+    <li class="prod-row">
+      <span class="prod-num">06</span>
+      <div class="prod-info">
+        <h2>Moisture-blocked flooring</h2>
+        <p>Marble laminated onto sintered stone to stop rising damp from beneath.</p>
+        <span class="prod-use">Ground floors · Bathrooms · Wet areas</span>
+      </div>
+      <div class="prod-photo" style="background-image:url('case-bath.jpg')" role="img" aria-label="Moisture-protected marble floor and bath"></div>
+    </li>
+  </ol>
+
+  <div class="prod-foot">
+    <p class="sm mu">Includes digital dry-lay, pre-packing video check, and export crating.</p>
+    <a class="lnk" href="#inquiry">Send your drawings →</a>
+  </div>
 </section>
 
 </main>
 
-<footer><span>© 2026 SLABMATCH</span><div><a href="#samples">Samples</a><a href="#production">Production</a><a href="#faq">FAQ</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a></div></footer>
+<!-- MATERIAL POP-UP MODAL -->
+<div class="sm-modal" id="materialModal" role="dialog" aria-modal="true" aria-labelledby="mName" hidden>
+  <div class="sm-modal-card">
+    <div class="sm-modal-head">
+      <span class="sm mu" id="mStatus"></span>
+      <button type="button" class="sm-modal-close" id="mClose" aria-label="Close material details">Close ×</button>
+    </div>
+    <div class="sm-modal-grid">
+      <div class="img sm-modal-img" id="mImg"></div>
+      <div class="sm-modal-body">
+        <h2 id="mName"></h2>
+        <p class="sm mu" id="mCode"></p>
+        <div class="mt2" id="mSpec"></div>
+        <div class="sm-modal-actions mt2">
+          <button type="button" class="btn w" id="mAdd">+ Add to inquiry</button>
+          <button type="button" class="btn o w" id="mSample">Request this sample →</button>
+          <button type="button" class="lnk sm" id="mDl">Download specifications →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer><span>© 2026 SLABMATCH</span><div><a href="#cases">Cases</a><a href="#samples">Samples</a><a href="#production">Production</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a></div></footer>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>
