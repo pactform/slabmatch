@@ -824,8 +824,21 @@ main.wrap:has(#inventory.on){max-width:none;padding-inline:0}
 
 /* Keep the shared navigation dimensions fixed across routed pages. */
 html{scrollbar-gutter:stable}
+header .wrap{gap:24px}
 header .logo,header .hr{flex-shrink:0}
-header .btn.s{min-height:44px;white-space:nowrap}
+header .btn.s{min-height:40px;white-space:nowrap}
+.top-nav{display:flex;align-items:center;gap:clamp(18px,2.2vw,30px);min-width:0}
+.top-nav a{position:relative;display:inline-flex;align-items:center;height:56px;font-size:13px;font-weight:500;color:var(--mu);white-space:nowrap;transition:color .18s ease}
+.top-nav a:hover,.top-nav a.is-active{color:var(--tx)}
+.top-nav a.is-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--gold)}
+#menuBtn{display:none}
+.drawer a.is-active{color:var(--gold)}
+@media(max-width:1023px){
+ header .wrap{gap:12px}
+ header .btn.s{min-height:44px}
+ .top-nav{display:none}
+ #menuBtn{display:inline-flex}
+}
 
 /* Align catalogue notes and process link with the cards above. */
 #home .home-path-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px}

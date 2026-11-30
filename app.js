@@ -53,6 +53,7 @@ function route(){
   if(h==='detail'){openMaterialModal(S.cur);h='inventory'}
   const el=document.getElementById(h);if(!el||!el.classList.contains('view'))h='home';
   $$('.view').forEach(v=>v.classList.toggle('on',v.id===h));
+  $$('.top-nav a,#drawer a').forEach(a=>a.classList.toggle('is-active',a.getAttribute('href')==='#'+h));
   $('#reqBtn')?.classList.toggle('act',h==='samples');
   $('#drawer').classList.remove('on');resetTop();
   updateContactLinks(h);
