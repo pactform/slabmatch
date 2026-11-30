@@ -460,7 +460,7 @@ document.addEventListener('click',e=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const targets=new Set();
   const selector=[
-    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.tt-grid):not(.tt-bases-section):not(.offer-grid):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
+    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-why):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.tt-grid):not(.tt-bases-section):not(.offer-grid):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
     '.view > .split > *',
     '.view > .g2 > *','.view > .g3 > *','.view > .g4 > *',
     '.view > .ig-stages > *','.view > #faqList > *'
@@ -784,7 +784,7 @@ document.addEventListener('click',event=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const registered=new Set();
  const selectors='h1,h2,h3,h4,p,.img,label,button,a,ul,ol,table,.tag,.steps,.sm-area';
- const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-clients,.about-foot,#inquiries';
+ const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-why,.about-clients,.about-foot,#inquiries';
  let pending=false;
  function visible(el,r=el.getBoundingClientRect()){
   return r.width>0&&r.height>0&&r.bottom>58&&r.top<innerHeight-12;

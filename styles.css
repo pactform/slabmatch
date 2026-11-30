@@ -716,6 +716,37 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .about-who li{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--tx);font-weight:500}
 .about-who svg{width:18px;height:18px;color:var(--gold);flex:none}
 .about-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:26px}
+.about-why{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px 56px;padding:48px 0;border-bottom:1px solid var(--line)}
+.about-why-intro h2{font-size:clamp(24px,3vw,32px);font-weight:500;letter-spacing:-.02em;line-height:1.15;margin:0 0 14px;color:var(--tx)}
+.about-why-lead{font-size:15px;color:var(--gold);line-height:1.5;margin:0 0 14px}
+.about-why-intro p:not(.about-why-lead){font-size:13px;color:var(--mu);line-height:1.7;margin:0}
+.about-flow{list-style:none;margin:0;padding:0;display:grid;border-top:1px solid var(--line)}
+.about-flow li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--line)}
+.about-flow-n{grid-row:span 2;font-size:13px;font-weight:600;color:var(--gold);line-height:1.4}
+.about-flow h3,.about-reasons h3{font-size:15px;font-weight:600;margin:0;color:var(--tx);line-height:1.35}
+.about-flow p,.about-reasons p{font-size:12.5px;color:var(--mu);line-height:1.6;margin:0}
+.about-reasons{grid-column:1/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.about-reasons li{display:grid;gap:6px;align-content:start;padding:0 24px;border-left:1px solid var(--line)}
+.about-reasons li:first-child{padding-left:0;border-left:0}
+.about-reasons li:last-child{padding-right:0}
+.about-why-note{grid-column:1/-1;margin:0;padding:16px 0 0 16px;border-left:2px solid var(--gold);font-size:13px;color:var(--mu);line-height:1.6}
+.about-why-note strong{color:var(--tx);font-weight:600}
+@media(max-width:900px){
+ .about-why{grid-template-columns:1fr;gap:28px;padding:40px 0}
+ .about-reasons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 0}
+ .about-reasons li{padding:0 18px}
+ .about-reasons li:nth-child(odd){padding-left:0;border-left:0}
+ .about-reasons li:nth-child(even){padding-right:0}
+}
+@media(max-width:767px){
+ .about-why{padding:32px 0;gap:24px}
+ .about-why-intro h2{font-size:24px}
+ .about-why-lead{font-size:14px}
+ .about-flow li{grid-template-columns:34px minmax(0,1fr);padding:16px 0}
+ .about-flow h3,.about-reasons h3{font-size:14px}
+ .about-reasons li{padding:0 12px}
+ .about-why-note{padding:4px 0 4px 14px;font-size:12.5px}
+}
 @media(max-width:900px){
  .about-icons{grid-template-columns:repeat(2,minmax(0,1fr))}
  .about-icons li{padding:26px 20px;border-bottom:1px solid var(--line)}
