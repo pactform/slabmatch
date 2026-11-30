@@ -159,12 +159,16 @@ function getHomeSectionTops(){
 function updatePageCues(){
   const up=$('#catCueUp'),dn=$('#catCueDown');
   if(!up||!dn)return;
-  const mobile=window.innerWidth<=767;
+  if(window.innerWidth<=1023){
+    up.classList.remove('is-visible');dn.classList.remove('is-visible');
+    up.setAttribute('aria-hidden','true');dn.setAttribute('aria-hidden','true');
+    return;
+  }
   const maxScroll=document.documentElement.scrollHeight-window.innerHeight;
   const footer=document.querySelector('footer');
   const footerH=footer?footer.offsetHeight:64;
-  const showUp=mobile?window.scrollY>360:window.scrollY>160;
-  const showDown=mobile?(maxScroll>120&&window.scrollY<80):(maxScroll>100&&window.scrollY<maxScroll-footerH-24);
+  const showUp=window.scrollY>160;
+  const showDown=maxScroll>100&&window.scrollY<maxScroll-footerH-24;
   up.classList.toggle('is-visible',showUp);
   dn.classList.toggle('is-visible',showDown);
   up.setAttribute('aria-hidden',String(!showUp));
