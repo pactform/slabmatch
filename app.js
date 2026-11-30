@@ -8,11 +8,11 @@ const slabs=[
 {c:'IV-029',n:'Ivory Travertine',t:'trav',w:285,h:145,k:'Travertine',available:false}];
 const src=[
 {c:'CW-101',n:'Calacatta White',t:'white',origin:'Italy',w:300,h:180,k:'Marble',price:'USD 180 per m²'},
-{c:'CR-102',n:'Carrara White',t:'carr',origin:'Italy',w:280,h:160,k:'Marble',price:'USD 108 per m²',off:'10% off'},
+{c:'CR-102',n:'Carrara White',t:'carr',origin:'Italy',w:280,h:160,k:'Marble',price:'USD 108 per m²'},
 {c:'CG-103',n:'Calacatta Gold',t:'cal',origin:'Italy',w:300,h:190,k:'Marble',price:'USD 260 per m²'},
-{c:'ED-104',n:'Emperador Dark',t:'emp',origin:'Spain',w:270,h:160,k:'Marble',price:'USD 83.60 per m²',off:'12% off'},
+{c:'ED-104',n:'Emperador Dark',t:'emp',origin:'Spain',w:270,h:160,k:'Marble',price:'USD 83.60 per m²'},
 {c:'NM-105',n:'Nero Marquina',t:'nero',origin:'Spain',w:280,h:170,k:'Marble',price:'USD 110 per m²'},
-{c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²',off:'15% off'}];
+{c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²'}];
 const allProducts=[
   slabs[0],slabs[1],slabs[2],slabs[3],
   src[0],src[4],src[1],src[3],
@@ -24,6 +24,16 @@ const homeProducts=[
 ];
 const tops=[['Calacatta White','white','Rectangle','1400 × 800','260'],['Carrara White','carr','Rectangle','1200 × 600','150'],['Calacatta Gold','cal','Round','Ø900','320'],['Nero Marquina','nero','Rectangle','1600 × 900','180'],['Travertine','trav','Square','1200 × 1200','140']];
 const bases=[['Black Double Pedestal','Powder-coated steel · Up to 1600 × 900 mm','140','b1'],['Black X-Frame','Powder-coated steel · Up to 1800 × 950 mm','160','b2'],['Brass Twin Pedestal','Brushed brass steel · Rectangle or Ø900 tops','220','b3'],['Oak Trestle','Solid oak, matte finish · Up to 1600 × 900 mm','190','b4']];
+const slabOffers=[
+  {c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',oldPrice:'USD 85 per m²',price:'USD 72.25 per m²',lot:'6 slabs left'},
+  {c:'ED-104',n:'Emperador Dark',t:'emp',origin:'Spain',w:270,h:160,k:'Marble',oldPrice:'USD 95 per m²',price:'USD 83.60 per m²',lot:'4 slabs left'},
+  {c:'CR-102',n:'Carrara White',t:'carr',origin:'Italy',w:280,h:160,k:'Marble',oldPrice:'USD 120 per m²',price:'USD 108 per m²',lot:'8 slabs left'},
+  {c:'CG-103',n:'Calacatta Gold',t:'cal',origin:'Italy',w:300,h:190,k:'Marble',oldPrice:'USD 290 per m²',price:'USD 260 per m²',lot:'5 slabs left'},
+  {c:'NM-105',n:'Nero Marquina',t:'nero',origin:'Spain',w:280,h:170,k:'Marble',oldPrice:'USD 125 per m²',price:'USD 110 per m²',lot:'7 slabs left'},
+  {c:'PG-012',n:'Pietra Grey',t:'grey',origin:'Direct stock',w:300,h:170,k:'Marble',oldPrice:'USD 115 per m²',price:'USD 98 per m²',lot:'5 slabs left'}
+];
+const ttShapes=['all'];
+let ttShapeFilter='all',offerTypeFilter='all';
 const faq=[
 ['How do you source and match slabs?','We source across quarries and stone markets. Send a name or photo; we inspect candidates and source alternatives if needed.'],
 ['Is matching done automatically by AI?','Matching is visual and preliminary. Our team reviews every shortlist.'],
@@ -48,16 +58,35 @@ const desc=s=>s.k==='Travertine'?'Warm tones, layered pattern. Honed finish.':`N
 /* routing */
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 function resetTop(){window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0))}
+function closeNavDd(){
+  const dd=$('#navCatDd'),btn=$('#navCatBtn');
+  if(dd){
+    dd.classList.remove('is-open');
+    if(document.activeElement&&dd.contains(document.activeElement))document.activeElement.blur();
+  }
+  if(btn)btn.setAttribute('aria-expanded','false');
+}
+function setDrawerCat(open){
+  const btn=$('#drawerCatBtn'),sub=$('#drawerCatSub');
+  if(!btn||!sub)return;
+  sub.hidden=!open;
+  btn.setAttribute('aria-expanded',String(open));
+}
 function route(){
   let h=location.hash.slice(1)||'home';
   if(h==='detail'){openMaterialModal(S.cur);h='inventory'}
   const el=document.getElementById(h);if(!el||!el.classList.contains('view'))h='home';
   $$('.view').forEach(v=>v.classList.toggle('on',v.id===h));
+  const isCat=h==='inventory'||h==='tabletops'||h==='offers';
   $$('.top-nav a,#drawer a').forEach(a=>a.classList.toggle('is-active',a.getAttribute('href')==='#'+h));
+  $('#navCatBtn')?.classList.toggle('is-active',isCat);
+  $('#drawerCatBtn')?.classList.toggle('is-active',isCat);
+  if(isCat)setDrawerCat(true);
   $('#reqBtn')?.classList.toggle('act',h==='samples');
+  closeNavDd();
   $('#drawer').classList.remove('on');resetTop();
   updateContactLinks(h);
-  ({inventory:renderInv,results:renderRes,inquiry:renderInq,inquiries:renderInqs,idetail:renderIdetail})[h]?.();
+  ({inventory:renderInv,tabletops:renderTabletops,offers:renderOffers,results:renderRes,inquiry:renderInq,inquiries:renderInqs,idetail:renderIdetail})[h]?.();
   requestAnimationFrame(updatePageCues);
 }
 addEventListener('hashchange',route);
@@ -66,16 +95,31 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}
   if(e.target.closest('[data-demo]')){e.preventDefault();setPhoto(null,'kitchen-inspiration.jpg')}
   const d=e.target.closest('[data-slab]');if(d){e.preventDefault();const found=allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
+  const topCard=e.target.closest('[data-top-idx]');if(topCard){e.preventDefault();openTopModal(Number(topCard.dataset.topIdx))}
+  const offerCard=e.target.closest('[data-offer-code]');if(offerCard){e.preventDefault();const off=slabOffers.find(o=>o.c===offerCard.dataset.offerCode);if(off)openOfferModal(off)}
+  if(e.target.closest('#navCatBtn')){
+    const dd=$('#navCatDd'),btn=$('#navCatBtn');
+    const open=!dd.classList.contains('is-open');
+    dd.classList.toggle('is-open',open);
+    btn.setAttribute('aria-expanded',String(open));
+    return;
+  }
+  if(!e.target.closest('#navCatDd'))closeNavDd();
+  if(e.target.closest('#drawerCatBtn')){
+    const sub=$('#drawerCatSub');
+    setDrawerCat(sub.hidden);
+    return;
+  }
+  if(e.target.id==='promoClose'){$('#promoBar').hidden=true;requestAnimationFrame(updatePageCues)}
   if(e.target.id==='menuBtn')$('#drawer').classList.add('on');
   if(e.target.id==='drawer'||e.target.closest('#drawer a'))$('#drawer').classList.remove('on');
   if(e.target.id==='materialModal'||e.target.id==='mClose')closeMaterialModal();
 });
 addEventListener('keydown',e=>{
-  if(e.key==='Escape'){$('#drawer').classList.remove('on');closeMaterialModal()}
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-slab]')){
+  if(e.key==='Escape'){$('#drawer').classList.remove('on');closeNavDd();closeMaterialModal()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-slab],article[data-top-idx],article[data-offer-code]')){
     e.preventDefault();
-    const found=allProducts.find(s=>s.c===e.target.dataset.slab)||slabs[0];
-    openMaterialModal(found);
+    e.target.click();
   }
 });
 
@@ -238,12 +282,71 @@ function openMaterialModal(s){
   $('#mName').textContent=s.n;
   $('#mCode').textContent=`${s.c} · Natural stone`;
   const rows=[['Stone Type',s.k],['Slab dimensions',`${s.w} × ${s.h} cm`],['Thickness','20 mm']];
-  if(s.price)rows.push(['Sample price',s.price+(s.off?` (${s.off})`:'')]);
+  if(s.price)rows.push(['Price',s.price]);
   $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
   modal.hidden=false;
   document.body.style.overflow='hidden';
   $('#mClose').focus();
 }
+function openTopModal(idx){
+  const t=tops[idx];if(!t)return;
+  const match=allProducts.find(s=>s.t===t[1])||slabs[0];
+  S.cur=match;
+  const modal=$('#materialModal');
+  $('#mImg').className='img sm-modal-img '+t[1];
+  $('#mStatus').innerHTML='<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>';
+  $('#mName').textContent=t[0]+' Tabletop';
+  $('#mCode').textContent=`${t[2]} · Natural stone tabletop`;
+  const rows=[['Stone Type',match.k],['Shape',t[2]],['Dimensions',`${t[3]} mm`],['Thickness','20 mm'],['Top price',`USD ${t[4]}`]];
+  $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  modal.hidden=false;
+  document.body.style.overflow='hidden';
+  $('#mClose').focus();
+}
+function openOfferModal(o){
+  const match=allProducts.find(s=>s.c===o.c)||slabs[0];
+  S.cur=match;
+  const modal=$('#materialModal');
+  $('#mImg').className='img sm-modal-img '+o.t;
+  $('#mStatus').innerHTML='<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>';
+  $('#mName').textContent=o.n;
+  $('#mCode').textContent=`${o.c} · ${o.lot}`;
+  const rows=[['Stone Type',o.k],['Origin',o.origin],['Slab dimensions',`${o.w} × ${o.h} cm`],['Thickness','20 mm'],['Offer price',o.price]];
+  $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  modal.hidden=false;
+  document.body.style.overflow='hidden';
+  $('#mClose').focus();
+}
+function renderTabletops(){
+  const grid=$('#ttGrid');if(!grid)return;
+  const items=tops.map((t,i)=>({t,i})).filter(x=>ttShapeFilter==='all'||x.t[2]===ttShapeFilter);
+  grid.innerHTML=items.map(({t,i})=>`<article class="cat-card" data-top-idx="${i}" role="button" tabindex="0" aria-label="View ${t[0]} Tabletop"><div class="cat-card-bg ${t[1]}" role="img" aria-label="${t[0]} tabletop"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${t[2]} · ${t[3]} mm</p><h3>${t[0]}</h3><p class="cat-card-meta">USD ${t[4]} · 20 mm stone top</p></div></div></div></article>`).join('');
+  const bGrid=$('#ttBasesGrid');
+  if(bGrid&&!bGrid.children.length){
+    bGrid.innerHTML=bases.map(b=>`<article class="tt-base-item"><div class="tt-base-thumb ${b[3]}" role="img" aria-label="${b[0]}"></div><h3>${b[0]}</h3><p>${b[1]}</p><span class="tt-base-price">USD ${b[2]}</span></article>`).join('');
+  }
+  requestAnimationFrame(updatePageCues);
+}
+function renderOffers(){
+  const grid=$('#offerGrid');if(!grid)return;
+  const items=slabOffers.filter(o=>offerTypeFilter==='all'||o.k===offerTypeFilter);
+  grid.innerHTML=items.map(o=>`<article class="cat-card offer-card" data-offer-code="${o.c}" role="button" tabindex="0" aria-label="View ${o.n} offer"><div class="cat-card-bg ${o.t}" role="img" aria-label="${o.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${o.k} · ${o.origin} · ${o.lot}</p><h3>${o.n}</h3><p class="cat-card-meta">${o.w} × ${o.h} cm · 20 mm</p><div class="offer-price-row"><span class="offer-price-old">${o.oldPrice}</span><span class="offer-price-new">${o.price}</span></div></div></div></div></article>`).join('');
+  requestAnimationFrame(updatePageCues);
+}
+document.addEventListener('click',e=>{
+  const ttBtn=e.target.closest('[data-tt-shape]');
+  if(ttBtn){
+    ttShapeFilter=ttBtn.dataset.ttShape;
+    $$('[data-tt-shape]').forEach(b=>b.classList.toggle('is-active',b===ttBtn));
+    renderTabletops();
+  }
+  const offBtn=e.target.closest('[data-offer-type]');
+  if(offBtn){
+    offerTypeFilter=offBtn.dataset.offerType;
+    $$('[data-offer-type]').forEach(b=>b.classList.toggle('is-active',b===offBtn));
+    renderOffers();
+  }
+});
 function closeMaterialModal(){
   const modal=$('#materialModal');
   if(!modal||modal.hidden)return;
@@ -301,12 +404,11 @@ function renderIdetail(){
 /* samples */
 $('#sform').onsubmit=e=>{e.preventDefault();const ok=$('#swa').value.trim()||$('#sem').value.trim();$('#sHint').style.color=ok?'':'#e07a70';if(!ok)return $('#swa').focus();e.target.reset();toast('Sample request sent');go('home')};
 
-/* home top 4 essential FAQs */
+/* home top 4 essential FAQs (always open, no accordion buttons) */
 const homeFaqItems=[faq[0],faq[3],faq[4],faq[7]];
 const homeFaqEl=$('#homeFaqList');
 if(homeFaqEl){
-  homeFaqEl.innerHTML=homeFaqItems.map((f,i)=>`<div class="faq${i?'':' on'}"><button aria-expanded="${i?'false':'true'}">${f[0]}<i>+</i></button><p>${f[1]}</p></div>`).join('');
-  homeFaqEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.parentNode,o=d.classList.toggle('on');b.setAttribute('aria-expanded',o)});
+  homeFaqEl.innerHTML=homeFaqItems.map(f=>`<article class="faq-open"><h3>${f[0]}</h3><p>${f[1]}</p></article>`).join('');
 }
 
 /* home 10-card seamless continuous product carousel (matching inventory full-image card design) */
@@ -358,7 +460,7 @@ document.addEventListener('click',e=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const targets=new Set();
   const selector=[
-    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
+    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.tt-grid):not(.tt-bases-section):not(.offer-grid):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
     '.view > .split > *',
     '.view > .g2 > *','.view > .g3 > *','.view > .g4 > *',
     '.view > .ig-stages > *','.view > #faqList > *'
@@ -682,7 +784,7 @@ document.addEventListener('click',event=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const registered=new Set();
  const selectors='h1,h2,h3,h4,p,.img,label,button,a,ul,ol,table,.tag,.steps,.sm-area';
- const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-clients,.about-foot,#inquiries';
+ const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-clients,.about-foot,#inquiries';
  let pending=false;
  function visible(el,r=el.getBoundingClientRect()){
   return r.width>0&&r.height>0&&r.bottom>58&&r.top<innerHeight-12;

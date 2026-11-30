@@ -7,15 +7,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=67">
+<link rel="stylesheet" href="styles.css?v=71">
 </head>
 <body>
+<div class="promo-bar" id="promoBar" role="region" aria-label="Slab offers announcement">
+  <div class="promo-viewport">
+    <div class="promo-track">
+      <div class="promo-group">
+        <a href="#offers">Check out our Marble Slab, limited time offers</a><span class="promo-dot" aria-hidden="true">·</span>
+        <a href="#offers">Check out our Marble Slab, limited time offers</a><span class="promo-dot" aria-hidden="true">·</span>
+        <a href="#offers">Check out our Marble Slab, limited time offers</a><span class="promo-dot" aria-hidden="true">·</span>
+        <a href="#offers">Check out our Marble Slab, limited time offers</a><span class="promo-dot" aria-hidden="true">·</span>
+      </div>
+      <div class="promo-group" aria-hidden="true">
+        <a href="#offers" tabindex="-1">Check out our Marble Slab, limited time offers</a><span class="promo-dot">·</span>
+        <a href="#offers" tabindex="-1">Check out our Marble Slab, limited time offers</a><span class="promo-dot">·</span>
+        <a href="#offers" tabindex="-1">Check out our Marble Slab, limited time offers</a><span class="promo-dot">·</span>
+        <a href="#offers" tabindex="-1">Check out our Marble Slab, limited time offers</a><span class="promo-dot">·</span>
+      </div>
+    </div>
+  </div>
+  <button type="button" class="promo-close" id="promoClose" aria-label="Dismiss notice">×</button>
+</div>
 <header><div class="wrap">
   <a href="#home" class="logo">SLAB<i>MATCH</i></a>
   <nav class="top-nav" aria-label="Main navigation">
     <a href="#home">Home</a>
-    <a href="#inventory">Product catalogue</a>
-    <a href="#cases">Client cases</a>
+    <div class="nav-dd" id="navCatDd">
+      <button type="button" class="nav-dd-btn" id="navCatBtn" aria-expanded="false" aria-haspopup="true">
+        <span>Catalogue</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>
+      </button>
+      <div class="nav-dd-menu" id="navCatMenu" role="menu">
+        <a href="#inventory" role="menuitem">Stone Slabs</a>
+        <a href="#tabletops" role="menuitem">Stone Tabletops</a>
+        <a href="#offers" role="menuitem">Slab Offers</a>
+      </div>
+    </div>
+    <a href="#cases">Projects</a>
     <a href="#production">Production</a>
     <a href="#about">About</a>
     <a href="#inquiry">Inquiry</a>
@@ -24,7 +53,22 @@
 </div></header>
 
 <div class="drawer" id="drawer"><nav>
-  <a href="#home">Home</a><a href="#inventory">Product catalogue</a><a href="#cases">Client cases</a><a href="#production">Production</a><a href="#about">About</a><a href="#inquiry">Inquiry</a>
+  <a href="#home">Home</a>
+  <div class="drawer-group" id="drawerCatGroup">
+    <button type="button" class="drawer-acc-btn" id="drawerCatBtn" aria-expanded="false" aria-controls="drawerCatSub">
+      <span>Catalogue</span>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>
+    </button>
+    <div class="drawer-sub" id="drawerCatSub" hidden>
+      <a href="#inventory">Stone Slabs</a>
+      <a href="#tabletops">Stone Tabletops</a>
+      <a href="#offers">Slab Offers</a>
+    </div>
+  </div>
+  <a href="#cases">Projects</a>
+  <a href="#production">Production</a>
+  <a href="#about">About</a>
+  <a href="#inquiry">Inquiry</a>
 </nav></div>
 
 <main class="wrap">
@@ -139,11 +183,28 @@
           </div>
         </div>
       </article>
+
+      <!-- SLIDE 5: SLAB OFFERS -->
+      <article class="hc-slide" data-hc-slide="4" aria-hidden="true">
+        <div class="hc-media" style="background-image:url('case-island.jpg')"></div>
+        <div class="hc-scrim" aria-hidden="true"></div>
+        <div class="hc-content">
+          <h2 class="hc-title">Selected lots with special pricing.</h2>
+          <div class="hc-spec-row" aria-label="Slab offer highlights">
+            <div><b>Ready lots</b><small>Limited slabs per block</small></div>
+            <div><b>Direct pricing</b><small>Marble &amp; travertine</small></div>
+            <div><b>On-site QC</b><small>Confirmed before packing</small></div>
+          </div>
+          <div class="hc-actions">
+            <a class="btn" href="#offers">View slab offers →</a>
+          </div>
+        </div>
+      </article>
     </div>
 
     <div class="hc-controls" aria-label="Hero slideshow controls">
       <div class="hc-nav-inline">
-        <span data-hc-count aria-live="polite">01 of 04</span>
+        <span data-hc-count aria-live="polite">01 of 05</span>
         <div class="hc-nav-btns">
           <button type="button" data-hc-prev aria-label="Previous slide">←</button>
           <button type="button" data-hc-next aria-label="Next slide">→</button>
@@ -155,6 +216,7 @@
         <button type="button" class="hc-prog" data-hc-dot="1" role="tab" aria-selected="false" aria-label="Slide 2: Fabrication process"><span></span></button>
         <button type="button" class="hc-prog" data-hc-dot="2" role="tab" aria-selected="false" aria-label="Slide 3: Client cases"><span></span></button>
         <button type="button" class="hc-prog" data-hc-dot="3" role="tab" aria-selected="false" aria-label="Slide 4: Product catalogue"><span></span></button>
+        <button type="button" class="hc-prog" data-hc-dot="4" role="tab" aria-selected="false" aria-label="Slide 5: Slab offers"><span></span></button>
       </div>
     </div>
   </section>
@@ -313,6 +375,7 @@
       <div>
         <h2 id="home-faq-title" class="faq-bar-title">FAQ</h2>
       </div>
+      <p class="sm mu">Key questions, answered.</p>
     </div>
     <div id="homeFaqList"></div>
   </section>
@@ -360,7 +423,7 @@
 <section class="view" id="inventory">
   <div class="cat-topbar">
     <div class="cat-top-left">
-      <h1>Stone collection.</h1>
+      <h1>Stone slabs.</h1>
       <p class="lead">Browse all available marble and travertine slabs.</p>
     </div>
     <div class="cat-top-right">
@@ -842,6 +905,59 @@
   </div>
 </section>
 
+<!-- 16 STONE TABLETOPS -->
+<section class="view" id="tabletops">
+  <div class="cat-topbar">
+    <div class="cat-top-left">
+      <h1>Stone tabletops.</h1>
+      <p class="lead">Custom-cut marble and travertine tops paired with architectural bases.</p>
+    </div>
+    <div class="tt-filter-bar" role="group" aria-label="Filter tabletops by shape">
+      <button type="button" class="cat-chip is-active" data-tt-shape="all">All</button>
+      <button type="button" class="cat-chip" data-tt-shape="Rectangle">Rectangle</button>
+      <button type="button" class="cat-chip" data-tt-shape="Round">Round</button>
+      <button type="button" class="cat-chip" data-tt-shape="Square">Square</button>
+    </div>
+  </div>
+
+  <div class="tt-grid" id="ttGrid" role="region" aria-label="Stone tabletops"></div>
+
+  <div class="tt-bases-section">
+    <div class="tt-sub-head">
+      <h2>Compatible bases.</h2>
+      <p class="sm mu">Paired to order in steel or solid oak.</p>
+    </div>
+    <div class="tt-bases-grid" id="ttBasesGrid"></div>
+  </div>
+
+  <div class="prod-foot">
+    <p class="sm mu">Custom dimensions, edge profiles, and finishes fabricated to your drawings.</p>
+    <a class="lnk" href="#inquiry">Request custom tabletop →</a>
+  </div>
+</section>
+
+<!-- 17 SLAB OFFERS -->
+<section class="view" id="offers">
+  <div class="cat-topbar">
+    <div class="cat-top-left">
+      <h1>Slab offers.</h1>
+      <p class="lead">Selected lots and seasonal offers ready for project reservation.</p>
+    </div>
+    <div class="offer-filter-bar" role="group" aria-label="Filter offers by stone type">
+      <button type="button" class="cat-chip is-active" data-offer-type="all">All</button>
+      <button type="button" class="cat-chip" data-offer-type="Marble">Marble</button>
+      <button type="button" class="cat-chip" data-offer-type="Travertine">Travertine</button>
+    </div>
+  </div>
+
+  <div class="offer-grid" id="offerGrid" role="region" aria-label="Slab offers"></div>
+
+  <div class="prod-foot">
+    <p class="sm mu">Offer lots are subject to live inspection and availability confirmation.</p>
+    <a class="lnk" href="#inquiry">Inquire about a lot →</a>
+  </div>
+</section>
+
 </main>
 
 <!-- MATERIAL POP-UP MODAL -->
@@ -866,7 +982,7 @@
   </div>
 </div>
 
-<footer><span>© 2026 SLABMATCH</span><div><a href="#cases">Cases</a><a href="#samples">Samples</a><a href="#production">Production</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a></div></footer>
+<footer><span>© 2026 SLABMATCH</span><div><a href="#cases">Projects</a><a href="#offers">Slab Offers</a><a href="#samples">Samples</a><a href="#production">Production</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a></div></footer>
 <div class="cat-edge-cue is-top" id="catCueUp" aria-hidden="true">
   <button type="button" class="cat-edge-btn" id="catBtnUp" aria-label="Scroll up">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="16" x2="10" y2="4"/><polyline points="5.5 8.5 10 4 14.5 8.5"/></svg>
@@ -880,6 +996,6 @@
   </button>
 </div>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=71"></script>
 </body>
 </html>
