@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=54">
+<link rel="stylesheet" href="styles.css?v=64">
 </head>
 <body>
 <header><div class="wrap">
@@ -42,7 +42,7 @@
         <div class="hc-media" style="background-image:url('hero-intro.jpg')"></div>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
-          <h1 class="hc-title">Photo to real marble.</h1>
+          <h1 class="hc-title">Photo to available slabs.</h1>
           <ol class="hc-diagram hc-d3" aria-label="How SlabMatch works in 3 steps">
             <li>
               <span class="hc-node-idx">01</span>
@@ -71,7 +71,7 @@
         </video>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
-          <h2 class="hc-title">From raw block to finished slab.</h2>
+          <h2 class="hc-title">From raw block to finished product.</h2>
           <ol class="hc-diagram hc-d4" aria-label="4-stage fabrication process">
             <li>
               <span class="hc-node-idx">01</span>
@@ -169,7 +169,7 @@
         </div>
       </div>
       <div class="hero-copy" id="heroUpload">
-        <h2>Match a photo to marble.</h2>
+        <h2>Match a photo to available marble slabs.</h2>
         <div class="hero-mini-flow" aria-label="Photo match steps">
           <span><b>01</b> Upload</span><i>→</i><span><b>02</b> Match</span><i>→</i><span><b>03</b> On-site QC</span>
         </div>
@@ -266,7 +266,7 @@
   <section class="sm-prod-band mt" aria-labelledby="home-prod-title">
     <div class="sm-prod-head">
       <div>
-        <h2 id="home-prod-title">Selected marble &amp; travertine.</h2>
+        <h2 id="home-prod-title">Browse and search from our library.</h2>
       </div>
       <a class="lnk" href="#inventory">View full catalogue →</a>
     </div>
@@ -311,7 +311,7 @@
   <section class="sm-home-faq mt" aria-labelledby="home-faq-title">
     <div class="sm-sec-head">
       <div>
-        <h2 id="home-faq-title">Key questions, answered.</h2>
+        <h2 id="home-faq-title" class="faq-bar-title">FAQ</h2>
       </div>
     </div>
     <div id="homeFaqList"></div>
@@ -329,7 +329,7 @@
       <h3>Your photo is ready</h3>
       <p class="sm" style="margin-top:18px"><b>For the most relevant results</b></p>
       <p class="mt2">• Keep the stone in focus.<br>• Use natural light.<br>• Avoid filters and reflections.</p>
-      <div class="mt2"><button class="btn w" data-go="results">Find matching materials →</button></div>
+      <div class="mt2"><button class="btn w" data-go="results">Find matching slabs →</button></div>
       <div class="mt2"><button class="btn o w" id="replace">Replace photo</button></div>
       <p class="note">Matching is preliminary. Our team reviews every shortlist.</p>
     </div>
@@ -360,22 +360,73 @@
 <section class="view" id="inventory">
   <div class="cat-topbar">
     <div class="cat-top-left">
-      <h1>Stone collection</h1>
+      <h1>Stone collection.</h1>
+      <p class="lead">Browse all available marble and travertine slabs.</p>
     </div>
     <div class="cat-top-right">
+      <button type="button" class="cat-filter-btn" id="catFilterBtn" aria-expanded="false" aria-controls="catFilterPanel">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="5" x2="17" y2="5"/><circle cx="7" cy="5" r="1.6" fill="var(--bg)"/><line x1="3" y1="10" x2="17" y2="10"/><circle cx="13" cy="10" r="1.6" fill="var(--bg)"/><line x1="3" y1="15" x2="17" y2="15"/><circle cx="8.5" cy="15" r="1.6" fill="var(--bg)"/></svg>
+        <span>Filter</span>
+        <span class="cat-filter-count" id="catFilterCount" hidden></span>
+      </button>
       <input id="q" type="search" placeholder="Search stone…" aria-label="Search stone">
-      <div class="cat-nav">
-        <button type="button" id="catPrev" aria-label="Previous page">←</button>
-        <button type="button" id="catNext" aria-label="Next page">→</button>
-      </div>
     </div>
   </div>
 
-  <div class="cat-pages" id="invGrid" tabindex="0" role="region" aria-label="Swipeable product card grid"></div>
-
-  <div class="cat-bottom">
-    <span class="cat-hint">Swipe right to discover more →</span>
+  <div class="cat-filter-panel" id="catFilterPanel" hidden>
+    <div class="cat-filter-grid">
+      <div class="cat-filter-group">
+        <span class="cat-filter-label">Availability</span>
+        <div class="cat-filter-opts" role="group" aria-label="Filter by availability">
+          <button type="button" class="cat-chip is-active" data-filter-group="avail" data-filter-val="all">All</button>
+          <button type="button" class="cat-chip" data-filter-group="avail" data-filter-val="available">Available</button>
+          <button type="button" class="cat-chip" data-filter-group="avail" data-filter-val="unavailable">Unavailable</button>
+        </div>
+      </div>
+      <div class="cat-filter-group">
+        <span class="cat-filter-label">Stone type</span>
+        <div class="cat-filter-opts" role="group" aria-label="Filter by stone type">
+          <button type="button" class="cat-chip is-active" data-filter-group="type" data-filter-val="all">All</button>
+          <button type="button" class="cat-chip" data-filter-group="type" data-filter-val="Marble">Marble</button>
+          <button type="button" class="cat-chip" data-filter-group="type" data-filter-val="Travertine">Travertine</button>
+        </div>
+      </div>
+      <div class="cat-filter-group">
+        <span class="cat-filter-label">Tone</span>
+        <div class="cat-filter-opts" role="group" aria-label="Filter by stone tone">
+          <button type="button" class="cat-chip is-active" data-filter-group="tone" data-filter-val="all">All</button>
+          <button type="button" class="cat-chip" data-filter-group="tone" data-filter-val="White">White</button>
+          <button type="button" class="cat-chip" data-filter-group="tone" data-filter-val="Warm">Warm &amp; Beige</button>
+          <button type="button" class="cat-chip" data-filter-group="tone" data-filter-val="Dark">Dark &amp; Grey</button>
+          <button type="button" class="cat-chip" data-filter-group="tone" data-filter-val="Green">Green</button>
+        </div>
+      </div>
+      <div class="cat-filter-group">
+        <span class="cat-filter-label">Origin</span>
+        <div class="cat-filter-opts" role="group" aria-label="Filter by stone origin">
+          <button type="button" class="cat-chip is-active" data-filter-group="origin" data-filter-val="all">All</button>
+          <button type="button" class="cat-chip" data-filter-group="origin" data-filter-val="Italy">Italy</button>
+          <button type="button" class="cat-chip" data-filter-group="origin" data-filter-val="Spain">Spain</button>
+          <button type="button" class="cat-chip" data-filter-group="origin" data-filter-val="Turkey">Turkey</button>
+          <button type="button" class="cat-chip" data-filter-group="origin" data-filter-val="Direct">Direct stock</button>
+        </div>
+      </div>
+      <div class="cat-filter-group">
+        <span class="cat-filter-label">Slab length</span>
+        <div class="cat-filter-opts" role="group" aria-label="Filter by slab length">
+          <button type="button" class="cat-chip is-active" data-filter-group="size" data-filter-val="all">All</button>
+          <button type="button" class="cat-chip" data-filter-group="size" data-filter-val="standard">Under 300 cm</button>
+          <button type="button" class="cat-chip" data-filter-group="size" data-filter-val="large">300 cm &amp; up</button>
+        </div>
+      </div>
+    </div>
+    <div class="cat-filter-foot">
+      <span class="sm mu" id="catResultCount">Showing 12 of 12 slabs</span>
+      <button type="button" class="lnk sm" id="catFilterReset" hidden>Reset filters</button>
+    </div>
   </div>
+
+  <div class="cat-grid-v" id="invGrid" role="region" aria-label="Stone collection"></div>
 </section>
 
 <!-- 6 INQUIRY -->
@@ -414,9 +465,16 @@
       </div>
       <div class="inq-row">
         <div class="inq-row-label">
-          <span>Estimated slab area</span>
+          <label for="inqArea">Estimated slab area</label>
+          <span class="inq-sub">Auto-calculated or type your own</span>
         </div>
-        <strong class="inq-area" data-contact-area></strong>
+        <div class="inq-area-box">
+          <input id="inqArea" class="inq-area-input" type="number" min="0.1" max="999999" step="any" inputmode="decimal" value="3.92" data-contact-area-input aria-label="Estimated slab area">
+          <div class="inq-unit-toggle" role="group" aria-label="Area unit">
+            <button type="button" class="inq-unit-btn is-active" data-area-unit="m²" aria-pressed="true">m²</button>
+            <button type="button" class="inq-unit-btn" data-area-unit="sq ft" aria-pressed="false">sq ft</button>
+          </div>
+        </div>
       </div>
       <div class="inq-row inq-row-note">
         <label class="inq-note-label" for="inqNote">Project note <span class="inq-opt">(optional)</span></label>
@@ -560,9 +618,16 @@
       </div>
       <div class="inq-row">
         <div class="inq-row-label">
-          <span>Estimated slab area</span>
+          <label for="sampArea">Estimated slab area</label>
+          <span class="inq-sub">Auto-calculated or type your own</span>
         </div>
-        <strong class="inq-area" data-contact-area></strong>
+        <div class="inq-area-box">
+          <input id="sampArea" class="inq-area-input" type="number" min="0.1" max="999999" step="any" inputmode="decimal" value="3.92" data-contact-area-input aria-label="Estimated slab area">
+          <div class="inq-unit-toggle" role="group" aria-label="Area unit">
+            <button type="button" class="inq-unit-btn is-active" data-area-unit="m²" aria-pressed="true">m²</button>
+            <button type="button" class="inq-unit-btn" data-area-unit="sq ft" aria-pressed="false">sq ft</button>
+          </div>
+        </div>
       </div>
       <div class="inq-row inq-row-note">
         <label class="inq-note-label" for="sampNote">Shipping city or note <span class="inq-opt">(optional)</span></label>
@@ -610,7 +675,7 @@
 <!-- 12 CLIENT CASES -->
 <section class="view" id="cases">
   <div class="cases-head">
-    <h1>Client projects.</h1>
+    <h1>Projects.</h1>
     <p class="lead">Residential and commercial stone projects.</p>
   </div>
   <div class="case-grid" id="casesGrid" aria-label="15 client case photos"></div>
@@ -730,7 +795,7 @@
       <div class="prod-photo" style="background-image:url('prod-curved.jpg')" role="img" aria-label="Seamless curved marble counter and wall"></div>
     </li>
 
-    <li class="prod-row">
+    <li class="prod-row" id="prodRow3">
       <span class="prod-num">03</span>
       <div class="prod-info">
         <h2>Backlit &amp; lightweight panels</h2>
@@ -750,7 +815,7 @@
       <div class="prod-photo" style="background-image:url('prod-carved.jpg')" role="img" aria-label="Fluted and relief-carved solid marble panel"></div>
     </li>
 
-    <li class="prod-row">
+    <li class="prod-row" id="prodRow5">
       <span class="prod-num">05</span>
       <div class="prod-info">
         <h2>Stone inlay &amp; mosaic</h2>
@@ -783,8 +848,8 @@
 <div class="sm-modal" id="materialModal" role="dialog" aria-modal="true" aria-labelledby="mName" hidden>
   <div class="sm-modal-card">
     <div class="sm-modal-head">
-      <span class="sm mu" id="mStatus"></span>
-      <button type="button" class="sm-modal-close" id="mClose" aria-label="Close material details">Close ×</button>
+      <span class="sm-modal-status" id="mStatus"></span>
+      <button type="button" class="sm-modal-close" id="mClose" aria-label="Close">×</button>
     </div>
     <div class="sm-modal-grid">
       <div class="img sm-modal-img" id="mImg"></div>
@@ -795,7 +860,6 @@
         <div class="sm-modal-actions mt2">
           <button type="button" class="btn w" id="mAdd">+ Add to inquiry</button>
           <button type="button" class="btn o w" id="mSample">Request this sample →</button>
-          <button type="button" class="lnk sm" id="mDl">Download specifications →</button>
         </div>
       </div>
     </div>
@@ -803,7 +867,19 @@
 </div>
 
 <footer><span>© 2026 SLABMATCH</span><div><a href="#cases">Cases</a><a href="#samples">Samples</a><a href="#production">Production</a><a href="https://instagram.com" target="_blank" rel="noopener">Instagram</a></div></footer>
+<div class="cat-edge-cue is-top" id="catCueUp" aria-hidden="true">
+  <button type="button" class="cat-edge-btn" id="catBtnUp" aria-label="Scroll up">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="16" x2="10" y2="4"/><polyline points="5.5 8.5 10 4 14.5 8.5"/></svg>
+    <span>Scroll up</span>
+  </button>
+</div>
+<div class="cat-edge-cue is-bottom" id="catCueDown" aria-hidden="true">
+  <button type="button" class="cat-edge-btn" id="catBtnDown" aria-label="Scroll down">
+    <span>Scroll down</span>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="4" x2="10" y2="16"/><polyline points="5.5 11.5 10 16 14.5 11.5"/></svg>
+  </button>
+</div>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@ const slabs=[
 {c:'CG-014',n:'Calacatta Gold',t:'cal',w:320,h:160,k:'Marble',m:84},
 {c:'PG-012',n:'Pietra Grey',t:'grey',w:300,h:170,k:'Marble',m:68},
 {c:'VA-006',n:'Verde Alpi',t:'verde',w:290,h:180,k:'Marble',m:61},
-{c:'CG-015',n:'Calacatta Gold',t:'cal',w:310,h:160,k:'Marble'},
-{c:'IV-029',n:'Ivory Travertine',t:'trav',w:285,h:145,k:'Travertine'}];
+{c:'CG-015',n:'Calacatta Gold',t:'cal',w:310,h:160,k:'Marble',available:false},
+{c:'IV-029',n:'Ivory Travertine',t:'trav',w:285,h:145,k:'Travertine',available:false}];
 const src=[
 {c:'CW-101',n:'Calacatta White',t:'white',origin:'Italy',w:300,h:180,k:'Marble',price:'USD 180 per m²'},
 {c:'CR-102',n:'Carrara White',t:'carr',origin:'Italy',w:280,h:160,k:'Marble',price:'USD 108 per m²',off:'10% off'},
@@ -58,6 +58,7 @@ function route(){
   $('#drawer').classList.remove('on');resetTop();
   updateContactLinks(h);
   ({inventory:renderInv,results:renderRes,inquiry:renderInq,inquiries:renderInqs,idetail:renderIdetail})[h]?.();
+  requestAnimationFrame(updatePageCues);
 }
 addEventListener('hashchange',route);
 addEventListener('load',()=>{if(location.hash)resetTop()});
@@ -69,7 +70,14 @@ document.addEventListener('click',e=>{
   if(e.target.id==='drawer'||e.target.closest('#drawer a'))$('#drawer').classList.remove('on');
   if(e.target.id==='materialModal'||e.target.id==='mClose')closeMaterialModal();
 });
-addEventListener('keydown',e=>{if(e.key==='Escape'){$('#drawer').classList.remove('on');closeMaterialModal()}});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){$('#drawer').classList.remove('on');closeMaterialModal()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-slab]')){
+    e.preventDefault();
+    const found=allProducts.find(s=>s.c===e.target.dataset.slab)||slabs[0];
+    openMaterialModal(found);
+  }
+});
 
 /* upload */
 function setPhoto(url,name){
@@ -93,67 +101,123 @@ dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#
 
 /* results */
 function renderRes(){
-  $('#resGrid').innerHTML=slabs.slice(0,4).map(s=>{const on=S.sel.includes(s);return`<div class="card res"><div class="img ${s.t}"><span class="tag r">${s.m}% match</span></div><h3 class="mt2">${s.n}</h3><p class="m">${s.k} · Available</p><div class="row"><button class="btn o s" data-slab="${s.c}">View material →</button><button class="btn s ${on?'sel':''}" data-pick="${s.c}">${on?'✓ Selected':'+ Add to inquiry'}</button></div></div>`}).join('');
+  $('#resGrid').innerHTML=slabs.slice(0,4).map(s=>{const on=S.sel.includes(s);const st=s.available===false?'Unavailable':'Available';return`<div class="card res"><div class="img ${s.t}"></div><h3 class="mt2">${s.n}</h3><p class="m">${s.k} · ${st}</p><div class="row"><button class="btn o s" data-slab="${s.c}">View material →</button><button class="btn s ${on?'sel':''}" data-pick="${s.c}">${on?'✓ Selected':'+ Add to inquiry'}</button></div></div>`}).join('');
   const n=S.sel.length;$('#resSel').innerHTML=`${n} material${n==1?'':'s'} selected <span class="mu">· ${S.sel.map(s=>s.n).join(', ')}</span>`;
 }
 $('#resGrid').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const s=slabs.find(x=>x.c===b.dataset.pick);S.sel=S.sel.includes(s)?S.sel.filter(x=>x!==s):[...S.sel,s];renderRes()});
 $('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material first');S.cur=S.sel[0];go('inquiry')};
 
-/* inventory: horizontal swipe-left product card grid (paged 6 cards desktop / 4 tablet / 2 mobile, no vertical scroll) */
-let catPage=0,catTotalPages=1;
-const pageSize=()=>innerWidth<=767?2:innerWidth<=1023?4:6;
-function updateCatPager(){
-  const rail=$('#invGrid');if(!rail)return;
-  const pages=$$('.cat-page',rail);
-  catTotalPages=Math.max(1,pages.length);
-  const w=pages[0]?pages[0].offsetWidth+16:rail.clientWidth;
-  catPage=Math.max(0,Math.min(catTotalPages-1,Math.round(rail.scrollLeft/Math.max(1,w))));
-}
-function goCatPage(idx){
-  const rail=$('#invGrid'),pages=$$('.cat-page',rail);
-  if(!pages.length)return;
-  const target=Math.max(0,Math.min(pages.length-1,idx));
-  const w=pages[0].offsetWidth+16;
-  rail.scrollTo({left:target*w,behavior:'smooth'});
+/* inventory: vertical scroll-down product card grid + responsive filter panel */
+const invFilter={avail:'all',type:'all',tone:'all',origin:'all',size:'all'};
+function getTone(s){
+  if(s.t==='cal'||s.t==='white'||s.t==='carr')return'White';
+  if(s.t==='trav'||s.t==='emp')return'Warm';
+  if(s.t==='grey'||s.t==='nero')return'Dark';
+  if(s.t==='verde')return'Green';
+  return'Warm';
 }
 function renderInv(){
   const q=$('#q').value.trim().toLowerCase();
-  const l=allProducts.filter(s=>(s.n+s.c+s.k+(s.origin||'')).toLowerCase().includes(q));
-  const rail=$('#invGrid');
+  const l=allProducts.filter(s=>{
+    if(q&&!(s.n+s.c+s.k+(s.origin||'')).toLowerCase().includes(q))return false;
+    if(invFilter.avail==='available'&&s.available===false)return false;
+    if(invFilter.avail==='unavailable'&&s.available!==false)return false;
+    if(invFilter.type!=='all'&&s.k!==invFilter.type)return false;
+    if(invFilter.tone!=='all'&&getTone(s)!==invFilter.tone)return false;
+    if(invFilter.origin!=='all'){
+      if(invFilter.origin==='Direct'){if(s.origin)return false}
+      else if(s.origin!==invFilter.origin)return false;
+    }
+    if(invFilter.size==='standard'&&s.w>=300)return false;
+    if(invFilter.size==='large'&&s.w<300)return false;
+    return true;
+  });
+  const activeCount=Object.values(invFilter).filter(v=>v!=='all').length;
+  const fBtn=$('#catFilterBtn'),fCount=$('#catFilterCount'),rCount=$('#catResultCount'),rBtn=$('#catFilterReset');
+  if(fBtn)fBtn.classList.toggle('has-active',activeCount>0);
+  if(fCount){fCount.hidden=activeCount===0;fCount.textContent=`(${activeCount})`}
+  if(rCount)rCount.textContent=`Showing ${l.length} of ${allProducts.length} slabs`;
+  if(rBtn)rBtn.hidden=activeCount===0&&!q;
+  const grid=$('#invGrid');
   if(!l.length){
-    rail.classList.add('is-single');
-    rail.innerHTML='<p class="mu" style="padding:24px 0">No stones found. Try another search.</p>';
+    grid.innerHTML='<div style="padding:28px 0;grid-column:1/-1"><p class="mu">No stones match your filters.</p><button type="button" class="lnk sm mt2" id="catEmptyReset">Reset filters →</button></div>';
     return;
   }
-  const sz=pageSize(),chunks=[];
-  for(let i=0;i<l.length;i+=sz)chunks.push(l.slice(i,i+sz));
-  rail.classList.toggle('is-single',chunks.length<=1);
-  rail.innerHTML=chunks.map(group=>`<div class="cat-page">${group.map(s=>{
+  grid.innerHTML=l.map(s=>{
     const topMeta=s.origin?`${s.k} · ${s.origin}`:`${s.k} · ${s.c}`;
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${s.price?` · ${s.price}`:''}`;
-    return`<article class="cat-card" tabindex="0"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div><div class="cat-card-actions"><button type="button" class="btn s" data-slab="${s.c}">View material →</button></div></div></div></article>`;
-  }).join('')}</div>`).join('');
-  rail.scrollLeft=0;
-  requestAnimationFrame(updateCatPager);
+    return`<article class="cat-card" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+  }).join('');
+  requestAnimationFrame(updatePageCues);
+}
+function getHomeSectionTops(){
+  return ['#home .hero-banner','#home .hero','.sm-about-brief','.sm-flow-section','.sm-prod-band','.sm-aud-section','.sm-home-faq']
+    .map(sel=>document.querySelector(sel))
+    .filter(Boolean)
+    .map((el,i)=>i===0?0:Math.max(0,Math.round(el.getBoundingClientRect().top+window.scrollY-64)));
+}
+function updatePageCues(){
+  const up=$('#catCueUp'),dn=$('#catCueDown');
+  if(!up||!dn)return;
+  const maxScroll=document.documentElement.scrollHeight-window.innerHeight;
+  const footer=document.querySelector('footer');
+  const footerH=footer?footer.offsetHeight:64;
+  const showUp=window.scrollY>160;
+  const showDown=maxScroll>100&&window.scrollY<maxScroll-footerH-24;
+  up.classList.toggle('is-visible',showUp);
+  dn.classList.toggle('is-visible',showDown);
+  up.setAttribute('aria-hidden',String(!showUp));
+  dn.setAttribute('aria-hidden',String(!showDown));
+}
+$('#catBtnDown')?.addEventListener('click',()=>{
+  if($('#home')?.classList.contains('on')){
+    const tops=getHomeSectionTops();
+    const next=tops.find(y=>y>window.scrollY+40);
+    if(next!==undefined){window.scrollTo({top:next,behavior:'smooth'});return}
+  }
+  window.scrollTo({top:window.scrollY+Math.round(window.innerHeight*0.76),behavior:'smooth'});
+});
+$('#catBtnUp')?.addEventListener('click',()=>{
+  if($('#home')?.classList.contains('on')){
+    const tops=getHomeSectionTops();
+    const prev=[...tops].reverse().find(y=>y<window.scrollY-40);
+    if(prev!==undefined){window.scrollTo({top:prev,behavior:'smooth'});return}
+  }
+  const next=window.scrollY-Math.round(window.innerHeight*0.76);
+  window.scrollTo({top:next<140?0:next,behavior:'smooth'});
+});
+addEventListener('scroll',updatePageCues,{passive:true});
+addEventListener('resize',updatePageCues,{passive:true});
+addEventListener('hashchange',()=>requestAnimationFrame(updatePageCues));
+addEventListener('load',updatePageCues);
+function resetInvFilters(){
+  invFilter.avail='all';invFilter.type='all';invFilter.tone='all';invFilter.origin='all';invFilter.size='all';
+  $('#q').value='';
+  $$('.cat-chip').forEach(b=>b.classList.toggle('is-active',b.dataset.filterVal==='all'));
+  renderInv();
 }
 $('#q').oninput=renderInv;
-const catRail=$('#invGrid');
-if(catRail){
-  $('#catPrev').onclick=()=>goCatPage(catPage-1);
-  $('#catNext').onclick=()=>goCatPage(catPage+1);
-  catRail.addEventListener('scroll',updateCatPager,{passive:true});
-  let lastSz=pageSize();
-  addEventListener('resize',()=>{const s=pageSize();if(s!==lastSz){lastSz=s;if($('#inventory').classList.contains('on'))renderInv()}else updateCatPager()});
-  addEventListener('keydown',e=>{
-    if(!$('#inventory').classList.contains('on')||!$('#materialModal').hidden||document.activeElement.tagName==='INPUT')return;
-    if(e.key==='ArrowRight')goCatPage(catPage+1);
-    if(e.key==='ArrowLeft')goCatPage(catPage-1);
+const catFilterBtn=$('#catFilterBtn'),catFilterPanel=$('#catFilterPanel');
+if(catFilterBtn&&catFilterPanel){
+  catFilterBtn.addEventListener('click',()=>{
+    const open=catFilterPanel.hidden;
+    catFilterPanel.hidden=!open;
+    catFilterBtn.classList.toggle('is-open',open);
+    catFilterBtn.setAttribute('aria-expanded',String(open));
   });
-  let down=false,startX=0,startL=0;
-  catRail.addEventListener('mousedown',e=>{if(e.target.closest('button'))return;down=true;startX=e.pageX;startL=catRail.scrollLeft;catRail.classList.add('is-dragging')});
-  addEventListener('mousemove',e=>{if(!down)return;catRail.scrollLeft=startL-(e.pageX-startX)});
-  addEventListener('mouseup',()=>{if(!down)return;down=false;catRail.classList.remove('is-dragging')});
+  catFilterPanel.addEventListener('click',e=>{
+    const chip=e.target.closest('.cat-chip');
+    if(chip){
+      const g=chip.dataset.filterGroup,v=chip.dataset.filterVal;
+      invFilter[g]=v;
+      catFilterPanel.querySelectorAll(`.cat-chip[data-filter-group="${g}"]`).forEach(b=>b.classList.toggle('is-active',b===chip));
+      renderInv();
+      return;
+    }
+    if(e.target.closest('#catFilterReset'))resetInvFilters();
+  });
 }
+document.addEventListener('click',e=>{if(e.target.closest('#catEmptyReset'))resetInvFilters()});
 
 /* view material pop-up modal (Stone Type, dimensions, thickness) */
 function openMaterialModal(s){
@@ -161,7 +225,11 @@ function openMaterialModal(s){
   S.cur=s;
   const modal=$('#materialModal');
   $('#mImg').className='img sm-modal-img '+s.t;
-  $('#mStatus').textContent=s.origin?`Sourced · ${s.origin}`:`Available · ${s.c}`;
+  const isAvail=s.available!==false;
+  const stEl=$('#mStatus');
+  stEl.innerHTML=isAvail
+    ?'<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>'
+    :'<span class="st-off">Available</span><span class="st-sep">·</span><span class="st-on is-unavail">Unavailable</span>';
   $('#mName').textContent=s.n;
   $('#mCode').textContent=`${s.c} · Natural stone`;
   const rows=[['Stone Type',s.k],['Slab dimensions',`${s.w} × ${s.h} cm`],['Thickness','20 mm']];
@@ -179,7 +247,6 @@ function closeMaterialModal(){
 }
 $('#mAdd').onclick=()=>{if(!S.sel.includes(S.cur))S.sel=[...S.sel,S.cur];closeMaterialModal();toast('Added to inquiry');go('inquiry')};
 $('#mSample').onclick=()=>{closeMaterialModal();go('samples');updateContactLinks('samples')};
-$('#mDl').onclick=()=>{const s=S.cur,b=new Blob([`${s.n} (${s.c})\nStone Type: ${s.k}\nSlab dimensions: ${s.w} x ${s.h} cm\nThickness: 20 mm\n`],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=s.c+'-specs.txt';a.click();toast('Specifications downloaded')};
 
 /* inquiry */
 function renderInq(){
@@ -243,7 +310,7 @@ if(prodTrack){
   const cardMarkup=homeProducts.map(p=>{
     const topMeta=p.origin?`${p.k} · ${p.origin}`:`${p.k} · ${p.c}`;
     const subMeta=`${p.w} × ${p.h} cm · 20 mm${p.price?` · ${p.price}`:''}`;
-    return`<article class="cat-card sm-marquee-card" data-slab="${p.c}" tabindex="0"><div class="cat-card-bg ${p.t}" role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div><div class="cat-card-actions"><button type="button" class="btn s" data-slab="${p.c}">View material →</button></div></div></div></article>`;
+    return`<article class="cat-card sm-marquee-card" data-slab="${p.c}" role="button" tabindex="0" aria-label="View ${p.n}"><div class="cat-card-bg ${p.t}" role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
   prodTrack.innerHTML=`<div class="sm-marquee-group">${cardMarkup}</div><div class="sm-marquee-group" aria-hidden="true">${cardMarkup}</div>`;
 }
@@ -286,7 +353,7 @@ document.addEventListener('click',e=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const targets=new Set();
   const selector=[
-    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-pages):not(.cat-bottom):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
+    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
     '.view > .split > *',
     '.view > .g2 > *','.view > .g3 > *','.view > .g4 > *',
     '.view > .ig-stages > *','.view > #faqList > *'
@@ -344,8 +411,13 @@ document.addEventListener('click',e=>{
   scan();
 })();
 
-/* Direct contact keeps the selected material in the prepared message. */
-function updateContactLinks(view){
+/* Direct contact keeps the selected material, slab quantity, and custom/auto area (m² or sq ft) in the prepared message. */
+const SQFT_PER_M2=10.7639;
+function getAreaUnit(section){
+  const active=section.querySelector('[data-area-unit].is-active');
+  return active?active.dataset.areaUnit:'m²';
+}
+function updateContactLinks(view,forceRecalcArea=false){
   if(view!=='inquiry'&&view!=='samples')return;
   const sample=view==='samples';
   const selected=sample?[S.cur]:(S.sel.includes(S.cur)?S.sel:[S.cur]);
@@ -357,33 +429,55 @@ function updateContactLinks(view){
   if(unitEl)unitEl.textContent=quantity===1?'slab':'slabs';
   const summary=section.querySelector('[data-contact-summary]');
   const selectionKey=selected.map(s=>s.c).join(',');
+  let selectionChanged=false;
   if(summary.dataset.selection!==selectionKey){
+    selectionChanged=true;
     summary.dataset.selection=selectionKey;
     summary.innerHTML=selected.map(s=>{
       const perSlab=(s.w*s.h/1e4).toFixed(2);
       return`<article class="inq-stone"><div class="inq-stone-photo ${s.t}" role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><h2>${s.n}</h2><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
     }).join('');
   }
-  const totalArea=selected.reduce((sum,s)=>sum+s.w*s.h*quantity/1e4,0).toFixed(2);
-  section.querySelector('[data-contact-area]').textContent=totalArea+' m²';
+  const unit=getAreaUnit(section);
+  const autoM2=selected.reduce((sum,s)=>sum+s.w*s.h*quantity/1e4,0);
+  const autoDisplay=(unit==='sq ft'?autoM2*SQFT_PER_M2:autoM2).toFixed(2);
+  const areaEl=section.querySelector('[data-contact-area-input]');
+  if(areaEl){
+    if(forceRecalcArea||selectionChanged||!areaEl.dataset.custom){
+      areaEl.dataset.custom='';
+      areaEl.value=autoDisplay;
+    }
+  }
+  const typedArea=areaEl?parseFloat(areaEl.value):NaN;
+  const areaText=(Number.isFinite(typedArea)&&typedArea>0?areaEl.value.trim():autoDisplay)+' '+unit;
   const noteEl=section.querySelector('[data-contact-note]');
   const note=noteEl?noteEl.value.trim():'';
   const descriptions=selected.map(s=>`${s.n} (${s.c}), ${s.k}, ${s.w} × ${s.h} cm × 20 mm, ${quantity} slab${quantity>1?'s':''}`);
   const noteLine=note?`\nProject note: ${note}`:'';
-  const message=`Hello SlabMatch, I would like to ${sample?'request a sample of':'inquire about'}:\n${descriptions.join('\n')}\nEstimated slab area: ${totalArea} m².${noteLine}\nPlease share ${sample?'sample and courier options':'pricing and availability'}.`;
+  const message=`Hello SlabMatch, I would like to ${sample?'request a sample of':'inquire about'}:\n${descriptions.join('\n')}\nEstimated slab area: ${areaText}.${noteLine}\nPlease share ${sample?'sample and courier options':'pricing and availability'}.`;
   section.querySelector('[data-contact-wa]').href='https://wa.me/?text='+encodeURIComponent(message);
   section.querySelector('[data-contact-email]').href='mailto:hello@slabmatch.com?subject='+encodeURIComponent(sample?'Sample request':'Project inquiry')+'&body='+encodeURIComponent(message);
 }
 document.addEventListener('input',event=>{
-  if(event.target.matches('[data-contact-qty],[data-contact-note]')){
+  if(event.target.matches('[data-contact-qty]')){
     const view=event.target.closest('.view');
-    if(view)updateContactLinks(view.id);
+    if(view)updateContactLinks(view.id,true);
+  }else if(event.target.matches('[data-contact-area-input]')){
+    event.target.dataset.custom='1';
+    const view=event.target.closest('.view');
+    if(view)updateContactLinks(view.id,false);
+  }else if(event.target.matches('[data-contact-note]')){
+    const view=event.target.closest('.view');
+    if(view)updateContactLinks(view.id,false);
   }
 });
 document.addEventListener('change',event=>{
-  if(event.target.matches('[data-contact-qty],[data-contact-note]')){
+  if(event.target.matches('[data-contact-qty]')){
     const view=event.target.closest('.view');
-    if(view)updateContactLinks(view.id);
+    if(view)updateContactLinks(view.id,true);
+  }else if(event.target.matches('[data-contact-area-input],[data-contact-note]')){
+    const view=event.target.closest('.view');
+    if(view)updateContactLinks(view.id,false);
   }
 });
 document.addEventListener('blur',event=>{
@@ -391,10 +485,41 @@ document.addEventListener('blur',event=>{
     const n=parseInt(event.target.value,10);
     event.target.value=Number.isFinite(n)&&n>0?Math.min(9999,n):1;
     const view=event.target.closest('.view');
-    if(view)updateContactLinks(view.id);
+    if(view)updateContactLinks(view.id,true);
+  }else if(event.target.matches('[data-contact-area-input]')){
+    const n=parseFloat(event.target.value);
+    const view=event.target.closest('.view');
+    if(!Number.isFinite(n)||n<=0){
+      event.target.dataset.custom='';
+      if(view)updateContactLinks(view.id,true);
+    }else if(view){
+      updateContactLinks(view.id,false);
+    }
   }
 },true);
 document.addEventListener('click',event=>{
+  const unitBtn=event.target.closest('[data-area-unit]');
+  if(unitBtn){
+    const view=unitBtn.closest('.view');
+    if(!view)return;
+    const prevUnit=getAreaUnit(view);
+    const nextUnit=unitBtn.dataset.areaUnit;
+    if(prevUnit!==nextUnit){
+      const areaEl=view.querySelector('[data-contact-area-input]');
+      const curVal=areaEl?parseFloat(areaEl.value):NaN;
+      view.querySelectorAll('[data-area-unit]').forEach(b=>{
+        const on=b===unitBtn;
+        b.classList.toggle('is-active',on);
+        b.setAttribute('aria-pressed',String(on));
+      });
+      if(areaEl&&Number.isFinite(curVal)&&curVal>0){
+        const converted=nextUnit==='sq ft'?curVal*SQFT_PER_M2:curVal/SQFT_PER_M2;
+        areaEl.value=converted.toFixed(2);
+      }
+      updateContactLinks(view.id,false);
+    }
+    return;
+  }
   const step=event.target.closest('[data-qty-dec],[data-qty-inc]');
   if(step){
     const view=step.closest('.view');
@@ -404,7 +529,7 @@ document.addEventListener('click',event=>{
       const base=Number.isFinite(cur)&&cur>0?cur:1;
       const next=step.hasAttribute('data-qty-inc')?Math.min(9999,base+1):Math.max(1,base-1);
       qtyEl.value=next;
-      updateContactLinks(view.id);
+      updateContactLinks(view.id,true);
     }
     return;
   }
@@ -510,27 +635,39 @@ document.addEventListener('click',event=>{
   show(0);
 })();
 
-/* Section 2 auto-reveal: plays entrance animation automatically on entering view (no scroll-scrub). */
+/* Section 2 auto-reveal: white card rises when scrolled onto Section 2, hides back to left/right texts when scrolled to any other section. */
 (()=>{
  const hero=document.querySelector('#home .hero');
  if(!hero)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- if(motion.matches||!('IntersectionObserver' in window)){
-  hero.classList.add('is-revealed');
-  return;
- }
- const io=new IntersectionObserver(entries=>{
-  for(const entry of entries){
-   if(entry.isIntersecting){
-    hero.classList.add('is-revealed');
-   }else if(entry.boundingClientRect.top>innerHeight*0.85){
-    hero.classList.remove('is-revealed');
-   }
+ let revealed=false;
+ function sync(){
+  if(motion.matches){
+   revealed=true;
+   hero.classList.add('is-revealed');
+   return;
   }
- },{threshold:.2});
- io.observe(hero);
- hero.addEventListener('focusin',()=>hero.classList.add('is-revealed'));
- motion.addEventListener('change',()=>{if(motion.matches)hero.classList.add('is-revealed')});
+  const home=document.getElementById('home');
+  if(!home||!home.classList.contains('on')){
+   revealed=false;
+   hero.classList.remove('is-revealed');
+   return;
+  }
+  const r=hero.getBoundingClientRect();
+  const vh=window.innerHeight||800;
+  const visiblePx=Math.max(0,Math.min(r.bottom,vh)-Math.max(r.top,56));
+  const ratio=visiblePx/Math.max(1,Math.min(r.height,vh-56));
+  const next=revealed?ratio>=0.38:ratio>=0.52;
+  if(next!==revealed){
+   revealed=next;
+   hero.classList.toggle('is-revealed',revealed);
+  }
+ }
+ addEventListener('scroll',sync,{passive:true});
+ addEventListener('resize',sync,{passive:true});
+ addEventListener('hashchange',()=>requestAnimationFrame(sync));
+ motion.addEventListener('change',sync);
+ sync();
 })();
 
 /* Additive motion layer. Existing routes, graphics and scroll controllers stay intact.
@@ -540,7 +677,7 @@ document.addEventListener('click',event=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const registered=new Set();
  const selectors='h1,h2,h3,h4,p,.img,label,button,a,ul,ol,table,.tag,.steps,.sm-area';
- const protectedGraphics='.hero-banner,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.case-grid,.cat-grid,.cat-pages,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-clients,.about-foot,#inquiries';
+ const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-clients,.about-foot,#inquiries';
  let pending=false;
  function visible(el,r=el.getBoundingClientRect()){
   return r.width>0&&r.height>0&&r.bottom>58&&r.top<innerHeight-12;
