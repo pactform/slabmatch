@@ -243,7 +243,7 @@ if(prodTrack){
   const cardMarkup=homeProducts.map(p=>{
     const topMeta=p.origin?`${p.k} · ${p.origin}`:`${p.k} · ${p.c}`;
     const subMeta=`${p.w} × ${p.h} cm · 20 mm${p.price?` · ${p.price}`:''}`;
-    return`<article class="cat-card sm-marquee-card" tabindex="0"><div class="cat-card-bg ${p.t}" role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div><div class="cat-card-actions"><button type="button" class="btn s" data-slab="${p.c}">View material →</button></div></div></div></article>`;
+    return`<article class="cat-card sm-marquee-card" data-slab="${p.c}" tabindex="0"><div class="cat-card-bg ${p.t}" role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div><div class="cat-card-actions"><button type="button" class="btn s" data-slab="${p.c}">View material →</button></div></div></div></article>`;
   }).join('');
   prodTrack.innerHTML=`<div class="sm-marquee-group">${cardMarkup}</div><div class="sm-marquee-group" aria-hidden="true">${cardMarkup}</div>`;
 }
