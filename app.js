@@ -48,11 +48,77 @@ const faq=[
 ['How is export packing handled?','Packing and inspection are done before shipping.'],
 ['What export documents are provided?','Prepared with your shipment and listed on the proforma invoice.'],
 ['How do I maintain the marble?','pH-neutral cleaner, soft cloth. Avoid acid and abrasives.']];
-const S={cur:slabs[0],sel:[slabs[0]],photo:null,photoName:'kitchen-inspiration.jpg'};
+function loadSelection(){
+  try{
+    const raw=localStorage.getItem('sm_sel_codes');
+    if(raw===null)return[slabs[0]];
+    const codes=JSON.parse(raw);
+    if(!Array.isArray(codes))return[slabs[0]];
+    const seen=new Set();
+    return codes.map(c=>allProducts.find(p=>p.c===c)).filter(p=>{
+      if(!p||seen.has(p.c))return false;
+      seen.add(p.c);
+      return true;
+    });
+  }catch(e){return[slabs[0]]}
+}
+function saveSelection(){
+  try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
+}
+const initSel=loadSelection();
+const S={cur:initSel[0]||slabs[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg'};
+const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
+function syncModalActions(){
+  const modal=$('#materialModal');
+  const addBtn=$('#mAdd'),remBtn=$('#mRemove');
+  if(!modal||!addBtn||!remBtn||!S.cur)return;
+  const picked=isSelected(S.cur);
+  addBtn.textContent=picked?'View in inquiry →':'+ Add to inquiry';
+  remBtn.hidden=!picked;
+}
+function syncSelection(opts={}){
+  if(!opts.skipSave)saveSelection();
+  if(!S.cur)S.cur=S.sel[0]||slabs[0];
+  const recalc=opts.recalcArea!==false;
+  if(typeof updateContactLinks==='function'){
+    updateContactLinks('inquiry',recalc);
+    updateContactLinks('samples',recalc);
+  }
+  if(typeof renderRes==='function'&&$('#resGrid'))renderRes();
+  if(typeof renderInq==='function'&&$('#form'))renderInq();
+  syncModalActions();
+}
+function addStone(s){
+  if(!s)return;
+  if(!isSelected(s))S.sel=[...S.sel,s];
+  S.cur=s;
+  syncSelection({recalcArea:true});
+}
+function removeStone(code){
+  const target=S.sel.find(x=>x.c===code);
+  if(!target)return null;
+  S.sel=S.sel.filter(x=>x.c!==code);
+  if(S.cur&&S.cur.c===code)S.cur=S.sel[0]||slabs[0];
+  syncSelection({recalcArea:true});
+  return target;
+}
+function toggleStone(s){
+  if(!s)return false;
+  if(isSelected(s)){
+    removeStone(s.c);
+    return false;
+  }
+  addStone(s);
+  return true;
+}
+function clearStones(){
+  S.sel=[];
+  syncSelection({recalcArea:true});
+}
 const store={get:()=>{try{return JSON.parse(localStorage.getItem('sm_inq')||'[]')}catch(e){return[]}},set:v=>{try{localStorage.setItem('sm_inq',JSON.stringify(v))}catch(e){}}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)};
 const go=v=>{location.hash=v};
-const area=(s,q)=>(s.w*s.h*q/1e4).toFixed(2);
+const area=(s,q)=>s?(s.w*s.h*q/1e4).toFixed(2):'0.00';
 const desc=s=>s.k==='Travertine'?'Warm tones, layered pattern. Honed finish.':`Natural veining. ${s.f} finish.`;
 
 /* routing */
@@ -74,7 +140,7 @@ function setDrawerCat(open){
 }
 function route(){
   let h=location.hash.slice(1)||'home';
-  if(h==='detail'){openMaterialModal(S.cur);h='inventory'}
+  if(h==='detail'){openMaterialModal(S.sel[0]||S.cur||slabs[0]);h='inventory'}
   const el=document.getElementById(h);if(!el||!el.classList.contains('view'))h='home';
   $$('.view').forEach(v=>v.classList.toggle('on',v.id===h));
   const isCat=h==='inventory'||h==='tabletops'||h==='offers';
@@ -94,7 +160,7 @@ addEventListener('load',()=>{if(location.hash)resetTop()});
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}
   if(e.target.closest('[data-demo]')){e.preventDefault();setPhoto(null,'kitchen-inspiration.jpg')}
-  const d=e.target.closest('[data-slab]');if(d){e.preventDefault();const found=allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
+  const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
   const topCard=e.target.closest('[data-top-idx]');if(topCard){e.preventDefault();openTopModal(Number(topCard.dataset.topIdx))}
   const offerCard=e.target.closest('[data-offer-code]');if(offerCard){e.preventDefault();const off=slabOffers.find(o=>o.c===offerCard.dataset.offerCode);if(off)openOfferModal(off)}
   if(e.target.closest('#navCatBtn')){
@@ -143,12 +209,34 @@ const dz=$('#drop');
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hot')}));
 dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#file').click();
 
-/* results */
+/* results: catalogue-style stone slab cards with clean top-right selection toggle */
 function renderRes(){
-  $('#resGrid').innerHTML=slabs.slice(0,4).map(s=>{const on=S.sel.includes(s);const st=s.available===false?'Unavailable':'Available';return`<div class="card res"><div class="img ${s.t}"></div><h3 class="mt2">${s.n}</h3><p class="m">${s.k} · ${st}</p><div class="row"><button class="btn o s" data-slab="${s.c}">View material →</button><button class="btn s ${on?'sel':''}" data-pick="${s.c}">${on?'✓ Selected':'+ Add to inquiry'}</button></div></div>`}).join('');
-  const n=S.sel.length;$('#resSel').innerHTML=`${n} material${n==1?'':'s'} selected <span class="mu">· ${S.sel.map(s=>s.n).join(', ')}</span>`;
+  const grid=$('#resGrid');
+  if(!grid)return;
+  grid.innerHTML=slabs.slice(0,4).map(s=>{
+    const on=isSelected(s);
+    const st=s.available===false?'Unavailable':'Available';
+    const topMeta=`${s.k} · ${s.c} · ${st}`;
+    const subMeta=`${s.w} × ${s.h} cm · 20 mm`;
+    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+  }).join('');
+  const n=S.sel.length;
+  const selEl=$('#resSel');
+  if(selEl){
+    selEl.innerHTML=n
+      ?`<strong>${n} material${n===1?'':'s'} selected</strong> <span class="mu">· ${S.sel.map(s=>s.n).join(', ')}</span>`
+      :`<strong>No materials selected</strong> <span class="mu">· Tap + Select on any matched slab</span>`;
+  }
 }
-$('#resGrid').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const s=slabs.find(x=>x.c===b.dataset.pick);S.sel=S.sel.includes(s)?S.sel.filter(x=>x!==s):[...S.sel,s];renderRes()});
+$('#resGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]');
+  if(!b)return;
+  e.preventDefault();
+  e.stopPropagation();
+  const s=slabs.find(x=>x.c===b.dataset.pick);
+  if(!s)return;
+  toggleStone(s);
+});
 $('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material first');S.cur=S.sel[0];go('inquiry')};
 
 /* inventory: vertical scroll-down product card grid + responsive filter panel */
@@ -284,6 +372,7 @@ function openMaterialModal(s){
   const rows=[['Stone Type',s.k],['Slab dimensions',`${s.w} × ${s.h} cm`],['Thickness','20 mm']];
   if(s.price)rows.push(['Price',s.price]);
   $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  syncModalActions();
   modal.hidden=false;
   document.body.style.overflow='hidden';
   $('#mClose').focus();
@@ -299,6 +388,7 @@ function openTopModal(idx){
   $('#mCode').textContent=`${t[2]} · Natural stone tabletop`;
   const rows=[['Stone Type',match.k],['Shape',t[2]],['Dimensions',`${t[3]} mm`],['Thickness','20 mm'],['Top price',`USD ${t[4]}`]];
   $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  syncModalActions();
   modal.hidden=false;
   document.body.style.overflow='hidden';
   $('#mClose').focus();
@@ -313,6 +403,7 @@ function openOfferModal(o){
   $('#mCode').textContent=`${o.c} · ${o.lot}`;
   const rows=[['Stone Type',o.k],['Origin',o.origin],['Slab dimensions',`${o.w} × ${o.h} cm`],['Thickness','20 mm'],['Offer price',o.price]];
   $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  syncModalActions();
   modal.hidden=false;
   document.body.style.overflow='hidden';
   $('#mClose').focus();
@@ -353,13 +444,42 @@ function closeMaterialModal(){
   modal.hidden=true;
   document.body.style.overflow='';
 }
-$('#mAdd').onclick=()=>{if(!S.sel.includes(S.cur))S.sel=[...S.sel,S.cur];closeMaterialModal();toast('Added to inquiry');go('inquiry')};
-$('#mSample').onclick=()=>{closeMaterialModal();go('samples');updateContactLinks('samples')};
+$('#mAdd').onclick=()=>{
+  const already=isSelected(S.cur);
+  if(!already)addStone(S.cur);
+  closeMaterialModal();
+  if(!already)toast('Added to inquiry');
+  go('inquiry');
+};
+$('#mRemove')?.addEventListener('click',()=>{
+  if(!S.cur)return;
+  const removed=removeStone(S.cur.c);
+  if(removed)toast(`Removed ${removed.n}`);
+});
+$('#mSample').onclick=()=>{
+  if(S.cur&&!isSelected(S.cur))addStone(S.cur);
+  closeMaterialModal();
+  go('samples');
+  updateContactLinks('samples');
+};
 
 /* inquiry */
 function renderInq(){
-  const s=S.cur,q=+$('#qty').value,m=$('#form').elements.msg;
-  $('#iThumb').className='thumb '+s.t;$('#iName').textContent=s.n+(S.sel.length>1&&S.sel.includes(s)?` +${S.sel.length-1} more`:'');
+  const s=S.sel[0]||null;
+  const qEl=$('#qty'),f=$('#form');
+  if(!qEl||!f)return;
+  const q=+qEl.value||1,m=f.elements.msg;
+  if(!s){
+    $('#iThumb').className='thumb';
+    $('#iName').textContent='No stone selected';
+    $('#iSpec').textContent='Browse our catalogue to add a stone';
+    $('#iQty').textContent=q+(q>1?' slabs':' slab');
+    $('#iArea').textContent='—';
+    if(!m.dataset.edit)m.value='I would like to inquire about natural stone slabs for my project. Please share available options and pricing.';
+    m.oninput=()=>{m.dataset.edit=1};
+    return;
+  }
+  $('#iThumb').className='thumb '+s.t;$('#iName').textContent=s.n+(S.sel.length>1?` +${S.sel.length-1} more`:'');
   $('#iSpec').innerHTML=`${s.c} · ${s.k}<br>${s.w} × ${s.h} cm · 20 mm`;
   $('#iQty').textContent=q+(q>1?' slabs':' slab');$('#iArea').textContent=area(s,q)+' m²';
   if(!m.dataset.edit)m.value=`I’m interested in ${s.n} for a kitchen countertop. Please share pricing and delivery.`;
@@ -371,9 +491,9 @@ $('#send').onclick=()=>{
   $$('[required]',f).forEach(i=>{const ok=i.type==='email'?/^\S+@\S+\.\S+$/.test(i.value):i.value.trim();i.classList.toggle('err',!ok);i.closest('div').querySelector('.errm').style.display=ok?'none':'block';if(!ok)bad.push(i)});
   const ag=$('#agree').checked;$('#agreeErr').style.display=ag?'none':'block';
   if(bad.length||!ag){(bad[0]||$('#agree')).focus();return}
-  const d=Object.fromEntries(new FormData(f)),s=S.cur,q=+d.qty,now=new Date();
+  const d=Object.fromEntries(new FormData(f)),s=S.sel[0]||S.cur||slabs[0],q=+d.qty,now=new Date();
   const id=`SM-${String(now.getFullYear()).slice(2)}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${s.c.slice(-3)}`;
-  const more=S.sel.filter(x=>x!==s).map(x=>x.n+' ('+x.c+')');if(more.length)d.msg=(d.msg?d.msg+'\n':'')+'Also interested in: '+more.join(', ');
+  const more=S.sel.filter(x=>x.c!==s.c).map(x=>x.n+' ('+x.c+')');if(more.length)d.msg=(d.msg?d.msg+'\n':'')+'Also interested in: '+more.join(', ');
   const rec={id,c:s.c,qty:q,area:area(s,q),date:now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),...d};
   store.set([rec,...store.get()]);S.last=rec;
   $('#sThanks').textContent=`Thank you, ${d.name.split(' ')[0]}. You’re one step closer to your dream space.`;
@@ -387,7 +507,7 @@ $('#send').onclick=()=>{
 function renderInqs(){
   const l=store.get();
   $('#inqHead').textContent=`All inquiries (${l.length})`;
-  $('#inqList').innerHTML=l.length?l.map(r=>{const s=slabs.find(x=>x.c===r.c);return`<div class="card mat" style="margin:0;gap:24px;align-items:flex-start"><div class="thumb ${s.t}" style="width:clamp(80px,18vw,125px);height:clamp(80px,18vw,125px)"></div><div><p class="gold sm">${r.id}</p><h2 style="font-size:24px;margin:4px 0 12px">${s.n}</h2><p class="sm mu">${r.type} · ${r.loc}<br>${r.date} · ${r.qty} slab${r.qty>1?'s':''} · ${r.area} m²</p><p class="sm mt2"><span class="gold">Sent, awaiting team review</span> · <a href="#" data-inq="${r.id}">View details →</a></p></div></div>`}).join(''):'<div class="card"><p>No inquiries yet.</p><a class="btn mt2" href="#inventory">Browse inventory →</a></div>';
+  $('#inqList').innerHTML=l.length?l.map(r=>{const s=allProducts.find(x=>x.c===r.c)||slabs[0];return`<div class="card mat" style="margin:0;gap:24px;align-items:flex-start"><div class="thumb ${s.t}" style="width:clamp(80px,18vw,125px);height:clamp(80px,18vw,125px)"></div><div><p class="gold sm">${r.id}</p><h2 style="font-size:24px;margin:4px 0 12px">${s.n}</h2><p class="sm mu">${r.type} · ${r.loc}<br>${r.date} · ${r.qty} slab${r.qty>1?'s':''} · ${r.area} m²</p><p class="sm mt2"><span class="gold">Sent, awaiting team review</span> · <a href="#" data-inq="${r.id}">View details →</a></p></div></div>`}).join(''):'<div class="card"><p>No inquiries yet.</p><a class="btn mt2" href="#inventory">Browse inventory →</a></div>';
 }
 $('#inqList').addEventListener('click',e=>{const a=e.target.closest('[data-inq]');if(!a)return;e.preventDefault();S.last=store.get().find(r=>r.id===a.dataset.inq);go('idetail')});
 function renderIdetail(){
@@ -449,7 +569,7 @@ route();
 
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-upload]'))$('#file').click();
-  if(e.target.closest('[data-compare-link]'))openMaterialModal(S.cur);
+  if(e.target.closest('[data-compare-link]'))openMaterialModal(S.sel[0]||S.cur||slabs[0]);
 });
 
 /* One reversible scroll controller for every routed page and dynamic grid.
@@ -460,7 +580,7 @@ document.addEventListener('click',e=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const targets=new Set();
   const selector=[
-    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.about-head):not(.about-photo):not(.about-icons):not(.about-why):not(.about-trace):not(.about-why-infographic):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.tt-grid):not(.tt-bases-section):not(.offer-grid):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
+    '.view:not(#inquiries) > :not(.hero):not(.hero-banner):not(.sm-about-brief):not(.sm-flow-section):not(.sm-prod-band):not(.sm-aud-section):not(.sm-home-faq):not(.sm-scroll-row):not(.cases-head):not(.case-grid):not(.rev-head):not(.rev-steps):not(.rev-grid):not(.res-ref):not(.res-grid):not(.res-foot):not(.about-head):not(.about-photo):not(.about-icons):not(.about-why):not(.about-trace):not(.about-why-infographic):not(.about-clients):not(.about-foot):not(.prod-head):not(.prod-list):not(.prod-foot):not(.inq-head):not(.inq-grid):not(.cat-topbar):not(.cat-filter-panel):not(.cat-grid-v):not(.cat-edge-cue):not(.tt-grid):not(.tt-bases-section):not(.offer-grid):not(.split):not(.g2):not(.g3):not(.g4):not(.ig-stages):not(#faqList)',
     '.view > .split > *',
     '.view > .g2 > *','.view > .g3 > *','.view > .g4 > *',
     '.view > .ig-stages > *','.view > #faqList > *'
@@ -527,41 +647,80 @@ function getAreaUnit(section){
 function updateContactLinks(view,forceRecalcArea=false){
   if(view!=='inquiry'&&view!=='samples')return;
   const sample=view==='samples';
-  const selected=sample?[S.cur]:(S.sel.includes(S.cur)?S.sel:[S.cur]);
+  const selected=S.sel.slice();
   const section=document.getElementById(view);
+  if(!section)return;
   const qtyEl=section.querySelector('[data-contact-qty]');
   const rawQty=parseInt(qtyEl?qtyEl.value:'1',10);
   const quantity=Number.isFinite(rawQty)&&rawQty>0?Math.min(9999,rawQty):1;
   const unitEl=section.querySelector('[data-qty-unit]');
   if(unitEl)unitEl.textContent=quantity===1?'slab':'slabs';
+  const labelEl=section.querySelector('[data-contact-label]');
+  if(labelEl){
+    labelEl.textContent=selected.length>1?`Selected materials (${selected.length})`:'Selected material';
+  }
+  const barActions=section.querySelector('[data-contact-bar-actions]');
+  if(barActions){
+    if(selected.length===0){
+      barActions.innerHTML='<a class="lnk sm" href="#inventory">Browse stones →</a>';
+    }else if(selected.length===1){
+      barActions.innerHTML='<a class="lnk sm" href="#inventory">Change stone →</a>';
+    }else{
+      barActions.innerHTML='<button type="button" class="inq-clear-btn" data-clear-stones>Clear all</button><span class="inq-bar-sep" aria-hidden="true">·</span><a class="lnk sm" href="#inventory">+ Add stone</a>';
+    }
+  }
   const summary=section.querySelector('[data-contact-summary]');
-  const selectionKey=selected.map(s=>s.c).join(',');
+  const selectionKey=selected.map(s=>s.c).join(',')||'__empty__';
   let selectionChanged=false;
   if(summary.dataset.selection!==selectionKey){
     selectionChanged=true;
     summary.dataset.selection=selectionKey;
-    summary.innerHTML=selected.map(s=>{
-      const perSlab=(s.w*s.h/1e4).toFixed(2);
-      return`<article class="inq-stone"><div class="inq-stone-photo ${s.t}" role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><h2>${s.n}</h2><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
-    }).join('');
+    if(selected.length){
+      const removeLabel=selected.length===1?'× Remove stone':'× Remove';
+      summary.innerHTML=selected.map(s=>{
+        const perSlab=(s.w*s.h/1e4).toFixed(2);
+        return`<article class="inq-stone"><div class="inq-stone-photo ${s.t}" role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><div class="inq-stone-head"><h2>${s.n}</h2><button type="button" class="inq-remove-btn" data-remove-stone="${s.c}" aria-label="Remove ${s.n}">${removeLabel}</button></div><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
+      }).join('');
+    }else{
+      summary.innerHTML=`<div class="inq-empty"><svg class="inq-empty-ic" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" aria-hidden="true"><rect x="4" y="5" width="20" height="18"/><path d="M4 13c4-1.5 7 2 11 .5S21 10 24 11"/><path d="M4 18c5 1 8-2.5 13-1s5 1 7 .5"/></svg><h2>No stone selected</h2><p class="inq-empty-copy">Choose a slab from our catalogue or match from a photo, or send a general ${sample?'sample':'project'} inquiry directly.</p><div class="inq-empty-actions"><a class="btn s" href="#inventory">Browse stone slabs →</a><button type="button" class="btn o s" data-upload>Match a photo</button></div></div>`;
+    }
   }
   const unit=getAreaUnit(section);
   const autoM2=selected.reduce((sum,s)=>sum+s.w*s.h*quantity/1e4,0);
-  const autoDisplay=(unit==='sq ft'?autoM2*SQFT_PER_M2:autoM2).toFixed(2);
+  const autoDisplay=selected.length?(unit==='sq ft'?autoM2*SQFT_PER_M2:autoM2).toFixed(2):'';
   const areaEl=section.querySelector('[data-contact-area-input]');
   if(areaEl){
-    if(forceRecalcArea||selectionChanged||!areaEl.dataset.custom){
-      areaEl.dataset.custom='';
-      areaEl.value=autoDisplay;
+    areaEl.placeholder=selected.length?'':'Optional';
+    if(forceRecalcArea||selectionChanged||(!areaEl.dataset.custom&&selected.length)){
+      if(selected.length){
+        areaEl.dataset.custom='';
+        areaEl.value=autoDisplay;
+      }else if(!areaEl.dataset.custom){
+        areaEl.value='';
+      }
     }
   }
   const typedArea=areaEl?parseFloat(areaEl.value):NaN;
-  const areaText=(Number.isFinite(typedArea)&&typedArea>0?areaEl.value.trim():autoDisplay)+' '+unit;
+  const hasArea=Number.isFinite(typedArea)&&typedArea>0;
+  const areaText=hasArea?`${areaEl.value.trim()} ${unit}`:(autoDisplay?`${autoDisplay} ${unit}`:'');
   const noteEl=section.querySelector('[data-contact-note]');
   const note=noteEl?noteEl.value.trim():'';
-  const descriptions=selected.map(s=>`${s.n} (${s.c}), ${s.k}, ${s.w} × ${s.h} cm × 20 mm, ${quantity} slab${quantity>1?'s':''}`);
   const noteLine=note?`\nProject note: ${note}`:'';
-  const message=`Hello SlabMatch, I would like to ${sample?'request a sample of':'inquire about'}:\n${descriptions.join('\n')}\nEstimated slab area: ${areaText}.${noteLine}\nPlease share ${sample?'sample and courier options':'pricing and availability'}.`;
+  const hintEl=section.querySelector('[data-contact-hint]');
+  if(hintEl){
+    hintEl.textContent=selected.length
+      ?(sample?'Opens a prepared message with your selected stone and sample request.':'Opens a prepared message with your selected stone and slab quantity.')
+      :(sample?'No stone selected — opens a general sample request so our team can recommend options.':'No stone selected — opens a general inquiry so our team can recommend slabs.');
+  }
+  let message;
+  if(selected.length){
+    const descriptions=selected.map(s=>`${s.n} (${s.c}), ${s.k}, ${s.w} × ${s.h} cm × 20 mm, ${quantity} slab${quantity>1?'s':''}`);
+    const areaLine=areaText?`\nEstimated slab area: ${areaText}.`:'';
+    message=`Hello SlabMatch, I would like to ${sample?'request a sample of':'inquire about'}:\n${descriptions.join('\n')}${areaLine}${noteLine}\nPlease share ${sample?'sample and courier options':'pricing and availability'}.`;
+  }else{
+    const areaLine=areaText?`\nEstimated slab area: ${areaText}.`:'';
+    message=`Hello SlabMatch, I would like to ${sample?'request stone samples':'inquire about natural stone slabs'} for my project.\nSelected material: Not yet selected (please recommend options)\nEstimated quantity: ${quantity} slab${quantity>1?'s':''}${areaLine}${noteLine}\nPlease share ${sample?'sample and courier options':'available options, pricing, and lead time'}.`;
+  }
   section.querySelector('[data-contact-wa]').href='https://wa.me/?text='+encodeURIComponent(message);
   section.querySelector('[data-contact-email]').href='mailto:hello@slabmatch.com?subject='+encodeURIComponent(sample?'Sample request':'Project inquiry')+'&body='+encodeURIComponent(message);
 }
@@ -640,6 +799,20 @@ document.addEventListener('click',event=>{
     }
     return;
   }
+  const remBtn=event.target.closest('[data-remove-stone]');
+  if(remBtn){
+    event.preventDefault();
+    const removed=removeStone(remBtn.dataset.removeStone);
+    if(removed)toast(`Removed ${removed.n}`);
+    return;
+  }
+  const clearBtn=event.target.closest('[data-clear-stones]');
+  if(clearBtn){
+    event.preventDefault();
+    clearStones();
+    toast('Cleared selected stones');
+    return;
+  }
   const action=event.target.closest('[data-contact-wa],[data-contact-email]');
   if(!action)return;
   const consent=action.closest('.contact-request').querySelector('[data-contact-consent]');
@@ -649,9 +822,15 @@ document.addEventListener('click',event=>{
   const sample=event.target.closest('[data-sample],[data-sample-current]');
   if(sample){
     const material=allProducts.find(s=>s.c===sample.dataset.sample);
-    if(material)S.cur=material;
+    if(material)addStone(material);
     go('samples');
     updateContactLinks('samples');
+  }
+});
+addEventListener('storage',event=>{
+  if(event.key==='sm_sel_codes'){
+    S.sel=loadSelection();
+    syncSelection({recalcArea:true,skipSave:true});
   }
 });
 
@@ -784,7 +963,7 @@ document.addEventListener('click',event=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const registered=new Set();
  const selectors='h1,h2,h3,h4,p,.img,label,button,a,ul,ol,table,.tag,.steps,.sm-area';
- const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-why,.about-trace,.about-why-infographic,.about-clients,.about-foot,#inquiries';
+ const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.rev-head,.rev-steps,.rev-grid,.res-ref,.res-grid,.res-foot,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-why,.about-trace,.about-why-infographic,.about-clients,.about-foot,#inquiries';
  let pending=false;
  function visible(el,r=el.getBoundingClientRect()){
   return r.width>0&&r.height>0&&r.bottom>58&&r.top<innerHeight-12;
