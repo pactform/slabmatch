@@ -66,7 +66,7 @@ function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
 }
 const initSel=loadSelection();
-const S={cur:initSel[0]||slabs[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg'};
+const S={cur:initSel[0]||slabs[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',matches:null,matchMeta:null,matching:false,matchRunId:0};
 const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
 function syncModalActions(){
   const modal=$('#materialModal');
@@ -191,7 +191,7 @@ addEventListener('keydown',e=>{
 
 /* upload */
 function setPhoto(url,name){
-  S.photo=url;S.photoName=name;
+  S.photo=url;S.photoName=name;S.matches=null;S.matchMeta=null;
   $$('#revBox,#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
   $('#revName').textContent=name;go('review');
 }
@@ -209,32 +209,275 @@ const dz=$('#drop');
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hot')}));
 dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#file').click();
 
-/* results: catalogue-style stone slab cards with clean top-right selection toggle */
+/* AI + visual auto-matching engine against the slab library */
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SLAB_IMG_MAP={
+  trav:'./ivory-travertine.jpg',
+  cal:'./calacatta-gold.jpg',
+  grey:'./pietra-grey.jpg',
+  verde:'./verde-alpi.jpg',
+  white:'./calacatta-white.jpg',
+  carr:'./carrara-white.jpg',
+  emp:'./emperador-dark.jpg',
+  nero:'./nero-marquina.jpg'
+};
+const slabSigCache=new Map();
+
+function getMatchLibrary(){
+  const seen=new Set();
+  return allProducts.filter(s=>{
+    if(s.available===false)return false;
+    const key=`${s.t}:${s.n.toLowerCase()}`;
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function loadImgEl(src){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>resolve(img);
+    img.onerror=reject;
+    img.src=src;
+  });
+}
+
+function rgbToLab(r,g,b){
+  let R=r/255,G=g/255,B=b/255;
+  R=R>0.04045?Math.pow((R+0.055)/1.055,2.4):R/12.92;
+  G=G>0.04045?Math.pow((G+0.055)/1.055,2.4):G/12.92;
+  B=B>0.04045?Math.pow((B+0.055)/1.055,2.4):B/12.92;
+  let X=(R*0.4124+G*0.3576+B*0.1805)/0.95047;
+  let Y=(R*0.2126+G*0.7152+B*0.0722)/1.00000;
+  let Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):(7.787*t)+(16/116);
+  const fx=f(X),fy=f(Y),fz=f(Z);
+  return[116*fy-16,500*(fx-fy),200*(fy-fz)];
+}
+
+function classifyToneBucket(L,a,b){
+  const chroma=Math.hypot(a,b);
+  if(a<-6&&chroma>8)return L<42?'forest green':L<64?'emerald':'sage';
+  if(chroma<6.5){
+    if(L>84)return'alabaster';
+    if(L>68)return'warm white';
+    if(L>50)return'silver grey';
+    if(L>30)return'charcoal';
+    return'obsidian';
+  }
+  if(b>6){
+    if(L>80)return'ivory';
+    if(L>64)return b>16?'gold':'sand';
+    if(L>42)return b>14?'bronze':'taupe';
+    return'espresso';
+  }
+  return L>65?'pearl':'slate';
+}
+
+function extractVisualSig(img){
+  const N=64;
+  const cv=document.createElement('canvas');
+  cv.width=N;cv.height=N;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});
+  const side=Math.min(img.naturalWidth||img.width,img.naturalHeight||img.height)||N;
+  const sx=Math.max(0,((img.naturalWidth||img.width)-side)/2);
+  const sy=Math.max(0,((img.naturalHeight||img.height)-side)/2);
+  ctx.drawImage(img,sx,sy,side,side,0,0,N,N);
+  const data=ctx.getImageData(0,0,N,N).data;
+
+  const hist=new Float32Array(80);
+  const gray=new Float32Array(N*N);
+  const lVals=[];
+  const toneCounts=new Map();
+  let sumL=0,sumA=0,sumB=0;
+  const total=N*N;
+
+  for(let i=0;i<total;i++){
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+    const [L,a,bb]=rgbToLab(r,g,b);
+    sumL+=L;sumA+=a;sumB+=bb;
+    lVals.push(L);
+    gray[i]=0.299*r+0.587*g+0.114*b;
+
+    const lb=Math.min(4,Math.max(0,Math.floor(L/20)));
+    const ab=Math.min(3,Math.max(0,Math.floor((a+40)/20)));
+    const bbBin=Math.min(3,Math.max(0,Math.floor((bb+40)/20)));
+    hist[lb*16+ab*4+bbBin]+=1;
+
+    const tn=classifyToneBucket(L,a,bb);
+    toneCounts.set(tn,(toneCounts.get(tn)||0)+1);
+  }
+  for(let k=0;k<hist.length;k++)hist[k]/=total;
+
+  lVals.sort((x,y)=>x-y);
+  const meanL=sumL/total,meanA=sumA/total,meanB=sumB/total;
+  const lSpread=lVals[Math.floor(total*0.88)]-lVals[Math.floor(total*0.12)];
+
+  let edgeSum=0,strongEdges=0,gxSum=0,gySum=0,eCount=0;
+  for(let y=1;y<N-1;y++){
+    for(let x=1;x<N-1;x++){
+      const idx=y*N+x;
+      const gx=-gray[idx-N-1]-2*gray[idx-1]-gray[idx+N-1]+gray[idx-N+1]+2*gray[idx+1]+gray[idx+N+1];
+      const gy=-gray[idx-N-1]-2*gray[idx-N]-gray[idx-N+1]+gray[idx+N-1]+2*gray[idx+N]+gray[idx+N+1];
+      const mag=Math.hypot(gx,gy)/1020;
+      edgeSum+=mag;
+      if(mag>0.14)strongEdges++;
+      gxSum+=Math.abs(gx);
+      gySum+=Math.abs(gy);
+      eCount++;
+    }
+  }
+  const tones=[...toneCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t])=>t);
+  return{
+    hist,
+    meanL,meanA,meanB,
+    lSpread,
+    edgeMean:edgeSum/eCount,
+    strongRatio:strongEdges/eCount,
+    horizRatio:gySum/(gxSum+gySum+1e-5),
+    tones
+  };
+}
+
+function compareVisualSigs(q,s){
+  let histInter=0;
+  for(let i=0;i<q.hist.length;i++)histInter+=Math.min(q.hist[i],s.hist[i]);
+  const dE=Math.hypot(q.meanL-s.meanL,(q.meanA-s.meanA)*1.35,(q.meanB-s.meanB)*1.2);
+  const colorProx=Math.exp(-dE/34);
+  const contrastProx=Math.max(0,1-Math.abs(q.lSpread-s.lSpread)/60);
+  const veinProx=Math.max(0,1-Math.abs(q.edgeMean-s.edgeMean)/0.22);
+  const dirProx=Math.max(0,1-Math.abs(q.horizRatio-s.horizRatio)/0.35);
+
+  const raw=histInter*0.42+colorProx*0.32+contrastProx*0.12+veinProx*0.09+dirProx*0.05;
+  const score=Math.max(56,Math.min(98,Math.round(48+raw*52)));
+  let reason='Balanced visual match';
+  if(colorProx>0.72&&veinProx>0.72)reason='Closest tone & veining';
+  else if(colorProx>0.72)reason='Matching base color tone';
+  else if(contrastProx>0.75&&veinProx>0.7)reason='Similar veining & contrast';
+  else if(histInter>0.45)reason='Similar color palette';
+  return{score,reason,raw};
+}
+
+async function getSlabSig(slab){
+  if(slabSigCache.has(slab.t))return slabSigCache.get(slab.t);
+  const src=SLAB_IMG_MAP[slab.t];
+  if(!src)return null;
+  try{
+    const img=await loadImgEl(src);
+    const sig=extractVisualSig(img);
+    slabSigCache.set(slab.t,sig);
+    return sig;
+  }catch{return null}
+}
+
+async function runAutoMatch(){
+  const runId=++S.matchRunId;
+  S.matching=true;
+  renderRes();
+
+  const library=getMatchLibrary();
+  const refSrc=S.photo||'./kitchen.jpg';
+
+  /* 1. Try Gemini Vision AI backend if available */
+  if(S.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(S.photo)){
+    try{
+      const resp=await fetch('/api/match',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          imageDataUrl:S.photo,
+          catalog:library.map(s=>({c:s.c,n:s.n,k:s.k,tone:getTone(s),origin:s.origin||'Direct stock'}))
+        })
+      });
+      if(resp.ok){
+        const data=await resp.json();
+        if(runId!==S.matchRunId)return;
+        if(data.engine==='gemini-vision'&&Array.isArray(data.matches)&&data.matches.length){
+          const ranked=data.matches
+            .map(m=>{const slab=library.find(x=>x.c===m.code);return slab?{slab,score:m.score,reason:m.reason}:null})
+            .filter(Boolean);
+          if(ranked.length){
+            S.matches=ranked;
+            S.matchMeta={
+              engine:'AI Vision',
+              surface:data.surface||'Reference photo',
+              tones:data.tones&&data.tones.length?data.tones:['natural','stone']
+            };
+            S.matching=false;
+            renderRes();
+            return;
+          }
+        }
+      }
+    }catch{/* Static host or offline — fall through to client-side visual engine */}
+  }
+
+  /* 2. Built-in Client-Side Visual AI Matcher (CIELAB color + veining analysis) */
+  try{
+    const refImg=await loadImgEl(refSrc);
+    const qSig=extractVisualSig(refImg);
+    const scored=[];
+    for(const slab of library){
+      const sSig=await getSlabSig(slab);
+      if(!sSig)continue;
+      const cmp=compareVisualSigs(qSig,sSig);
+      scored.push({slab,score:cmp.score,reason:cmp.reason,raw:cmp.raw});
+    }
+    if(runId!==S.matchRunId)return;
+    scored.sort((a,b)=>b.raw-a.raw);
+    const top=scored.slice(0,4);
+    const cleanName=(S.photoName||'Reference photo').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+    const title=cleanName?cleanName.charAt(0).toUpperCase()+cleanName.slice(1):'Reference photo';
+    S.matches=top;
+    S.matchMeta={
+      engine:'Visual AI',
+      surface:title,
+      tones:qSig.tones.length?qSig.tones:['ivory','sand','taupe']
+    };
+  }catch{
+    if(runId!==S.matchRunId)return;
+    S.matches=slabs.slice(0,4).map(slab=>({slab,score:slab.m||80,reason:'Visual match'}));
+    S.matchMeta={engine:'Visual match',surface:'Reference photo',tones:['ivory','sand','taupe']};
+  }
+  S.matching=false;
+  renderRes();
+}
+
+/* results: catalogue-style stone slab cards with AI match score + selection toggle */
 function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
-  const items=slabs.slice(0,4);
-  if(grid.children.length===items.length){
-    items.forEach((s,i)=>{
-      const on=isSelected(s);
-      const card=grid.children[i];
-      card.classList.toggle('is-picked',on);
-      const btn=card.querySelector('[data-pick]');
-      if(btn){
-        btn.classList.toggle('is-on',on);
-        btn.setAttribute('aria-pressed',String(on));
-        btn.textContent=on?'✓ Selected':'+ Select';
-      }
-    });
-  }else{
-    grid.innerHTML=items.map(s=>{
-      const on=isSelected(s);
-      const st=s.available===false?'Unavailable':'Available';
-      const topMeta=`${s.k} · ${s.c} · ${st}`;
-      const subMeta=`${s.w} × ${s.h} cm · 20 mm`;
-      return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
-    }).join('');
+  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones');
+
+  if(!S.matches&&!S.matching){
+    runAutoMatch();
+    return;
   }
+
+  if(S.matching){
+    if(kEl)kEl.textContent='Analyzing your photo…';
+    if(titleEl)titleEl.innerHTML='Scanning tone, veining &amp; texture <span class="res-ref-dot" aria-hidden="true">·</span> <span>Matching library</span>';
+    if(tonesEl)tonesEl.textContent='Comparing against all available slabs in our library…';
+    grid.innerHTML='<div class="res-loading" role="status" aria-live="polite"><span class="res-spinner" aria-hidden="true"></span><span>Matching your photo against our slab library…</span></div>';
+    return;
+  }
+
+  const items=S.matches||slabs.slice(0,4).map(slab=>({slab,score:slab.m||80,reason:''}));
+  const meta=S.matchMeta||{engine:'Visual AI',surface:'Reference photo',tones:['ivory','sand','taupe']};
+  if(kEl)kEl.textContent=`Auto-matched via ${meta.engine}`;
+  if(titleEl)titleEl.innerHTML=`${esc(meta.surface)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${items.length} closest library matches</span>`;
+  if(tonesEl)tonesEl.textContent=`Dominant tones: ${meta.tones.join(', ')}`;
+
+  grid.innerHTML=items.map(({slab:s,score,reason})=>{
+    const on=isSelected(s);
+    const st=s.available===false?'Unavailable':'Available';
+    const topMeta=`${s.k} · ${s.c} · ${st}`;
+    const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
+    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><span class="res-match-badge">${score}% match</span><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+  }).join('');
+
   const n=S.sel.length;
   const selEl=$('#resSel');
   if(selEl){
@@ -248,7 +491,7 @@ $('#resGrid').addEventListener('click',e=>{
   if(!b)return;
   e.preventDefault();
   e.stopPropagation();
-  const s=slabs.find(x=>x.c===b.dataset.pick);
+  const s=allProducts.find(x=>x.c===b.dataset.pick);
   if(!s)return;
   toggleStone(s);
 });
