@@ -213,13 +213,28 @@ dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#
 function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
-  grid.innerHTML=slabs.slice(0,4).map(s=>{
-    const on=isSelected(s);
-    const st=s.available===false?'Unavailable':'Available';
-    const topMeta=`${s.k} · ${s.c} · ${st}`;
-    const subMeta=`${s.w} × ${s.h} cm · 20 mm`;
-    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
-  }).join('');
+  const items=slabs.slice(0,4);
+  if(grid.children.length===items.length){
+    items.forEach((s,i)=>{
+      const on=isSelected(s);
+      const card=grid.children[i];
+      card.classList.toggle('is-picked',on);
+      const btn=card.querySelector('[data-pick]');
+      if(btn){
+        btn.classList.toggle('is-on',on);
+        btn.setAttribute('aria-pressed',String(on));
+        btn.textContent=on?'✓ Selected':'+ Select';
+      }
+    });
+  }else{
+    grid.innerHTML=items.map(s=>{
+      const on=isSelected(s);
+      const st=s.available===false?'Unavailable':'Available';
+      const topMeta=`${s.k} · ${s.c} · ${st}`;
+      const subMeta=`${s.w} × ${s.h} cm · 20 mm`;
+      return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    }).join('');
+  }
   const n=S.sel.length;
   const selEl=$('#resSel');
   if(selEl){
@@ -1724,4 +1739,290 @@ addEventListener('storage',event=>{
   resize();
   startLoop();
 })();
+
+/* Why China finishing infographic: scroll-triggered reveal, 10,000+ counter, and ambient craft spotlight */
+(()=>{
+  const root=document.getElementById('aboutWhyInfographic');
+  if(!root)return;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const counterEl=root.querySelector('[data-count-to]');
+  const craftGrid=root.querySelector('[data-craft-grid]');
+  const craftItems=craftGrid?[...craftGrid.querySelectorAll('[data-craft-item]')]:[];
+  let countRaf=0;
+  let craftTimer=0;
+  let craftIdx=0;
+  let craftHovering=false;
+  let active=false;
+
+  function setCraft(idx){
+    craftItems.forEach((el,i)=>el.classList.toggle('is-lit',i===idx));
+  }
+  function stopCraft(){
+    clearInterval(craftTimer);
+    craftTimer=0;
+  }
+  function startCraft(){
+    stopCraft();
+    if(!craftItems.length||reduced.matches)return;
+    setCraft(craftIdx);
+    craftTimer=setInterval(()=>{
+      if(craftHovering||document.hidden)return;
+      craftIdx=(craftIdx+1)%craftItems.length;
+      setCraft(craftIdx);
+    },3400);
+  }
+  if(craftGrid){
+    craftItems.forEach((el,i)=>{
+      el.addEventListener('pointerenter',()=>{craftHovering=true;craftIdx=i;setCraft(i)});
+    });
+    craftGrid.addEventListener('pointerleave',()=>{craftHovering=false});
+  }
+
+  function animateCounter(){
+    if(!counterEl)return;
+    const target=Number(counterEl.dataset.countTo)||10000;
+    const suffix=counterEl.dataset.countSuffix||'';
+    cancelAnimationFrame(countRaf);
+    if(reduced.matches){
+      counterEl.textContent=target.toLocaleString('en-US')+suffix;
+      return;
+    }
+    const startVal=Math.round(target*0.18);
+    const duration=2400;
+    const startTs=performance.now();
+    function tick(now){
+      const t=Math.min(1,(now-startTs)/duration);
+      const eased=1-Math.pow(1-t,3);
+      const val=Math.round(startVal+(target-startVal)*eased);
+      counterEl.textContent=val.toLocaleString('en-US')+suffix;
+      if(t<1){
+        countRaf=requestAnimationFrame(tick);
+      }else{
+        counterEl.textContent=target.toLocaleString('en-US')+suffix;
+      }
+    }
+    countRaf=requestAnimationFrame(tick);
+  }
+
+  function enter(){
+    if(active)return;
+    active=true;
+    root.classList.add('is-in');
+    animateCounter();
+    startCraft();
+  }
+  function reset(){
+    active=false;
+    root.classList.remove('is-in');
+    cancelAnimationFrame(countRaf);
+    stopCraft();
+  }
+
+  if(!reduced.matches)root.classList.add('is-anim-ready');
+  else{
+    root.classList.add('is-in');
+    setCraft(0);
+  }
+
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(entries=>{
+      const visible=entries.some(e=>e.isIntersecting);
+      if(visible){
+        enter();
+      }else{
+        const aboutView=document.getElementById('about');
+        if(!aboutView||!aboutView.classList.contains('on'))reset();
+      }
+    },{threshold:0.15}).observe(root);
+  }else{
+    enter();
+  }
+
+  window.addEventListener('hashchange',()=>{
+    const aboutView=document.getElementById('about');
+    if(!aboutView||!aboutView.classList.contains('on')){
+      reset();
+    }else{
+      requestAnimationFrame(()=>{
+        const r=root.getBoundingClientRect();
+        if(r.height>0&&r.top<window.innerHeight&&r.bottom>0)enter();
+      });
+    }
+  });
+})();
+
+/* Unified slow-luxury architectural animation controller for every page */
+(()=>{
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  if(reduced.matches||!('IntersectionObserver' in window))return;
+  document.body.classList.add('sm-page-anim');
+
+  const CARD_SEL=[
+    '#invGrid .cat-card',
+    '#ttGrid .cat-card',
+    '#offerGrid .cat-card',
+    '#resGrid .cat-card',
+    '#casesGrid .case-card',
+    '#ttBasesGrid .tt-base-item',
+    '#inqList > *',
+    '#xMatch > *'
+  ].join(',');
+
+  const MEDIA_SEL=[
+    '.sm-about-img',
+    '.about-photo',
+    '.rev-stage',
+    '.about-globe-stage'
+  ].join(',');
+
+  const ITEM_SEL=[
+    /* Home */
+    '.sm-about-body',
+    '.sm-flow-intro',
+    '.sm-flow-list > li',
+    '.sm-prod-head',
+    '.sm-marquee-viewport',
+    '.sm-aud-head',
+    '.sm-aud-grid > li',
+    '.sm-home-faq .sm-sec-head',
+    '#homeFaqList .faq-open',
+    /* Catalogue / Tabletops / Offers / Projects */
+    '.cat-topbar',
+    '.tt-sub-head',
+    '.cases-head',
+    /* Production */
+    '.prod-head',
+    '.prod-row',
+    '.prod-foot',
+    /* About (excluding #aboutWhyInfographic which has its own bespoke controller) */
+    '.about-head',
+    '.about-icons > li',
+    '.about-trace-top',
+    '.about-map-footer',
+    '.about-chain > li',
+    '.about-clients',
+    '.about-foot',
+    /* Review & Results */
+    '.rev-head',
+    '.rev-steps',
+    '.rev-panel-bar',
+    '.rev-checks > li',
+    '.rev-actions',
+    '.rev-note',
+    '.res-ref',
+    '.res-foot',
+    /* Inquiry & Samples */
+    '.inq-head',
+    '.inq-material',
+    '.inq-panel .inq-section-bar',
+    '.inq-panel .inq-row',
+    '.inq-panel .inq-consent',
+    '.inq-panel .inq-actions',
+    '.inq-panel .inq-note',
+    /* Sent / My Inquiries / Detail */
+    '#sent .ok > h1',
+    '#sent .ok > .lead',
+    '#sent .ok > .card',
+    '#sent .ok > .cta',
+    '#inquiries > .bar',
+    '#inquiries > .card',
+    '#inquiries > h3',
+    '#inquiries > h2',
+    '#inquiries .ig-st',
+    '#idetail > h1',
+    '#idetail > .lead',
+    '#idetail > .split > *',
+    '#idetail > .card'
+  ].join(',');
+
+  const ALL_SEL=`${CARD_SEL},${MEDIA_SEL},${ITEM_SEL}`;
+  const observed=new WeakSet();
+
+  const io=new IntersectionObserver(entries=>{
+    const entering=entries.filter(e=>e.isIntersecting&&!e.target.classList.contains('sm-anim-in'));
+    if(!entering.length)return;
+    entering.sort((a,b)=>{
+      const ra=a.boundingClientRect,rb=b.boundingClientRect;
+      return Math.abs(ra.top-rb.top)>18?ra.top-rb.top:ra.left-rb.left;
+    });
+    entering.forEach((entry,idx)=>{
+      const el=entry.target;
+      const delay=Math.min(idx,4)*140;
+      el.style.setProperty('--sm-d',delay+'ms');
+      el.classList.add('sm-anim-in');
+      io.unobserve(el);
+    });
+  },{threshold:0.06,rootMargin:'0px 0px -36px 0px'});
+
+  function registerIn(view){
+    if(!view)return;
+    const nodes=[...view.querySelectorAll(ALL_SEL)].filter(el=>!el.closest('[hidden],.legacy-form,#aboutWhyInfographic'));
+    const immediate=[];
+    nodes.forEach(el=>{
+      if(!el.classList.contains('sm-anim')){
+        el.classList.add('sm-anim');
+        if(el.matches(CARD_SEL))el.classList.add('sm-anim-card');
+        else if(el.matches(MEDIA_SEL))el.classList.add('sm-anim-media');
+      }
+      if(!el.classList.contains('sm-anim-in')){
+        const r=el.getBoundingClientRect();
+        if(r.height>0&&r.top<window.innerHeight-16&&r.bottom>20){
+          immediate.push(el);
+        }else if(!observed.has(el)){
+          observed.add(el);
+          io.observe(el);
+        }
+      }
+    });
+    if(immediate.length){
+      immediate.sort((a,b)=>{
+        const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+        return Math.abs(ra.top-rb.top)>18?ra.top-rb.top:ra.left-rb.left;
+      });
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        immediate.forEach((el,idx)=>{
+          const delay=Math.min(idx,5)*135;
+          el.style.setProperty('--sm-d',delay+'ms');
+          el.classList.add('sm-anim-in');
+        });
+      }));
+    }
+  }
+
+  function resetInactiveViews(){
+    $$('.view:not(.on) .sm-anim.sm-anim-in').forEach(el=>{
+      el.classList.remove('sm-anim-in');
+      el.style.removeProperty('--sm-d');
+      observed.delete(el);
+    });
+  }
+
+  let scanQueued=false;
+  function queueScan(){
+    if(scanQueued)return;
+    scanQueued=true;
+    requestAnimationFrame(()=>{
+      scanQueued=false;
+      const activeView=document.querySelector('.view.on');
+      if(activeView)registerIn(activeView);
+    });
+  }
+
+  new MutationObserver(queueScan).observe($('main'),{childList:true,subtree:true});
+
+  window.addEventListener('hashchange',()=>{
+    resetInactiveViews();
+    requestAnimationFrame(()=>requestAnimationFrame(queueScan));
+  });
+
+  reduced.addEventListener('change',()=>{
+    if(reduced.matches){
+      document.body.classList.remove('sm-page-anim');
+    }
+  });
+
+  requestAnimationFrame(queueScan);
+})();
+
+
 
