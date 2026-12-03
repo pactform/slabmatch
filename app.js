@@ -1,4 +1,24 @@
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+/* many roads to Rome: logo & Home return to top of home even when already on home; [data-scroll-to] scrolls to a home section (registered early so later script errors can't block it) */
+document.addEventListener('click',e=>{
+  const st=e.target.closest('[data-scroll-to]');
+  if(st){
+    const target=document.querySelector(st.dataset.scrollTo);
+    if(target){
+      e.preventDefault();
+      const hd=document.querySelector('header');
+      const off=hd?hd.getBoundingClientRect().height:56;
+      window.scrollTo({top:Math.max(0,Math.round(target.getBoundingClientRect().top+window.scrollY-off)),behavior:'smooth'});
+    }
+    return;
+  }
+  const h=e.target.closest('a[href="#home"]');
+  if(h&&(!location.hash||location.hash==='#home')){
+    e.preventDefault();
+    window.scrollTo({top:0,behavior:'smooth'});
+    document.getElementById('drawer')?.classList.remove('on');
+  }
+},true);
 const slabs=[
 {c:'IV-028',n:'Ivory Travertine',t:'trav',w:280,h:140,k:'Travertine',m:96},
 {c:'CG-014',n:'Calacatta Gold',t:'cal',w:320,h:160,k:'Marble',m:84},
@@ -2270,13 +2290,4 @@ addEventListener('storage',event=>{
 
 
 
-/* many roads to Rome: logo & Home always return to the top of home, even when already on home; data-scroll-to scrolls smoothly to a home section */
-document.addEventListener('click',e=>{
-  const st=e.target.closest('[data-scroll-to]');
-  if(st){
-    const target=document.querySelector(st.dataset.scrollTo);
-    if(target){e.preventDefault();window.scrollTo({top:Math.max(0,Math.round(target.getBoundingClientRect().top+window.scrollY-64)),behavior:'smooth'});return}
-  }
-  const h=e.target.closest('a[href="#home"]');
-  if(h&&location.hash.slice(1)==='home'||(h&&!location.hash)){e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});$('#drawer')?.classList.remove('on');closeNavDd()}
-});
+
