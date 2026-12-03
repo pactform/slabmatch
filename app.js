@@ -2269,3 +2269,14 @@ addEventListener('storage',event=>{
 
 
 
+
+/* many roads to Rome: logo & Home always return to the top of home, even when already on home; data-scroll-to scrolls smoothly to a home section */
+document.addEventListener('click',e=>{
+  const st=e.target.closest('[data-scroll-to]');
+  if(st){
+    const target=document.querySelector(st.dataset.scrollTo);
+    if(target){e.preventDefault();window.scrollTo({top:Math.max(0,Math.round(target.getBoundingClientRect().top+window.scrollY-64)),behavior:'smooth'});return}
+  }
+  const h=e.target.closest('a[href="#home"]');
+  if(h&&location.hash.slice(1)==='home'||(h&&!location.hash)){e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});$('#drawer')?.classList.remove('on');closeNavDd()}
+});
