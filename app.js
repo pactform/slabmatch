@@ -919,7 +919,7 @@ const clientCases=[
 ];
 const casesGrid=$('#casesGrid');
 if(casesGrid){
-  casesGrid.innerHTML=clientCases.map((c,i)=>`<article class="case-card" tabindex="0"><div class="case-card-bg" style="background-image:url('${c.img}?v=hd2')" role="img" aria-label="${c.title}"></div><div class="case-card-overlay"><div class="case-card-inner"><div class="case-card-title"><span class="case-card-num">${String(i+1).padStart(2,'0')}</span><h3>${c.title}</h3></div><p class="case-card-sub">${c.stone} · ${c.desc}</p></div></div></article>`).join('');
+  casesGrid.innerHTML=clientCases.map(c=>`<article class="case-card"><div class="case-card-bg" style="background-image:url('${c.img}?v=hd2')" role="img" aria-label="${c.title}"></div></article>`).join('');
 }
 
 route();

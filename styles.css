@@ -595,29 +595,29 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .cases-head{padding-bottom:22px;margin-bottom:32px;border-bottom:1px solid var(--line)}
 .cases-head h1{font-size:clamp(30px,4.2vw,44px);font-weight:600;line-height:1.1;margin:0 0 8px}
 .cases-head .lead{margin:0;font-size:14px;line-height:1.6}
-.case-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
-.case-card{position:relative;overflow:hidden;background:#0e0e0d;cursor:pointer;grid-column:span 4;aspect-ratio:4/3}
+.case-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.case-card{position:relative;overflow:hidden;background:#0e0e0d;grid-column:span 4;aspect-ratio:4/3}
 /* Alternating editorial 2-up spreads (rows 1, 3, 5) + 3-up gallery rows (rows 2, 4, 6) = 15 prints */
 .case-card:nth-child(5n+1){grid-column:span 7;aspect-ratio:auto;height:430px}
 .case-card:nth-child(5n+2){grid-column:span 5;aspect-ratio:auto;height:430px}
 .case-card:nth-child(10n+6){grid-column:span 5;aspect-ratio:auto;height:430px}
 .case-card:nth-child(10n+7){grid-column:span 7;aspect-ratio:auto;height:430px}
-.case-card-bg{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat;transition:opacity .22s ease}
-.case-card:hover .case-card-bg,.case-card:focus-visible .case-card-bg{opacity:.28}
-.case-card-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;opacity:0;transition:opacity .2s ease}
+.case-card-bg{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat}
+.case-card:hover .case-card-bg,.case-card:focus-visible .case-card-bg{opacity:1}
+.case-card-overlay{display:none}
 .case-card:hover .case-card-overlay,.case-card:focus-visible .case-card-overlay{opacity:1}
 .case-card-title{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
 .case-card-num{font-size:11px;color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:.06em;flex:none}
 .case-card-inner h3{font-size:16px;font-weight:500;color:var(--tx);margin:0;line-height:1.3}
 .case-card-sub{font-size:12px;color:#b8b4ac;margin:0;padding-left:23px;line-height:1.45}
 @media(max-width:1023px){
- .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .case-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
  .case-card,.case-card:nth-child(5n+1),.case-card:nth-child(5n+2),.case-card:nth-child(10n+6),.case-card:nth-child(10n+7){grid-column:span 1;height:auto;aspect-ratio:4/3}
 }
 @media(max-width:767px){
  .cases-head{padding-bottom:16px;margin-bottom:22px}
  .cases-head h1{font-size:28px}
- .case-grid{grid-template-columns:1fr;gap:26px}
+ .case-grid{grid-template-columns:1fr;gap:2px}
  .case-card,.case-card:nth-child(5n+1),.case-card:nth-child(5n+2),.case-card:nth-child(10n+6),.case-card:nth-child(10n+7){background:transparent;aspect-ratio:auto;overflow:visible}
  .case-card-bg{position:static;width:calc(100% + 32px);margin-left:-16px;aspect-ratio:4/3;opacity:1!important}
  .case-card-overlay{position:static;opacity:1;padding:12px 0 0}
