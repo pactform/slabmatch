@@ -34,12 +34,7 @@ const src=[
 {c:'NM-105',n:'Nero Marquina',t:'nero',origin:'Spain',w:280,h:170,k:'Marble',price:'USD 110 per m²'},
 {c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²'}];
 const extraCatalogue=Array.isArray(window.CATALOGUE_SLABS)?window.CATALOGUE_SLABS:[];
-const allProducts=[
-  ...extraCatalogue,
-  slabs[0],slabs[1],slabs[2],slabs[3],
-  src[0],src[4],src[1],src[3],
-  slabs[4],slabs[5],src[2],src[5]
-];
+const allProducts=[...extraCatalogue];
 const stoneBgClass=x=>(x&&x.t)?x.t:'';
 const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${x.img}');background-size:cover;background-position:center"`:'';
 function getSlabVariant(base,idx){
@@ -58,12 +53,7 @@ function resolveProductByCode(code){
 }
 const homeFeaturedCodes=['SM-01','SM-02','SM-06','SM-07','SM-08','SM-10','SM-13','SM-16','SM-19','SM-32','SM-33','SM-34','SM-35','SM-50'];
 const homeCatalogue=homeFeaturedCodes.map(c=>extraCatalogue.find(x=>x.c===c)).filter(Boolean);
-const homeProducts=homeCatalogue.length
-  ?homeCatalogue.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k}))
-  :[
-    ...slabs.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k})),
-    ...src.filter(s=>['CW-101','CR-102','ED-104','NM-105'].includes(s.c)).map(s=>({...s,meta:`${s.origin} · ${s.w} × ${s.h} cm`,foot:s.price}))
-  ];
+const homeProducts=homeCatalogue.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k}));
 const tops=[['Calacatta White','white','Rectangle','1400 × 800','260'],['Carrara White','carr','Rectangle','1200 × 600','150'],['Calacatta Gold','cal','Round','Ø900','320'],['Nero Marquina','nero','Rectangle','1600 × 900','180'],['Travertine','trav','Square','1200 × 1200','140']];
 const bases=[['Black Double Pedestal','Powder-coated steel · Up to 1600 × 900 mm','140','b1'],['Black X-Frame','Powder-coated steel · Up to 1800 × 950 mm','160','b2'],['Brass Twin Pedestal','Brushed brass steel · Rectangle or Ø900 tops','220','b3'],['Oak Trestle','Solid oak, matte finish · Up to 1600 × 900 mm','190','b4']];
 const slabOffers=[
@@ -93,22 +83,22 @@ const faq=[
 function loadSelection(){
   try{
     const raw=localStorage.getItem('sm_sel_codes');
-    if(raw===null)return[slabs[0]];
+    if(raw===null)return allProducts.length?[allProducts[0]]:[];
     const codes=JSON.parse(raw);
-    if(!Array.isArray(codes))return[slabs[0]];
+    if(!Array.isArray(codes))return allProducts.length?[allProducts[0]]:[];
     const seen=new Set();
     return codes.map(c=>resolveProductByCode(c)).filter(p=>{
       if(!p||seen.has(p.c))return false;
       seen.add(p.c);
       return true;
     });
-  }catch(e){return[slabs[0]]}
+  }catch(e){return allProducts.length?[allProducts[0]]:[]}
 }
 function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
 }
 const initSel=loadSelection();
-const S={cur:initSel[0]||slabs[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',matches:null,matchMeta:null,matching:false,matchRunId:0};
+const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',matches:null,matchMeta:null,matching:false,matchRunId:0};
 const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
 function syncModalActions(){
   const modal=$('#materialModal');
@@ -127,7 +117,7 @@ function syncModalActions(){
 }
 function syncSelection(opts={}){
   if(!opts.skipSave)saveSelection();
-  if(!S.cur)S.cur=S.sel[0]||slabs[0];
+  if(!S.cur)S.cur=S.sel[0]||allProducts[0];
   const recalc=opts.recalcArea!==false;
   if(typeof updateContactLinks==='function'){
     updateContactLinks('inquiry',recalc);
