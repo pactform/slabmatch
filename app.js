@@ -33,15 +33,37 @@ const src=[
 {c:'ED-104',n:'Emperador Dark',t:'emp',origin:'Spain',w:270,h:160,k:'Marble',price:'USD 83.60 per m²'},
 {c:'NM-105',n:'Nero Marquina',t:'nero',origin:'Spain',w:280,h:170,k:'Marble',price:'USD 110 per m²'},
 {c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²'}];
+const extraCatalogue=Array.isArray(window.CATALOGUE_SLABS)?window.CATALOGUE_SLABS:[];
 const allProducts=[
+  ...extraCatalogue,
   slabs[0],slabs[1],slabs[2],slabs[3],
   src[0],src[4],src[1],src[3],
   slabs[4],slabs[5],src[2],src[5]
 ];
-const homeProducts=[
-  ...slabs.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k})),
-  ...src.filter(s=>['CW-101','CR-102','ED-104','NM-105'].includes(s.c)).map(s=>({...s,meta:`${s.origin} · ${s.w} × ${s.h} cm`,foot:s.price}))
-];
+const stoneBgClass=x=>(x&&x.t)?x.t:'';
+const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${x.img}');background-size:cover;background-position:center"`:'';
+function getSlabVariant(base,idx){
+  if(!base||!base.imgs||base.imgs.length<=1)return base;
+  const i=Math.max(0,Math.min(base.imgs.length-1,idx|0));
+  const num=String(i+1).padStart(2,'0');
+  return{...base,baseCode:base.c,c:`${base.c}-${num}`,n:`${base.n} · #${i+1}`,img:base.imgs[i],variantIdx:i+1,variantTotal:base.imgs.length};
+}
+function resolveProductByCode(code){
+  const direct=allProducts.find(p=>p.c===code);
+  if(direct)return direct;
+  const m=/^(.+)-(\d{2})$/.exec(String(code||''));
+  if(!m)return null;
+  const base=allProducts.find(p=>p.c===m[1]);
+  return base?getSlabVariant(base,parseInt(m[2],10)-1):null;
+}
+const homeFeaturedCodes=['SM-01','SM-02','SM-06','SM-07','SM-08','SM-10','SM-13','SM-16','SM-19','SM-32','SM-33','SM-34','SM-35','SM-50'];
+const homeCatalogue=homeFeaturedCodes.map(c=>extraCatalogue.find(x=>x.c===c)).filter(Boolean);
+const homeProducts=homeCatalogue.length
+  ?homeCatalogue.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k}))
+  :[
+    ...slabs.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k})),
+    ...src.filter(s=>['CW-101','CR-102','ED-104','NM-105'].includes(s.c)).map(s=>({...s,meta:`${s.origin} · ${s.w} × ${s.h} cm`,foot:s.price}))
+  ];
 const tops=[['Calacatta White','white','Rectangle','1400 × 800','260'],['Carrara White','carr','Rectangle','1200 × 600','150'],['Calacatta Gold','cal','Round','Ø900','320'],['Nero Marquina','nero','Rectangle','1600 × 900','180'],['Travertine','trav','Square','1200 × 1200','140']];
 const bases=[['Black Double Pedestal','Powder-coated steel · Up to 1600 × 900 mm','140','b1'],['Black X-Frame','Powder-coated steel · Up to 1800 × 950 mm','160','b2'],['Brass Twin Pedestal','Brushed brass steel · Rectangle or Ø900 tops','220','b3'],['Oak Trestle','Solid oak, matte finish · Up to 1600 × 900 mm','190','b4']];
 const slabOffers=[
@@ -75,7 +97,7 @@ function loadSelection(){
     const codes=JSON.parse(raw);
     if(!Array.isArray(codes))return[slabs[0]];
     const seen=new Set();
-    return codes.map(c=>allProducts.find(p=>p.c===c)).filter(p=>{
+    return codes.map(c=>resolveProductByCode(c)).filter(p=>{
       if(!p||seen.has(p.c))return false;
       seen.add(p.c);
       return true;
@@ -95,6 +117,13 @@ function syncModalActions(){
   const picked=isSelected(S.cur);
   addBtn.textContent=picked?'View in inquiry →':'+ Add to inquiry';
   remBtn.hidden=!picked;
+  const mGal=$('#mGallery');
+  if(mGal&&!mGal.hidden&&S.cur&&S.cur.baseCode){
+    mGal.querySelectorAll('.sm-modal-thumb').forEach((b,bi)=>{
+      const vc=`${S.cur.baseCode}-${String(bi+1).padStart(2,'0')}`;
+      b.classList.toggle('is-picked',S.sel.some(x=>x.c===vc));
+    });
+  }
 }
 function syncSelection(opts={}){
   if(!opts.skipSave)saveSelection();
@@ -244,10 +273,11 @@ const SLAB_IMG_MAP={
 const slabSigCache=new Map();
 
 function getMatchLibrary(){
+  const pool=extraCatalogue.length?extraCatalogue:allProducts;
   const seen=new Set();
-  return allProducts.filter(s=>{
+  return pool.filter(s=>{
     if(s.available===false)return false;
-    const key=`${s.t}:${s.n.toLowerCase()}`;
+    const key=s.c||`${s.t}:${s.n.toLowerCase()}`;
     if(seen.has(key))return false;
     seen.add(key);
     return true;
@@ -381,13 +411,15 @@ function compareVisualSigs(q,s){
 }
 
 async function getSlabSig(slab){
-  if(slabSigCache.has(slab.t))return slabSigCache.get(slab.t);
-  const src=SLAB_IMG_MAP[slab.t];
+  const key=slab.img||slab.t;
+  if(!key)return null;
+  if(slabSigCache.has(key))return slabSigCache.get(key);
+  const src=slab.img||SLAB_IMG_MAP[slab.t];
   if(!src)return null;
   try{
     const img=await loadImgEl(src);
     const sig=extractVisualSig(img);
-    slabSigCache.set(slab.t,sig);
+    slabSigCache.set(key,sig);
     return sig;
   }catch{return null}
 }
@@ -438,16 +470,24 @@ async function runAutoMatch(){
   try{
     const refImg=await loadImgEl(refSrc);
     const qSig=extractVisualSig(refImg);
-    const scored=[];
-    for(const slab of library){
+    const results=await Promise.all(library.map(async slab=>{
       const sSig=await getSlabSig(slab);
-      if(!sSig)continue;
+      if(!sSig)return null;
       const cmp=compareVisualSigs(qSig,sSig);
-      scored.push({slab,score:cmp.score,reason:cmp.reason,raw:cmp.raw});
-    }
+      return{slab,score:cmp.score,reason:cmp.reason,raw:cmp.raw};
+    }));
     if(runId!==S.matchRunId)return;
-    scored.sort((a,b)=>b.raw-a.raw);
-    const top=scored.slice(0,4);
+    const scored=results.filter(Boolean).sort((a,b)=>b.raw-a.raw);
+    const seenFam=new Set();
+    const diverse=[];
+    for(const item of scored){
+      const fam=item.slab.n.split('|')[0].replace(/\s+\d+\s*$/,'').trim().toLowerCase();
+      if(seenFam.has(fam))continue;
+      seenFam.add(fam);
+      diverse.push(item);
+      if(diverse.length>=4)break;
+    }
+    const top=diverse.length?diverse:library.slice(0,4).map(slab=>({slab,score:0,reason:'Matching stone tone',raw:0}));
     const cleanName=(S.photoName||'Reference photo').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
     const title=cleanName?cleanName.charAt(0).toUpperCase()+cleanName.slice(1):'Reference photo';
     S.matches=top;
@@ -458,7 +498,7 @@ async function runAutoMatch(){
     };
   }catch{
     if(runId!==S.matchRunId)return;
-    S.matches=slabs.slice(0,4).map(slab=>({slab,score:slab.m||80,reason:'Visual match'}));
+    S.matches=library.slice(0,4).map(slab=>({slab,score:0,reason:'Visual match'}));
     S.matchMeta={engine:'Visual match',surface:'Reference photo',tones:['ivory','sand','taupe']};
   }
   S.matching=false;
@@ -495,7 +535,7 @@ function renderRes(){
     const st=s.available===false?'Unavailable':'Available';
     const topMeta=`${s.k} · ${s.c} · ${st}`;
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><span class="res-match-badge">${score}% match</span><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;
@@ -520,6 +560,7 @@ $('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material firs
 /* inventory: vertical scroll-down product card grid + responsive filter panel */
 const invFilter={avail:'all',type:'all',tone:'all',origin:'all',size:'all'};
 function getTone(s){
+  if(s&&s.tone)return s.tone;
   if(s.t==='cal'||s.t==='white'||s.t==='carr')return'White';
   if(s.t==='trav'||s.t==='emp')return'Warm';
   if(s.t==='grey'||s.t==='nero')return'Dark';
@@ -555,8 +596,9 @@ function renderInv(){
   }
   grid.innerHTML=l.map(s=>{
     const topMeta=s.origin?`${s.k} · ${s.origin}`:`${s.k} · ${s.c}`;
-    const subMeta=`${s.w} × ${s.h} cm · 20 mm${s.price?` · ${s.price}`:''}`;
-    return`<article class="cat-card" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${s.t}" role="img" aria-label="${s.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const photoMeta=(s.imgs&&s.imgs.length>1)?` · ${s.imgs.length} photos`:'';
+    const subMeta=`${s.w} × ${s.h} cm · 20 mm${s.price?` · ${s.price}`:''}${photoMeta}`;
+    return`<article class="cat-card" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
   requestAnimationFrame(updatePageCues);
 }
@@ -635,32 +677,79 @@ if(catFilterBtn&&catFilterPanel){
 document.addEventListener('click',e=>{if(e.target.closest('#catEmptyReset'))resetInvFilters()});
 
 /* view material pop-up modal (Stone Type, dimensions, thickness) */
+let modalStepHandler=null;
 function openMaterialModal(s){
   if(!s)return;
-  S.cur=s;
+  const base=s.baseCode?(allProducts.find(p=>p.c===s.baseCode)||s):s;
   const modal=$('#materialModal');
-  $('#mImg').className='img sm-modal-img '+s.t;
-  const isAvail=s.available!==false;
+  const mImg=$('#mImg'),mGal=$('#mGallery'),mPrev=$('#mPrev'),mNext=$('#mNext'),mCnt=$('#mCounter'),mStage=$('#mStage');
+  const isAvail=base.available!==false;
   const stEl=$('#mStatus');
   stEl.innerHTML=isAvail
     ?'<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>'
     :'<span class="st-off">Available</span><span class="st-sep">·</span><span class="st-on is-unavail">Unavailable</span>';
-  $('#mName').textContent=s.n;
-  $('#mCode').textContent=`${s.c} · Natural stone`;
-  const rows=[['Stone Type',s.k],['Slab dimensions',`${s.w} × ${s.h} cm`],['Thickness','20 mm']];
-  if(s.price)rows.push(['Price',s.price]);
-  $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
-  syncModalActions();
+  const hasMulti=Boolean(base.imgs&&base.imgs.length>1);
+  const total=hasMulti?base.imgs.length:1;
+  let activeIdx=s.variantIdx?(s.variantIdx-1):0;
+  function applyVariant(idx){
+    activeIdx=((idx%total)+total)%total;
+    const v=hasMulti?getSlabVariant(base,activeIdx):base;
+    S.cur=v;
+    mImg.className='img sm-modal-img '+stoneBgClass(v);
+    mImg.style.backgroundImage=v.img?`url('${v.img}')`: '';
+    mImg.style.backgroundSize=v.img?'cover':'';
+    mImg.style.backgroundPosition=v.img?'center':'';
+    $('#mName').textContent=base.n;
+    $('#mCode').textContent=hasMulti?`${v.c} · Slab #${v.variantIdx} of ${v.variantTotal} · Natural stone`:`${v.c} · Natural stone`;
+    if(mCnt){mCnt.hidden=!hasMulti;if(hasMulti)mCnt.textContent=`${v.variantIdx} / ${v.variantTotal}`;}
+    const rows=[['Stone Type',base.k],['Slab dimensions',`${base.w} × ${base.h} cm`],['Thickness','20 mm']];
+    if(hasMulti)rows.unshift(['Selected piece',`#${v.variantIdx} of ${v.variantTotal} (${v.c})`]);
+    if(base.price)rows.push(['Price',base.price]);
+    $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+    if(mGal&&hasMulti){
+      const thumbs=mGal.querySelectorAll('.sm-modal-thumb');
+      thumbs.forEach((b,bi)=>{
+        const vc=`${base.c}-${String(bi+1).padStart(2,'0')}`;
+        const on=bi===activeIdx;
+        b.classList.toggle('is-active',on);
+        b.classList.toggle('is-picked',S.sel.some(x=>x.c===vc));
+        if(on)b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+      });
+    }
+    syncModalActions();
+  }
+  if(mPrev){mPrev.hidden=!hasMulti;mPrev.onclick=hasMulti?()=>applyVariant(activeIdx-1):null;}
+  if(mNext){mNext.hidden=!hasMulti;mNext.onclick=hasMulti?()=>applyVariant(activeIdx+1):null;}
+  if(mStage){
+    let tx=0,ty=0;
+    mStage.ontouchstart=hasMulti?ev=>{const t=ev.changedTouches[0];tx=t.clientX;ty=t.clientY;}:null;
+    mStage.ontouchend=hasMulti?ev=>{const t=ev.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.2){applyVariant(dx<0?activeIdx+1:activeIdx-1);}}:null;
+  }
+  modalStepHandler=hasMulti?dir=>applyVariant(activeIdx+dir):null;
+  if(mGal){
+    if(hasMulti){
+      mGal.hidden=false;
+      mGal.innerHTML=base.imgs.map((u,i)=>`<button type="button" class="sm-modal-thumb" data-modal-idx="${i}" style="background-image:url('${u}')" aria-label="Slab #${i+1} of ${base.imgs.length}"><span>#${i+1}</span></button>`).join('');
+      mGal.onclick=ev=>{const b=ev.target.closest('[data-modal-idx]');if(!b)return;applyVariant(Number(b.dataset.modalIdx));};
+    }else{mGal.hidden=true;mGal.innerHTML='';}
+  }
+  applyVariant(activeIdx);
   modal.hidden=false;
   document.body.style.overflow='hidden';
   $('#mClose').focus();
 }
+document.addEventListener('keydown',e=>{
+  const modal=$('#materialModal');
+  if(!modal||modal.hidden||!modalStepHandler)return;
+  if(e.key==='ArrowLeft'){e.preventDefault();modalStepHandler(-1);}
+  else if(e.key==='ArrowRight'){e.preventDefault();modalStepHandler(1);}
+});
 function openTopModal(idx){
   const t=tops[idx];if(!t)return;
   const match=allProducts.find(s=>s.t===t[1])||slabs[0];
   S.cur=match;
   const modal=$('#materialModal');
-  $('#mImg').className='img sm-modal-img '+t[1];
+  $('#mImg').className='img sm-modal-img '+t[1];$('#mImg').style.backgroundImage='';if($('#mGallery'))$('#mGallery').hidden=true;if($('#mPrev'))$('#mPrev').hidden=true;if($('#mNext'))$('#mNext').hidden=true;if($('#mCounter'))$('#mCounter').hidden=true;modalStepHandler=null;if($('#mPrev'))$('#mPrev').hidden=true;if($('#mNext'))$('#mNext').hidden=true;if($('#mCounter'))$('#mCounter').hidden=true;modalStepHandler=null;
   $('#mStatus').innerHTML='<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>';
   $('#mName').textContent=t[0]+' Tabletop';
   $('#mCode').textContent=`${t[2]} · Natural stone tabletop`;
@@ -675,7 +764,7 @@ function openOfferModal(o){
   const match=allProducts.find(s=>s.c===o.c)||slabs[0];
   S.cur=match;
   const modal=$('#materialModal');
-  $('#mImg').className='img sm-modal-img '+o.t;
+  $('#mImg').className='img sm-modal-img '+o.t;$('#mImg').style.backgroundImage='';if($('#mGallery'))$('#mGallery').hidden=true;
   $('#mStatus').innerHTML='<span class="st-on">Available</span><span class="st-sep">·</span><span class="st-off">Unavailable</span>';
   $('#mName').textContent=o.n;
   $('#mCode').textContent=`${o.c} · ${o.lot}`;
@@ -814,14 +903,15 @@ const prodTrack=$('#homeProdTrack');
 if(prodTrack){
   const cardMarkup=homeProducts.map(p=>{
     const topMeta=p.origin?`${p.k} · ${p.origin}`:`${p.k} · ${p.c}`;
-    const subMeta=`${p.w} × ${p.h} cm · 20 mm${p.price?` · ${p.price}`:''}`;
-    return`<article class="cat-card sm-marquee-card" data-slab="${p.c}" role="button" tabindex="0" aria-label="View ${p.n}"><div class="cat-card-bg ${p.t}" role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const photoMeta=(p.imgs&&p.imgs.length>1)?` · ${p.imgs.length} photos`:'';
+    const subMeta=`${p.w} × ${p.h} cm · 20 mm${p.price?` · ${p.price}`:''}${photoMeta}`;
+    return`<article class="cat-card sm-marquee-card" data-slab="${p.c}" role="button" tabindex="0" aria-label="View ${p.n}"><div class="cat-card-bg ${stoneBgClass(p)}"${stoneBgStyle(p)} role="img" aria-label="${p.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${p.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
   prodTrack.innerHTML=`<div class="sm-marquee-group">${cardMarkup}</div><div class="sm-marquee-group" aria-hidden="true">${cardMarkup}</div>`;
 }
 
 const clientCases=[
-  {img:'hero-cases.jpg',cat:'Residential',title:'Private Villa Living',stone:'Calacatta Gold',desc:'Feature wall & flooring'},
+  {img:'case-villa-living.jpg',cat:'Residential',title:'Private Villa Living',stone:'Calacatta Gold',desc:'Feature wall & flooring'},
   {img:'case-bath.jpg',cat:'Residential',title:'Master Bathroom',stone:'Ivory Travertine',desc:'Wall cladding & vanity'},
   {img:'case-island.jpg',cat:'Residential',title:'Kitchen Island',stone:'Pietra Grey',desc:'Waterfall island & backsplash'},
   {img:'case-lobby.jpg',cat:'Hospitality',title:'Hotel Reception',stone:'Verde Alpi',desc:'Reception desk'},
@@ -830,16 +920,16 @@ const clientCases=[
   {img:'case-powder.jpg',cat:'Residential',title:'Powder Room',stone:'Emperador Dark',desc:'Carved sink & backlit wall'},
   {img:'ref-dining.jpg',cat:'Residential',title:'Private Dining',stone:'Calacatta White',desc:'Dining tabletop & walls'},
   {img:'ref-lounge.jpg',cat:'Commercial',title:'Showroom Lounge',stone:'Calacatta Gold',desc:'Wall cladding & tables'},
-  {img:'dining-hero.jpg',cat:'Hospitality',title:'Dining Suite',stone:'Ivory Travertine',desc:'Custom marble tabletops'},
+  {img:'case-dining-suite.jpg',cat:'Hospitality',title:'Dining Suite',stone:'Ivory Travertine',desc:'Custom marble tabletops'},
   {img:'hero-wall.jpg',cat:'Residential',title:'Feature Wall',stone:'Calacatta Gold',desc:'Bookmatched wall slabs'},
-  {img:'kitchen.jpg',cat:'Residential',title:'Residence Kitchen',stone:'Ivory Travertine',desc:'Countertop & splashback'},
-  {img:'hero-intro.jpg',cat:'Sourcing',title:'Villa Stone Lot',stone:'Calacatta · Travertine',desc:'Multi-slab project selection'},
-  {img:'hero-fabrication.jpg',cat:'Fabrication',title:'Dry-Lay Package',stone:'Calacatta Gold',desc:'Cut-to-size & video QC'},
-  {img:'hero-catalog.jpg',cat:'Commercial',title:'Material Specification',stone:'5-Stone Palette',desc:'Commercial interior fit-out'}
+  {img:'case-kitchen.jpg',cat:'Residential',title:'Residence Kitchen',stone:'Ivory Travertine',desc:'Countertop & splashback'},
+  {img:'case-stone-lot.jpg',cat:'Sourcing',title:'Villa Stone Lot',stone:'Calacatta · Travertine',desc:'Multi-slab project selection'},
+  {img:'case-drylay.jpg',cat:'Fabrication',title:'Dry-Lay Package',stone:'Calacatta Gold',desc:'Cut-to-size & video QC'},
+  {img:'case-spec.jpg',cat:'Commercial',title:'Material Specification',stone:'5-Stone Palette',desc:'Commercial interior fit-out'}
 ];
 const casesGrid=$('#casesGrid');
 if(casesGrid){
-  casesGrid.innerHTML=clientCases.map((c,i)=>`<article class="case-card" tabindex="0"><div class="case-card-bg" style="background-image:url('${c.img}')" role="img" aria-label="${c.title}"></div><div class="case-card-overlay"><div class="case-card-inner"><div class="case-card-title"><span class="case-card-num">${String(i+1).padStart(2,'0')}</span><h3>${c.title}</h3></div><p class="case-card-sub">${c.stone} · ${c.desc}</p></div></div></article>`).join('');
+  casesGrid.innerHTML=clientCases.map((c,i)=>`<article class="case-card" tabindex="0"><div class="case-card-bg" style="background-image:url('${c.img}?v=hd2')" role="img" aria-label="${c.title}"></div><div class="case-card-overlay"><div class="case-card-inner"><div class="case-card-title"><span class="case-card-num">${String(i+1).padStart(2,'0')}</span><h3>${c.title}</h3></div><p class="case-card-sub">${c.stone} · ${c.desc}</p></div></div></article>`).join('');
 }
 
 route();
@@ -957,7 +1047,7 @@ function updateContactLinks(view,forceRecalcArea=false){
       const removeLabel=selected.length===1?'× Remove stone':'× Remove';
       summary.innerHTML=selected.map(s=>{
         const perSlab=(s.w*s.h/1e4).toFixed(2);
-        return`<article class="inq-stone"><div class="inq-stone-photo ${s.t}" role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><div class="inq-stone-head"><h2>${s.n}</h2><button type="button" class="inq-remove-btn" data-remove-stone="${s.c}" aria-label="Remove ${s.n}">${removeLabel}</button></div><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
+        return`<article class="inq-stone"><div class="inq-stone-photo ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><div class="inq-stone-head"><h2>${s.n}</h2><button type="button" class="inq-remove-btn" data-remove-stone="${s.c}" aria-label="Remove ${s.n}">${removeLabel}</button></div><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
       }).join('');
     }else{
       summary.innerHTML=`<div class="inq-empty"><svg class="inq-empty-ic" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" aria-hidden="true"><rect x="4" y="5" width="20" height="18"/><path d="M4 13c4-1.5 7 2 11 .5S21 10 24 11"/><path d="M4 18c5 1 8-2.5 13-1s5 1 7 .5"/></svg><h2>No stone selected</h2><p class="inq-empty-copy">Choose a slab from our catalogue or match from a photo, or send a general ${sample?'sample':'project'} inquiry directly.</p><div class="inq-empty-actions"><a class="btn s" href="#inventory">Browse stone slabs →</a><button type="button" class="btn o s" data-upload>Match a photo</button></div></div>`;
@@ -1120,23 +1210,24 @@ addEventListener('storage',event=>{
   const dots=[...banner.querySelectorAll('[data-hc-dot]')];
   const pause=banner.querySelector('[data-hc-pause]');
   const count=banner.querySelector('[data-hc-count]');
-  const video=banner.querySelector('.hc-video');
+  const videos=slides.map(slide=>slide.querySelector('.hc-video'));
   if(!slides.length)return;
   let current=0;
   let timer;
   let paused=false;
   let visible=true;
 
-  if(video){
+  videos.forEach((video,idx)=>{
+    if(!video)return;
     const enforceMute=()=>{video.muted=true;video.defaultMuted=true;video.volume=0};
-    const markReady=()=>{enforceMute();video.classList.add('is-ready');if(current===1)video.play().catch(()=>{})};
+    const markReady=()=>{enforceMute();video.classList.add('is-ready');if(current===idx)video.play().catch(()=>{})};
     enforceMute();
     video.addEventListener('volumechange',enforceMute);
     video.addEventListener('loadeddata',markReady);
     video.addEventListener('canplay',markReady);
     video.addEventListener('error',()=>video.classList.remove('is-ready'));
     if(video.readyState>=2)markReady();
-  }
+  });
 
   function schedule(){
     clearTimeout(timer);
@@ -1163,16 +1254,17 @@ addEventListener('storage',event=>{
         dot.classList.add('is-active');
       }
     });
-    if(video){
+    videos.forEach((video,i)=>{
+      if(!video)return;
       video.muted=true;
       video.volume=0;
-      if(current===1){
+      if(i===current){
         video.classList.add('is-ready');
         video.play().catch(()=>{});
       }else{
         video.pause();
       }
-    }
+    });
     count.textContent=String(current+1).padStart(2,'0')+' of '+String(slides.length).padStart(2,'0');
     schedule();
   }

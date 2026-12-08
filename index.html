@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=85">
+<link rel="stylesheet" href="styles.css?v=92">
 </head>
 <body>
 <div class="promo-bar" id="promoBar" role="region" aria-label="Slab offers announcement">
@@ -83,7 +83,10 @@
     <div class="hc-slides">
       <!-- SLIDE 1: INTRODUCTION -->
       <article class="hc-slide is-active" data-hc-slide="0" aria-hidden="false">
-        <div class="hc-media" style="background-image:url('hero-intro.jpg')"></div>
+        <div class="hc-media hc-media-video" style="background-image:url('hero-intro.jpg?v=hd2')"></div>
+        <video class="hc-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate" poster="hero-intro.jpg?v=hd2" aria-hidden="true">
+          <source src="hero-intro-video.mp4?v=stab2" type="video/mp4">
+        </video>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
           <h1 class="hc-title">Photo to available slabs.</h1>
@@ -112,9 +115,9 @@
 
       <!-- SLIDE 2: FABRICATION VIDEO -->
       <article class="hc-slide" data-hc-slide="1" aria-hidden="true">
-        <div class="hc-media hc-media-video" style="background-image:url('hero-fabrication.jpg')"></div>
-        <video class="hc-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate" poster="hero-fabrication.jpg" aria-hidden="true">
-          <source src="fabrication-process.mp4" type="video/mp4">
+        <div class="hc-media hc-media-video" style="background-image:url('hero-fabrication.jpg?v=hd2')"></div>
+        <video class="hc-video" autoplay muted loop playsinline preload="metadata" disablepictureinpicture controlslist="nodownload noplaybackrate" poster="hero-fabrication.jpg?v=hd2" aria-hidden="true">
+          <source src="fabrication-process.mp4?v=stab2" type="video/mp4">
         </video>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
@@ -149,7 +152,7 @@
 
       <!-- SLIDE 3: CLIENT CASES -->
       <article class="hc-slide" data-hc-slide="2" aria-hidden="true">
-        <div class="hc-media" style="background-image:url('hero-cases.jpg')"></div>
+        <div class="hc-media" style="background-image:url('hero-cases.jpg?v=hd3')"></div>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
           <h2 class="hc-title">Supplied for real spaces.</h2>
@@ -166,7 +169,7 @@
 
       <!-- SLIDE 4: PRODUCT CATALOGUE -->
       <article class="hc-slide" data-hc-slide="3" aria-hidden="true">
-        <div class="hc-media" style="background-image:url('hero-catalog.jpg')"></div>
+        <div class="hc-media" style="background-image:url('hero-catalog.jpg?v=hd3')"></div>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
           <h2 class="hc-title">Browse available slabs.</h2>
@@ -192,7 +195,7 @@
 
       <!-- SLIDE 5: SLAB OFFERS -->
       <article class="hc-slide" data-hc-slide="4" aria-hidden="true">
-        <div class="hc-media" style="background-image:url('case-island.jpg')"></div>
+        <div class="hc-media" style="background-image:url('hero-offers.jpg?v=hd2')"></div>
         <div class="hc-scrim" aria-hidden="true"></div>
         <div class="hc-content">
           <h2 class="hc-title">Selected lots with special pricing.</h2>
@@ -257,7 +260,7 @@
   <!-- SECTION 3: ABOUT US SUMMARY -->
   <section class="sm-about-brief mt" aria-labelledby="home-about-title">
     <div class="sm-about-grid">
-      <div class="img team sm-about-img" role="img" aria-label="SlabMatch team inspecting natural marble slabs"></div>
+      <div class="img team sm-about-img" style="background-image:url('home-about.jpg?v=hd2')" role="img" aria-label="SlabMatch team inspecting natural marble slabs"></div>
       <div class="sm-about-body">
         <h2 id="home-about-title">Direct stone sourcing.</h2>
         <p class="mu">We source, inspect, and export natural marble directly from quarries and stone markets.</p>
@@ -997,7 +1000,7 @@
         <p>Slabs cut to your floor plan and vein-matched before shipping.</p>
         <span class="prod-use">Feature walls · Flooring · Kitchen islands</span>
       </div>
-      <div class="prod-photo" style="background-image:url('hero-cases.jpg')" role="img" aria-label="Bookmatched cut-to-size marble wall"></div>
+      <div class="prod-photo" style="background-image:url('prod-bookmatch.jpg?v=hd2')" role="img" aria-label="Bookmatched cut-to-size marble wall"></div>
     </li>
 
     <li class="prod-row">
@@ -1007,7 +1010,7 @@
         <p>Seamless single or multi-curved surfaces shaped from solid stone.</p>
         <span class="prod-use">Walls · Columns · Reception counters</span>
       </div>
-      <div class="prod-photo" style="background-image:url('prod-curved.jpg')" role="img" aria-label="Seamless curved marble counter and wall"></div>
+      <div class="prod-photo" style="background-image:url('prod-curved.jpg?v=hd2')" role="img" aria-label="Seamless curved marble counter and wall"></div>
     </li>
 
     <li class="prod-row" id="prodRow3">
@@ -1017,7 +1020,7 @@
         <p>Thin marble backed with polycarbonate for lighting, or honeycomb for lower weight.</p>
         <span class="prod-use">Backlit walls · Facades · Basins</span>
       </div>
-      <div class="prod-photo" style="background-image:url('prod-backlit.jpg')" role="img" aria-label="Backlit translucent marble feature wall"></div>
+      <div class="prod-photo" style="background-image:url('prod-backlit.jpg?v=hd2')" role="img" aria-label="Backlit translucent marble feature wall"></div>
     </li>
 
     <li class="prod-row">
@@ -1027,7 +1030,7 @@
         <p>Sculpted grooves, carved sinks, and custom relief cut from thick marble.</p>
         <span class="prod-use">Fluted walls · Vanity basins · Relief art</span>
       </div>
-      <div class="prod-photo" style="background-image:url('prod-carved.jpg')" role="img" aria-label="Fluted and relief-carved solid marble panel"></div>
+      <div class="prod-photo" style="background-image:url('prod-carved.jpg?v=hd2')" role="img" aria-label="Fluted and relief-carved solid marble panel"></div>
     </li>
 
     <li class="prod-row" id="prodRow5">
@@ -1037,7 +1040,7 @@
         <p>Custom geometric marquetry and mosaic work with tight stone joints.</p>
         <span class="prod-use">Tabletops · Entry floors · Feature panels</span>
       </div>
-      <div class="prod-photo" style="background-image:url('prod-inlay.jpg')" role="img" aria-label="Geometric natural marble marquetry inlay"></div>
+      <div class="prod-photo" style="background-image:url('prod-inlay.jpg?v=hd2')" role="img" aria-label="Geometric natural marble marquetry inlay"></div>
     </li>
 
     <li class="prod-row">
@@ -1047,7 +1050,7 @@
         <p>Marble laminated onto sintered stone to stop rising damp from beneath.</p>
         <span class="prod-use">Ground floors · Bathrooms · Wet areas</span>
       </div>
-      <div class="prod-photo" style="background-image:url('case-bath.jpg')" role="img" aria-label="Moisture-protected marble floor and bath"></div>
+      <div class="prod-photo" style="background-image:url('prod-moisture.jpg?v=hd2')" role="img" aria-label="Moisture-protected marble floor and bath"></div>
     </li>
   </ol>
 
@@ -1120,7 +1123,15 @@
       <button type="button" class="sm-modal-close" id="mClose" aria-label="Close">×</button>
     </div>
     <div class="sm-modal-grid">
-      <div class="img sm-modal-img" id="mImg"></div>
+      <div class="sm-modal-media">
+        <div class="sm-modal-stage" id="mStage">
+          <div class="img sm-modal-img" id="mImg"></div>
+          <button type="button" class="sm-modal-nav is-prev" id="mPrev" aria-label="Previous photo" hidden>‹</button>
+          <button type="button" class="sm-modal-nav is-next" id="mNext" aria-label="Next photo" hidden>›</button>
+          <span class="sm-modal-counter" id="mCounter" hidden></span>
+        </div>
+        <div class="sm-modal-gallery" id="mGallery" hidden></div>
+      </div>
       <div class="sm-modal-body">
         <h2 id="mName"></h2>
         <p class="sm mu" id="mCode"></p>
@@ -1150,6 +1161,7 @@
 </div>
 <div class="toast" id="toast"></div>
 <script src="globe-data.js?v=1"></script>
-<script src="app.js?v=83"></script>
+<script src="catalogue-data.js?v=1"></script>
+<script src="app.js?v=92"></script>
 </body>
 </html>
