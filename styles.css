@@ -1597,3 +1597,7 @@ body.sm-page-anim .prod-row.sm-anim.sm-anim-in .prod-photo{
  .hc-nav-inline{font-size:11px}
  .hc-nav-btns button{padding:3px 7px;font-size:11px}
 }
+
+.hc-media-dolly{animation:hc-dolly-smooth 14s ease-in-out infinite alternate;will-change:transform;transform-origin:50% 44%}
+@keyframes hc-dolly-smooth{0%{transform:scale3d(1,1,1)}100%{transform:scale3d(1.11,1.11,1)}}
+

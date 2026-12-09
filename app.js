@@ -1212,9 +1212,15 @@ addEventListener('storage',event=>{
     const isPortrait=portraitMQ.matches;
     videos.forEach((video,idx)=>{
       if(!video)return;
-      const target=isPortrait?video.dataset.srcMobile:video.dataset.srcDesktop;
-      if(!target)return;
+      if(video.dataset.srcDesktop===undefined&&video.dataset.srcMobile===undefined)return;
+      const target=(isPortrait?video.dataset.srcMobile:video.dataset.srcDesktop)||'';
       const srcEl=video.querySelector('source');
+      if(!target){
+        video.pause();
+        video.classList.remove('is-ready');
+        if(srcEl&&srcEl.getAttribute('src')){srcEl.setAttribute('src','');video.load();}
+        return;
+      }
       if(srcEl&&srcEl.getAttribute('src')!==target){
         srcEl.setAttribute('src',target);
         video.load();
@@ -1265,7 +1271,9 @@ addEventListener('storage',event=>{
       if(!video)return;
       video.muted=true;
       video.volume=0;
-      if(i===current){
+      const srcEl=video.querySelector('source');
+      const hasSrc=Boolean(srcEl&&srcEl.getAttribute('src'));
+      if(i===current&&hasSrc){
         video.classList.add('is-ready');
         video.play().catch(()=>{});
       }else{
