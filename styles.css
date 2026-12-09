@@ -1575,3 +1575,7 @@ body.sm-page-anim .prod-row.sm-anim.sm-anim-in .prod-photo{
 .sm-about-img{position:relative;overflow:hidden}
 .sm-about-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 
+
+.hc-media[style*='--bg-d']{background-image:var(--bg-d)}
+@media(max-width:767px),(orientation:portrait){.hc-media[style*='--bg-m']{background-image:var(--bg-m)}}
+

@@ -1207,6 +1207,23 @@ addEventListener('storage',event=>{
   let paused=false;
   let visible=true;
 
+  const portraitMQ=matchMedia('(max-width: 767px), (orientation: portrait)');
+  function syncVideoSources(){
+    const isPortrait=portraitMQ.matches;
+    videos.forEach((video,idx)=>{
+      if(!video)return;
+      const target=isPortrait?video.dataset.srcMobile:video.dataset.srcDesktop;
+      if(!target)return;
+      const srcEl=video.querySelector('source');
+      if(srcEl&&srcEl.getAttribute('src')!==target){
+        srcEl.setAttribute('src',target);
+        video.load();
+        if(idx===current)video.play().catch(()=>{});
+      }
+    });
+  }
+  syncVideoSources();
+  if(portraitMQ.addEventListener)portraitMQ.addEventListener('change',syncVideoSources);
   videos.forEach((video,idx)=>{
     if(!video)return;
     const enforceMute=()=>{video.muted=true;video.defaultMuted=true;video.volume=0};
