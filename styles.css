@@ -1571,3 +1571,7 @@ body.sm-page-anim .prod-row.sm-anim.sm-anim-in .prod-photo{
 .sm-modal-gallery::-webkit-scrollbar{display:none}
 .sm-modal-thumb{flex:0 0 76px;height:56px;scroll-snap-align:center}
 
+
+.sm-about-img{position:relative;overflow:hidden}
+.sm-about-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+
