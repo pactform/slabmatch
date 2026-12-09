@@ -1580,8 +1580,8 @@ body.sm-page-anim .prod-row.sm-anim.sm-anim-in .prod-photo{
 @media(max-width:767px),(orientation:portrait){.hc-media[style*='--bg-m']{background-image:var(--bg-m)}}
 @media(max-width:767px){
  .hero-banner{min-height:calc(100svh - 56px)}
- .hc-scrim{background:linear-gradient(to bottom,rgba(5,5,5,.45) 0%,transparent 16%),linear-gradient(to top,rgba(8,8,8,.92) 0%,rgba(8,8,8,.55) 22%,transparent 40%)}
- .hc-content{left:12px;right:12px;bottom:52px;padding:14px 16px;background:rgba(12,12,12,.58);border:1px solid rgba(255,255,255,.12);border-radius:12px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+ .hc-scrim{background:linear-gradient(to bottom,rgba(5,5,5,.38) 0%,transparent 16%),linear-gradient(to top,rgba(8,8,8,.55) 0%,rgba(8,8,8,.22) 20%,transparent 38%)}
+ .hc-content{left:12px;right:12px;bottom:52px;padding:14px 16px;background:rgba(12,12,12,.30);border:1px solid rgba(255,255,255,.18);border-radius:12px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
  .hc-title{font-size:clamp(19px,5.4vw,24px);font-weight:500;line-height:1.18;letter-spacing:-.02em;margin:0 0 8px;color:#fff}
  .hc-diagram,.hc-spec-row,.hc-board-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:0;margin:0;border:0}
  .hc-diagram li,.hc-spec-row>div{display:inline-flex;align-items:baseline;gap:4px}
