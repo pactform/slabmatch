@@ -830,7 +830,7 @@
     <p class="lead">Quarry-direct stone. Finished in China. Delivered worldwide.</p>
   </div>
 
-  <div class="about-photo team" role="img" aria-label="SlabMatch team inspecting natural marble slabs"></div>
+  <div class="about-photo team" role="img" aria-label="SlabMatch stone fabrication warehouse and slab inventory floor"></div>
 
   <div class="about-trace" id="aboutTraceSection" aria-labelledby="about-trace-title">
     <div class="about-trace-top">
@@ -838,16 +838,11 @@
         <h2 id="about-trace-title">Quarry to site, traced.</h2>
         <p class="about-trace-sub">Raw blocks travel to China for finishing, then ship directly to your project.</p>
       </div>
-      <div class="about-seg-bar" role="group" aria-label="Filter supply chain routes">
-        <button type="button" class="about-seg is-active" data-map-stage="all" aria-pressed="true">Full route</button>
-        <button type="button" class="about-seg" data-map-stage="inbound" aria-pressed="false">Quarry → China</button>
-        <button type="button" class="about-seg" data-map-stage="outbound" aria-pressed="false">China → Global</button>
-      </div>
     </div>
 
     <div class="about-map-frame">
       <div class="about-globe-stage" id="aboutGlobeStage">
-        <canvas class="about-globe-canvas" id="aboutGlobeCanvas" role="img" aria-label="Interactive 360-degree gold Earth globe showing China highlighted in solid gold, quarry routes from Italy, Spain, and Turkey into China, and global finished slab exports"></canvas>
+        <canvas class="about-globe-canvas" id="aboutGlobeCanvas" role="img" aria-label="Interactive 360-degree gold Earth globe showing China highlighted in solid gold, global quarry routes into China, and worldwide finished slab exports"></canvas>
         <div class="about-globe-cue" id="aboutGlobeCue" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
             <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/>
@@ -864,10 +859,6 @@
           <span><i class="leg-line is-in" aria-hidden="true"></i>Raw blocks → China</span>
           <span aria-hidden="true" class="about-sep">·</span>
           <span><i class="leg-line is-out" aria-hidden="true"></i>Finished slabs → Global</span>
-        </div>
-        <div class="about-map-status">
-          <span class="about-map-summary" id="aboutMapSummary">Italy, Spain &amp; Turkey → China Hub → Worldwide</span>
-          <button type="button" class="about-map-reset" id="aboutMapReset" hidden>Show all</button>
         </div>
       </div>
     </div>
@@ -933,27 +924,34 @@
           </svg>
         </div>
         <div class="about-stat-num" data-count-to="10000" data-count-suffix="+">10,000+</div>
-        <p>Slabs on floor for vein &amp; bookmatching.</p>
+        <p>Over 10,000+ physical slabs ready to select on our China hub warehouse floor, giving architects, interior designers, and contractors unmatched scale for seamless vein and bookmatching.</p>
       </div>
 
-      <div class="about-stat-card" style="--stagger:2">
-        <span class="about-stat-k">Specialist craft</span>
-        <div class="about-craft-grid" data-craft-grid>
-          <span data-craft-item="0">Curved</span>
-          <span data-craft-item="1">Carved</span>
-          <span data-craft-item="2">Inlay</span>
-          <span data-craft-item="3">Backlit</span>
+      <div class="about-stat-card is-craft-showcase" style="--stagger:2">
+        <div class="about-craft-layout">
+          <div class="about-craft-controls">
+            <span class="about-stat-k">Specialist craft</span>
+            <div class="about-craft-grid" data-craft-grid role="tablist" aria-label="Production methods">
+              <button type="button" class="is-lit" role="tab" aria-selected="true" data-craft-item="0" data-craft-img="prod-curved.jpg" data-craft-desc="CNC-shaped curved stone panels, columns, and radius counters.">Curved</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="1" data-craft-img="prod-carved.jpg" data-craft-desc="Relief carving, fluted surfaces, and architectural stone profiles.">Carved</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="2" data-craft-img="prod-inlay.jpg" data-craft-desc="Waterjet-cut brass and multi-stone architectural inlay work.">Inlay</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="3" data-craft-img="prod-backlit.jpg" data-craft-desc="Translucent onyx and marble slabs calibrated for LED backlighting.">Backlit</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="4" data-craft-img="case-powder.jpg" data-craft-desc="Custom-cut natural stone mosaics for walls, floors, and wet areas.">Mosaics</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="5" data-craft-img="case-drylay.jpg" data-craft-desc="Full-scale factory dry-lay with photo &amp; video QC before crating.">Dry-lay</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="6" data-craft-img="prod-bookmatch.jpg" data-craft-desc="Precision stone marquetry and matched geometric compositions.">Marquetry</button>
+              <button type="button" role="tab" aria-selected="false" data-craft-item="7" data-craft-img="case-island.jpg" data-craft-desc="Mitered edge lamination and reinforced lightweight backing.">Lamination</button>
+            </div>
+            <p>Dedicated partner workshops in China.</p>
+          </div>
+          <figure class="about-craft-preview" aria-live="polite">
+            <img id="aboutCraftImg" src="prod-curved.jpg" alt="Curved stone fabrication" loading="lazy">
+            <figcaption class="about-craft-cap">
+              <strong id="aboutCraftLabel">Curved</strong>
+              <span id="aboutCraftDesc">CNC-shaped curved stone panels, columns, and radius counters.</span>
+            </figcaption>
+          </figure>
         </div>
-        <p>Dedicated partner workshops in Shuitou.</p>
       </div>
-    </div>
-
-    <div class="about-origin-bar" style="--stagger:3">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        <circle cx="10" cy="10" r="7.5"/>
-        <path class="about-origin-check" d="M6.8 10.2l2.2 2.2 4.4-4.6"/>
-      </svg>
-      <p><strong>Origin guarantee</strong><span aria-hidden="true" class="about-sep">·</span>Italian marble stays Italian. Origin is defined by the quarry, not the factory.</p>
     </div>
   </div>
 

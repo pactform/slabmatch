@@ -453,7 +453,7 @@ async function runAutoMatch(){
           }
         }
       }
-    }catch{/* Static host or offline — fall through to client-side visual engine */}
+    }catch{/* Static host or offline: fall through to client-side visual engine */}
   }
 
   /* 2. Built-in Client-Side Visual AI Matcher (CIELAB color + veining analysis) */
@@ -831,7 +831,7 @@ function renderInq(){
     $('#iName').textContent='No stone selected';
     $('#iSpec').textContent='Browse our catalogue to add a stone';
     $('#iQty').textContent=q+(q>1?' slabs':' slab');
-    $('#iArea').textContent='—';
+    $('#iArea').textContent='-';
     if(!m.dataset.edit)m.value='I would like to inquire about natural stone slabs for my project. Please share available options and pricing.';
     m.oninput=()=>{m.dataset.edit=1};
     return;
@@ -1068,7 +1068,7 @@ function updateContactLinks(view,forceRecalcArea=false){
   if(hintEl){
     hintEl.textContent=selected.length
       ?(sample?'Opens a prepared message with your selected stone and sample request.':'Opens a prepared message with your selected stone and slab quantity.')
-      :(sample?'No stone selected — opens a general sample request so our team can recommend options.':'No stone selected — opens a general inquiry so our team can recommend slabs.');
+      :(sample?'No stone selected. Opens a general sample request so our team can recommend options.':'No stone selected. Opens a general inquiry so our team can recommend slabs.');
   }
   let message;
   if(selected.length){
@@ -1403,12 +1403,12 @@ addEventListener('storage',event=>{
 
   const routeSummary={
     all:'Italy, Spain & Turkey → China Hub → Worldwide',
-    inbound:'Raw blocks from Italy, Spain & Turkey → China Hub (Shuitou)',
+    inbound:'Raw blocks from Italy, Spain & Turkey → China Hub',
     outbound:'Finished slabs from Xiamen Port → SE Asia, Middle East, Australia, Europe & Americas',
     italy:'Italy → China Hub · Calacatta, Carrara & Verde Alpi',
     spain:'Spain → China Hub · Emperador Dark & Nero Marquina',
     turkey:'Turkey → China Hub · Ivory Travertine',
-    china:'China Hub (Shuitou & Xiamen) · Cutting, polishing & dry-lay QC',
+    china:'China Hub · Cutting, polishing & dry-lay QC',
     sea:'China Hub → Southeast Asia · Direct crated sea freight',
     mea:'China Hub → Middle East · Direct crated sea freight',
     au:'China Hub → Australia · Direct crated sea freight',
@@ -1441,7 +1441,7 @@ addEventListener('storage',event=>{
   }
 
   /* Supply-chain nodes & 3D great-circle arcs */
-  const hub={id:'china',name:'CHINA',sub:'Shuitou Hub',lon:116.5,lat:26.0,type:'hub'};
+  const hub={id:'china',name:'CHINA',sub:'China Hub',lon:116.5,lat:26.0,type:'hub'};
   const nodes=[
     {id:'spain',name:'Spain',lon:-3.7,lat:40.4,type:'quarry'},
     {id:'italy',name:'Italy',lon:12.5,lat:43.2,type:'quarry'},
@@ -1900,19 +1900,20 @@ addEventListener('storage',event=>{
         ctx.stroke();
       }
 
-      /* Crisp label with subtle dark halo */
-      const isMobile=width<460;
-      ctx.font=node.type==='hub'
-        ?`600 ${isMobile?11:12}px Montserrat,sans-serif`
-        :`${node.type==='quarry'?600:500} ${isMobile?10:11}px Montserrat,sans-serif`;
-      ctx.textAlign='center';
-      ctx.textBaseline='bottom';
-      const labelY=node.type==='hub'?sy-13:sy-9;
-      ctx.lineWidth=3.2;
-      ctx.strokeStyle='rgba(7,7,7,0.88)';
-      ctx.strokeText(node.name,sx,labelY);
-      ctx.fillStyle=node.type==='hub'?'#fae6b8':(isSelected?'#fff0c8':(node.type==='quarry'?'#f0e8d8':'#cfc8ba'));
-      ctx.fillText(node.name,sx,labelY);
+      /* Keep CHINA hub label only; hide all other country/region names */
+      if(node.type==='hub'){
+        const isMobile=width<460;
+        ctx.font=`600 ${isMobile?11:12}px Montserrat,sans-serif`;
+        ctx.textAlign='center';
+        ctx.textBaseline='bottom';
+        const labelY=sy-13;
+        ctx.lineWidth=3.2;
+        ctx.strokeStyle='rgba(7,7,7,0.88)';
+        ctx.strokeText(node.name,sx,labelY);
+        ctx.fillStyle='#fae6b8';
+        ctx.fillText(node.name,sx,labelY);
+      }
+
       ctx.restore();
     }
   }
@@ -2099,8 +2100,34 @@ addEventListener('storage',event=>{
   let craftHovering=false;
   let active=false;
 
+  const craftImg=root.querySelector('#aboutCraftImg');
+  const craftLabel=root.querySelector('#aboutCraftLabel');
+  const craftDesc=root.querySelector('#aboutCraftDesc');
+  let craftSwapTimer=0;
+  let craftLocked=false;
+
   function setCraft(idx){
-    craftItems.forEach((el,i)=>el.classList.toggle('is-lit',i===idx));
+    const target=craftItems[idx];
+    if(!target)return;
+    craftItems.forEach((el,i)=>{
+      const on=i===idx;
+      el.classList.toggle('is-lit',on);
+      el.setAttribute('aria-selected',String(on));
+    });
+    const nextSrc=target.dataset.craftImg;
+    const labelText=target.textContent.trim();
+    const descText=target.dataset.craftDesc||'';
+    if(craftLabel)craftLabel.textContent=labelText;
+    if(craftDesc)craftDesc.textContent=descText;
+    if(craftImg&&nextSrc&&craftImg.getAttribute('src')!==nextSrc){
+      clearTimeout(craftSwapTimer);
+      craftImg.classList.add('is-swapping');
+      craftSwapTimer=setTimeout(()=>{
+        craftImg.setAttribute('src',nextSrc);
+        craftImg.setAttribute('alt',`${labelText} stone fabrication`);
+        requestAnimationFrame(()=>craftImg.classList.remove('is-swapping'));
+      },120);
+    }
   }
   function stopCraft(){
     clearInterval(craftTimer);
@@ -2108,10 +2135,11 @@ addEventListener('storage',event=>{
   }
   function startCraft(){
     stopCraft();
-    if(!craftItems.length||reduced.matches)return;
+    if(!craftItems.length)return;
     setCraft(craftIdx);
+    if(reduced.matches)return;
     craftTimer=setInterval(()=>{
-      if(craftHovering||document.hidden)return;
+      if(craftHovering||craftLocked||document.hidden)return;
       craftIdx=(craftIdx+1)%craftItems.length;
       setCraft(craftIdx);
     },3400);
@@ -2119,6 +2147,7 @@ addEventListener('storage',event=>{
   if(craftGrid){
     craftItems.forEach((el,i)=>{
       el.addEventListener('pointerenter',()=>{craftHovering=true;craftIdx=i;setCraft(i)});
+      el.addEventListener('click',()=>{craftLocked=true;craftIdx=i;setCraft(i)});
     });
     craftGrid.addEventListener('pointerleave',()=>{craftHovering=false});
   }
