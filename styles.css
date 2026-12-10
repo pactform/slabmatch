@@ -849,10 +849,9 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .about-why-head h2{font-size:clamp(22px,3vw,30px);font-weight:500;letter-spacing:-.02em;line-height:1.15;margin:0;color:var(--tx)}
 .about-why-head p{margin:0}
 
-.about-why-bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.about-stat-card.is-craft-showcase{grid-column:1/-1}
-.about-stat-card{position:relative;padding:24px;background:#0b0b0b;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;justify-content:space-between;gap:16px;transition:border-color .28s ease,transform .32s cubic-bezier(.16,1,.3,1),background-color .28s ease}
-.about-stat-card:hover{border-color:rgba(191,160,102,.36);background:#0e0d0b;transform:translateY(-2px)}
+.about-why-bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+.about-stat-card{position:relative;padding:28px 0 32px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.about-stat-card.is-craft-showcase{grid-column:1/-1;padding:36px 0 8px}
 .about-stat-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .about-stat-k{font-size:12px;color:var(--mu);font-weight:500;line-height:1.3}
 .about-stat-delta{font-size:12.5px;font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
@@ -877,7 +876,6 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
              border-color .35s ease,
              background-color .35s ease;
 }
-.about-why-infographic.is-anim-ready.is-in .about-stat-card:hover{transform:translateY(-2px);transition-delay:0ms}
 
 /* Animated comparison bars + subtle metallic gold sheen */
 .about-bars{display:grid;gap:12px}
@@ -904,22 +902,22 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
   animation:smGoldSheen 8.5s cubic-bezier(.4,0,.2,1) 2.2s infinite;
 }
 
-/* Specialist craft interactive showcase with swapping preview image */
-.about-craft-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1.15fr);gap:22px;align-items:stretch}
-.about-craft-controls{display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-width:0}
-.about-craft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:#101010}
-.about-craft-grid button{position:relative;appearance:none;background:transparent;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:11px 10px;font:500 12.5px/1.25 var(--font,inherit);color:var(--mu);text-align:center;cursor:pointer;transition:color .28s ease,background-color .28s ease}
-.about-craft-grid button::after{content:"";position:absolute;left:18%;right:18%;bottom:0;height:1.5px;background:var(--gold);transform:scaleX(0);transform-origin:center;transition:transform .35s cubic-bezier(.16,1,.3,1);opacity:.9}
+/* Specialist craft editorial index + frameless swapping photography */
+.about-craft-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(300px,1.15fr);gap:40px;align-items:start}
+.about-craft-controls{display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-width:0}
+.about-craft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;background:transparent;border:0}
+.about-craft-grid button{position:relative;appearance:none;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.09);padding:13px 0;font:500 13.5px/1.3 var(--font,inherit);letter-spacing:.01em;color:var(--mu);text-align:left;cursor:pointer;transition:color .25s ease}
+.about-craft-grid button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.16,1,.3,1)}
 .about-craft-grid button.is-lit,
-.about-craft-grid button:hover{color:var(--gold);background:rgba(191,160,102,.08)}
+.about-craft-grid button:hover{color:var(--gold);background:transparent}
 .about-craft-grid button.is-lit::after,
 .about-craft-grid button:hover::after{transform:scaleX(1)}
-.about-craft-preview{position:relative;margin:0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#121212;aspect-ratio:16/10;min-height:220px}
-.about-craft-preview img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .26s ease,transform .42s cubic-bezier(.16,1,.3,1)}
-.about-craft-preview img.is-swapping{opacity:.22;transform:scale(1.02)}
-.about-craft-cap{position:absolute;inset:auto 0 0 0;padding:28px 16px 14px;background:linear-gradient(to top,rgba(5,5,5,.88) 0%,rgba(5,5,5,.52) 60%,transparent 100%);display:grid;gap:3px}
+.about-craft-preview{position:relative;margin:0;border-radius:0;overflow:hidden;border:0;background:#0c0c0c;aspect-ratio:16/10;min-height:240px}
+.about-craft-preview img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .26s ease,transform .45s cubic-bezier(.16,1,.3,1)}
+.about-craft-preview img.is-swapping{opacity:.22;transform:scale(1.015)}
+.about-craft-cap{position:absolute;inset:auto 0 0 0;padding:34px 18px 14px;background:linear-gradient(to top,rgba(5,5,5,.86) 0%,rgba(5,5,5,.45) 60%,transparent 100%);display:grid;gap:3px}
 .about-craft-cap strong{font-size:13px;font-weight:600;color:var(--gold);letter-spacing:.02em}
-.about-craft-cap span{font-size:12px;color:#e6dfd1;line-height:1.4}
+.about-craft-cap span{font-size:12px;color:#e6dfd1;line-height:1.45}
 
 /* Direct sea port sequential logistics flow */
 .about-port-flow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:13px 14px;background:#101010;border:1px solid #1f1f1f;border-radius:var(--r);overflow:hidden}
@@ -1043,10 +1041,12 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
  .about-chain li:not(:last-child)::after{content:"↓";right:auto;left:20px;top:auto;bottom:-9px;transform:none}
 
  .about-why-infographic{padding:32px 0 28px}
- .about-why-bento{grid-template-columns:1fr;gap:10px}
- .about-stat-card{padding:18px 16px;gap:14px}
+ .about-why-bento{grid-template-columns:1fr;gap:0}
+ .about-stat-card{padding:22px 0;gap:14px}
+ .about-stat-card.is-craft-showcase{padding:24px 0 8px}
  .about-stat-card:last-child,.about-stat-card.is-craft-showcase{grid-column:auto}
- .about-craft-layout{grid-template-columns:1fr;gap:14px}
+ .about-craft-layout{grid-template-columns:1fr;gap:20px}
+ .about-craft-grid{gap:0 18px}
  .about-craft-preview{min-height:190px}
  .about-stat-num{font-size:30px}
  .about-port-flow{padding:10px 12px;gap:6px}

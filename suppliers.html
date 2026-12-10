@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SlabMatch · Stone Supplier Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+<style>
+:root{
+  --rail:#080807;
+  --pane:#0f0e0c;
+  --elev:#171613;
+  --hover:#1e1c18;
+  --line:rgba(255,255,255,.08);
+  --line-hi:rgba(191,160,102,.42);
+  --tx:#f3efe6;
+  --mu:#8a857a;
+  --gold:#bfa066;
+  --gold-hi:#d8bb81;
+  --danger:#df6e6e;
+  --font:'Inter',system-ui,-apple-system,sans-serif;
+  --brand:'Montserrat',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:var(--rail);color:var(--tx);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font-family:inherit;color:inherit}
+
+/* 3-Zone Standalone App Shell: Slim Rail + Editorial Pane + Full-Height Map */
+.studio{display:grid;grid-template-columns:56px 356px minmax(0,1fr);height:100vh;width:100vw;overflow:hidden;transition:grid-template-columns .24s cubic-bezier(.16,1,.3,1)}
+.studio.is-pane-collapsed{grid-template-columns:56px 0 minmax(0,1fr)}
+
+/* Zone 1: Far-Left Slim Icon Rail */
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 0;z-index:600}
+.rail-group{display:flex;flex-direction:column;align-items:center;gap:6px}
+.rail-mark{width:34px;height:34px;border-radius:8px;border:1px solid var(--line-hi);background:rgba(191,160,102,.08);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.06em;display:grid;place-items:center;text-decoration:none;margin-bottom:10px;transition:background .16s ease,color .16s ease}
+.rail-mark:hover{background:var(--gold);color:#111}
+.rail-btn{position:relative;width:38px;height:38px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--mu);display:grid;place-items:center;cursor:pointer;transition:color .16s ease,background .16s ease,border-color .16s ease}
+.rail-btn:hover{color:var(--tx);background:rgba(255,255,255,.05)}
+.rail-btn.is-active{color:var(--gold);background:rgba(191,160,102,.12);border-color:rgba(191,160,102,.28)}
+.rail-btn svg{width:18px;height:18px;display:block}
+.rail-div{width:22px;height:1px;background:var(--line);margin:4px 0}
+
+/* Zone 2: Clean Contextual Side Pane (List / Add / Import / API Key) */
+.pane{background:var(--pane);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;overflow:hidden;min-width:0;z-index:550}
+.pane-view{display:flex;flex-direction:column;height:100%;overflow:hidden}
+.pane-view[hidden]{display:none}
+
+.pane-head{padding:18px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);flex:none}
+.pane-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.pane-head h1,.pane-head h2{margin:0;font-family:var(--brand);font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane-count{font-size:11px;font-weight:600;color:var(--gold);background:rgba(191,160,102,.12);padding:2px 7px;border-radius:999px;font-variant-numeric:tabular-nums}
+.pane-back{appearance:none;border:0;background:transparent;color:var(--mu);font-size:12px;font-weight:500;cursor:pointer;padding:4px 0;display:inline-flex;align-items:center;gap:5px;transition:color .15s ease}
+.pane-back:hover{color:var(--gold)}
+
+/* Search & Category Strip inside List Pane */
+.pane-search-box{padding:12px 20px 10px;flex:none}
+.pane-search-in{display:flex;align-items:center;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:9px;padding:0 11px;transition:border-color .18s ease}
+.pane-search-in:focus-within{border-color:var(--line-hi)}
+.pane-search-in svg{width:14px;height:14px;color:var(--mu);flex:none}
+.pane-search{width:100%;background:transparent;border:0;padding:9px 0;font-size:12.5px;color:var(--tx);outline:none}
+.pane-search::placeholder{color:#666157}
+
+.atlas-cats{display:flex;gap:6px;padding:2px 20px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
+.atlas-cats::-webkit-scrollbar{display:none}
+.atlas-cat{appearance:none;border:1px solid var(--line);background:transparent;color:var(--mu);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .16s ease,color .16s ease,background .16s ease}
+.atlas-cat i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.atlas-cat:hover{color:var(--tx);border-color:rgba(255,255,255,.2)}
+.atlas-cat.is-active{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+
+/* Supplier List Items with Left Color Accent */
+.pane-scroll{flex:1;overflow-y:auto;padding:10px 12px 18px;scrollbar-width:thin;scrollbar-color:#2d2a24 transparent}
+.pane-scroll::-webkit-scrollbar{width:5px}
+.pane-scroll::-webkit-scrollbar-thumb{background:#2d2a24;border-radius:3px}
+
+.atlas-row-item{position:relative;padding:12px 12px 12px 16px;border-radius:10px;cursor:pointer;display:grid;gap:4px;margin-bottom:4px;border:1px solid transparent;transition:background .15s ease,border-color .15s ease}
+.atlas-row-item:hover{background:var(--elev)}
+.atlas-row-item.is-selected{background:var(--hover);border-color:rgba(191,160,102,.32)}
+.atlas-row-bar{position:absolute;left:5px;top:12px;bottom:12px;width:3px;border-radius:3px}
+.atlas-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atlas-row-name{font-size:12.5px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atlas-row-item.is-selected .atlas-row-name{color:var(--gold)}
+.atlas-row-code{font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;flex:none}
+.atlas-row-sub{font-size:11.5px;color:var(--mu);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Pane Form Styling (Add / Import / API Key) */
+.pane-form{flex:1;overflow-y:auto;padding:18px 20px 24px;display:grid;align-content:start;gap:14px;scrollbar-width:thin;scrollbar-color:#2d2a24 transparent}
+.f-group{display:grid;gap:5px;min-width:0}
+.f-label{font-size:11px;font-weight:500;color:var(--mu)}
+.f-in,.f-sel,.f-ta{width:100%;background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:12.5px;color:var(--tx);outline:none;transition:border-color .16s ease}
+.f-in:focus,.f-sel:focus,.f-ta:focus{border-color:var(--gold)}
+.f-ta{min-height:110px;resize:vertical;line-height:1.5}
+.f-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f-row-code{display:grid;grid-template-columns:64px 1fr;gap:8px}
+.f-row-addr{display:grid;grid-template-columns:1fr auto;gap:8px}
+.f-note{margin:0;font-size:11.5px;color:var(--mu);line-height:1.5}
+.f-note strong{color:var(--tx);font-weight:600}
+.f-link{appearance:none;border:0;background:none;padding:0;color:var(--gold);font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.f-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+
+.btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:9px 14px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;transition:border-color .16s ease,color .16s ease,background .16s ease}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.is-gold{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+.btn.is-gold:hover{background:var(--gold-hi);border-color:var(--gold-hi);color:#111}
+.btn.is-full{flex:1}
+
+.atlas-preview-list{display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.atlas-preview-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:var(--elev);border-radius:8px;border:1px solid var(--line)}
+.atlas-preview-main{display:grid;gap:2px;min-width:0}
+.atlas-preview-name{font-size:12px;font-weight:600;color:var(--tx)}
+.atlas-preview-meta{font-size:11px;color:var(--mu)}
+.atlas-preview-tag{font-size:10.5px;font-weight:600;color:var(--gold);white-space:nowrap}
+.atlas-preview-tag.is-warn{color:#e09b52}
+
+/* Zone 3: Full-Height Map Canvas */
+.map-zone{position:relative;height:100vh;width:100%;background:#0e0d0b;overflow:hidden}
+#supplierMap{height:100%;width:100%;z-index:1}
+
+/* Single Minimal Floating Layer Switcher (Top-Right) */
+.map-layers{position:absolute;top:16px;right:16px;z-index:500;display:inline-flex;padding:3px;background:rgba(12,12,11,.88);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.map-layers button{appearance:none;border:0;background:transparent;color:var(--mu);padding:6px 12px;border-radius:7px;font-size:11.5px;font-weight:500;cursor:pointer;transition:background .16s ease,color .16s ease}
+.map-layers button:hover{color:var(--tx)}
+.map-layers button.is-active{background:var(--gold);color:#111;font-weight:600}
+
+/* Subtle Pin Hint Pill (Bottom-Right) */
+.map-hint{position:absolute;right:16px;bottom:22px;z-index:480;padding:6px 12px;background:rgba(12,12,11,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--mu);pointer-events:none}
+
+/* Leaflet Dark Luxury Overrides */
+.leaflet-top.leaflet-left{top:16px;left:16px}
+.leaflet-control-zoom{border:1px solid var(--line)!important;border-radius:10px!important;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.3)!important;margin:0!important}
+.leaflet-control-zoom a{background:rgba(12,12,11,.88)!important;color:var(--tx)!important;border-bottom:1px solid var(--line)!important;width:32px!important;height:32px!important;line-height:32px!important}
+.leaflet-control-zoom a:hover{color:var(--gold)!important;background:#1a1814!important}
+
+.leaflet-popup-content-wrapper{background:#11100e;color:var(--tx);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.leaflet-popup-tip{background:#11100e}
+.leaflet-popup-content{margin:14px 16px;min-width:225px;font-family:var(--font)}
+.sm-pop-cat{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.sm-pop-name{font-size:14px;font-weight:600;color:var(--tx);margin:0 0 8px}
+.sm-pop-meta{font-size:11.5px;color:var(--mu);line-height:1.5;margin:0 0 12px;display:grid;gap:3px}
+.sm-pop-meta strong{color:var(--tx);font-weight:500}
+.sm-pop-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sm-pop-btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:5px 10px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;text-decoration:none}
+.sm-pop-btn:hover{border-color:var(--gold);color:var(--gold)}
+.sm-pop-btn.is-del{color:var(--danger)}
+
+.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background-color:rgba(191,160,102,.28)!important}
+.marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background-color:#11100e!important;color:var(--gold)!important;border:1.5px solid var(--gold);font-family:var(--font)!important;font-weight:600!important;font-size:11.5px!important}
+
+.sm-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(12px);background:#141310;color:var(--tx);border:1px solid var(--gold);padding:9px 16px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:999;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.sm-toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Sheet handle & mobile/tablet helpers (hidden on desktop) */
+.pane-handle{display:none}
+.pane-close-mob{display:none;appearance:none;border:0;background:transparent;color:var(--mu);font-size:18px;line-height:1;padding:4px 6px;cursor:pointer}
+.pane-close-mob:hover{color:var(--tx)}
+.rail-label{display:none}
+.mob-map-fabs,.mob-brand-chip{display:none}
+.pane-scrim{display:none}
+
+/* Tablet View (768px - 1024px): slim rail + overlay drawer so map stays full-width */
+@media(max-width:1024px) and (min-width:768px){
+  .studio,.studio.is-pane-collapsed{grid-template-columns:58px minmax(0,1fr)}
+  .rail-btn{width:42px;height:42px}
+  .pane{position:fixed;top:0;bottom:0;left:58px;width:340px;height:100dvh;box-shadow:14px 0 40px rgba(0,0,0,.55);transform:translateX(0);transition:transform .24s cubic-bezier(.16,1,.3,1)}
+  .studio.is-pane-collapsed .pane{transform:translateX(-104%);pointer-events:none}
+  .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
+  .pane-scrim{display:block;position:fixed;inset:0 0 0 58px;background:rgba(0,0,0,.38);z-index:520;opacity:1;transition:opacity .2s ease}
+  .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
+}
+
+/* Mobile View (<= 767px): native full-bleed map + bottom nav bar + slide-up sheet */
+@media(max-width:767px){
+  html,body,.studio,.map-zone{height:100dvh}
+  .studio,.studio.is-pane-collapsed{display:block;position:relative;width:100vw;height:100dvh;overflow:hidden}
+  .map-zone{position:fixed;inset:0;width:100%;height:100dvh}
+
+  /* Bottom Navigation Bar replacing left rail - 5 equal columns */
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:700}
+  .rail-group,.rail-group.is-secondary{display:contents}
+  .rail-mark,.rail-div,#clusterBtn,#centerMapBtn,#exportJsonBtn{display:none}
+  .rail-btn{width:100%;min-width:0;height:46px;padding:4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .rail-btn svg{width:18px;height:18px}
+  .rail-label{display:block;font-size:10px;font-weight:500;letter-spacing:.01em;line-height:1}
+
+  /* Slide-Up Bottom Sheet replacing side pane */
+  .pane{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:64dvh;max-height:64dvh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -16px 44px rgba(0,0,0,.6);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
+  .studio.is-pane-collapsed .pane{transform:translateY(calc(100% + 76px));pointer-events:none}
+  .pane-view{flex:1;min-height:0;height:auto}
+  .pane-handle{display:flex;justify-content:center;padding:10px 0 4px;cursor:pointer;flex:none}
+  .pane-handle i{width:38px;height:4px;border-radius:999px;background:rgba(255,255,255,.24);display:block}
+  .pane-head{padding:6px 18px 12px}
+  .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
+  .pane-search-box{padding:10px 18px 8px}
+  .atlas-cats{padding:2px 18px 10px}
+  .pane-scroll{flex:1;min-height:0;padding:8px 10px 18px}
+  .pane-form{flex:1;min-height:0;padding:14px 18px 22px}
+  .f-in,.f-sel,.f-ta,.pane-search{font-size:16px}
+  .f-row-2{grid-template-columns:1fr}
+
+  /* Mobile scrim behind open sheet */
+  .pane-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:620;opacity:1;transition:opacity .22s ease}
+  .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
+
+  /* Floating Top-Left Brand & Top-Right Map Switcher (matched 36px height) */
+  .mob-brand-chip{position:fixed;top:max(12px,env(safe-area-inset-top,12px));left:12px;z-index:500;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-hi);background:rgba(12,12,11,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.12em;display:inline-flex;align-items:center;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .map-layers{top:max(12px,env(safe-area-inset-top,12px));right:12px;height:36px;align-items:center;padding:3px;border-radius:10px}
+  .map-layers button{height:28px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center}
+  .leaflet-top.leaflet-left{display:none}
+  .map-hint{display:none}
+
+  .mob-map-fabs{display:flex;flex-direction:column;gap:8px;position:fixed;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:500}
+  .mob-fab{width:42px;height:42px;border-radius:11px;border:1px solid var(--line);background:rgba(12,12,11,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--tx);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .mob-fab.is-active{border-color:var(--gold);color:var(--gold)}
+  .mob-fab svg{width:18px;height:18px}
+
+  .sm-toast{bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);text-align:center}
+}
+</style>
+</head>
+<body>
+<div class="studio" id="studioShell">
+  <!-- Zone 1: Far-Left Slim Icon Rail -->
+  <nav class="rail" aria-label="Studio tools">
+    <div class="rail-group">
+      <a href="index.html" class="rail-mark" title="Back to SlabMatch">SM</a>
+
+      <button type="button" class="rail-btn is-active" data-rail-view="list" title="Stone Suppliers">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <span class="rail-label">List</span>
+      </button>
+
+      <button type="button" class="rail-btn" data-rail-view="manual" id="openAddModalBtn" title="Add Stone Supplier">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span class="rail-label">Add</span>
+      </button>
+
+      <button type="button" class="rail-btn" data-rail-view="quick" id="quickImportTrigger" title="Quick Import (WeChat / Gaode / Excel)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="rail-label">Import</span>
+      </button>
+
+      <span class="rail-div" aria-hidden="true"></span>
+
+      <button type="button" class="rail-btn" id="clusterBtn" title="Group nearby pins" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
+      </button>
+      <input type="checkbox" id="clusterToggle" hidden>
+
+      <button type="button" class="rail-btn" id="centerMapBtn" title="Fit all pins">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div class="rail-group is-secondary">
+      <button type="button" class="rail-btn" id="exportCsvBtn" title="Export CSV">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="rail-label">Export</span>
+      </button>
+      <button type="button" class="rail-btn" id="exportJsonBtn" title="Backup JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </button>
+      <button type="button" class="rail-btn" data-rail-view="apikey" id="openApiKeyBtn" title="Gaode API Key">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9.5-9.5"/><path d="M17 6l3 3"/></svg>
+        <span class="rail-label">Key</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="pane-scrim" id="paneScrim" aria-hidden="true"></div>
+
+  <!-- Zone 2: Clean Contextual Side Pane (Bottom Sheet on Mobile, Overlay Drawer on Tablet) -->
+  <aside class="pane" id="studioPane" aria-label="Stone supplier workspace">
+    <div class="pane-handle" id="paneHandle" aria-label="Close panel"><i></i></div>
+    <!-- VIEW 1: SUPPLIER LIST -->
+    <div class="pane-view" data-pane-view="list">
+      <div class="pane-head">
+        <div class="pane-title-wrap">
+          <h1>Stone Suppliers</h1>
+          <span class="pane-count" id="supCount">0</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button type="button" class="f-link" id="headAddBtn">+ Add</button>
+          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+        </div>
+      </div>
+      <div class="pane-search-box">
+        <div class="pane-search-in">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="dirSearch" class="pane-search" placeholder="Search supplier, stone, city…" aria-label="Search stone suppliers">
+        </div>
+      </div>
+      <div class="atlas-cats" id="catFilterPills" role="group" aria-label="Filter by stone category"></div>
+      <div class="pane-scroll" id="dirList"></div>
+    </div>
+
+    <!-- VIEW 2: ADD / EDIT SUPPLIER -->
+    <div class="pane-view" data-pane-view="manual" hidden>
+      <div class="pane-head">
+        <h2 id="addModalTitle">Add Stone Supplier</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <form class="pane-form" id="manualForm">
+        <input type="hidden" id="editId">
+        <div class="f-group">
+          <label class="f-label" for="supName">Supplier or Quarry Name *</label>
+          <input type="text" id="supName" class="f-in" placeholder="e.g. Yunfu Calacatta Stone Co." required>
+        </div>
+
+        <div class="f-row-2">
+          <div class="f-group">
+            <label class="f-label" for="supCategory">Stone Category</label>
+            <select id="supCategory" class="f-sel">
+              <option value="marble" data-code="01">Marble Slabs</option>
+              <option value="granite" data-code="02">Granite Slabs</option>
+              <option value="travertine" data-code="03">Travertine &amp; Limestone</option>
+              <option value="quartzite" data-code="04">Quartzite &amp; Onyx</option>
+              <option value="fabrication" data-code="05">CNC &amp; Fabrication</option>
+              <option value="mosaic" data-code="06">Mosaics &amp; Inlay</option>
+              <option value="quarry" data-code="07">Block Yard / Quarry</option>
+            </select>
+          </div>
+          <div class="f-group">
+            <label class="f-label">Code (Optional)</label>
+            <div class="f-row-code">
+              <input type="text" id="supCatCode" class="f-in" value="01" maxlength="2" aria-label="Category code">
+              <input type="text" id="supSeqCode" class="f-in" value="0001" maxlength="6" aria-label="Sequence number">
+            </div>
+          </div>
+        </div>
+
+        <div class="f-group">
+          <label class="f-label" for="supContact">Contact (Name / WeChat / Phone)</label>
+          <input type="text" id="supContact" class="f-in" placeholder="Mr. Chen · WeChat / phone">
+        </div>
+
+        <div class="f-group">
+          <label class="f-label" for="supNotes">Stone Specialties</label>
+          <input type="text" id="supNotes" class="f-in" placeholder="Calacatta Gold, 20mm bookmatch lots">
+        </div>
+
+        <div class="f-group">
+          <label class="f-label" for="supAddress">Address</label>
+          <div class="f-row-addr">
+            <input type="text" id="supAddress" class="f-in" placeholder="Street, city, province">
+            <button type="button" class="btn" id="geocodeBtn">Geocode</button>
+          </div>
+        </div>
+
+        <div class="f-row-2">
+          <div class="f-group">
+            <label class="f-label" for="supLat">Latitude *</label>
+            <input type="number" step="any" id="supLat" class="f-in" placeholder="22.9285" required>
+          </div>
+          <div class="f-group">
+            <label class="f-label" for="supLng">Longitude *</label>
+            <input type="number" step="any" id="supLng" class="f-in" placeholder="112.0445" required>
+          </div>
+        </div>
+
+        <p class="f-note">Tip: <strong>click anywhere on the map</strong> to drop a pin and auto-fill coordinates.</p>
+
+        <div class="f-actions">
+          <button type="submit" class="btn is-gold is-full" id="saveSupBtn">Save Supplier</button>
+          <button type="button" class="btn" id="cancelEditBtn" hidden>Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- VIEW 3: QUICK IMPORT -->
+    <div class="pane-view" data-pane-view="quick" hidden>
+      <div class="pane-head">
+        <h2>Quick Import</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <div class="pane-form">
+        <div class="f-group">
+          <label class="f-label" for="quickInput">WeChat, Gaode, Tencent Links or Addresses</label>
+          <textarea id="quickInput" class="f-ta" placeholder="Paste Gaode (surl.amap.com), Tencent (map.qq.com), Google Maps links, coordinates, or supplier names &amp; addresses (one per line)."></textarea>
+        </div>
+        <p class="f-note">Paste links directly or <button type="button" class="f-link" id="importExcelBtn">upload Excel / CSV / JSON</button> to bulk-import.</p>
+        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.json" hidden>
+        <div class="f-actions">
+          <button type="button" class="btn is-gold is-full" id="parsePreviewBtn">Parse &amp; Preview</button>
+          <button type="button" class="btn" id="redetectBtn">Re-detect</button>
+        </div>
+        <div id="quickPreviewWrap" hidden>
+          <div class="atlas-preview-list" id="quickPreviewList"></div>
+          <div class="f-actions" style="margin-top:10px">
+            <button type="button" class="btn is-gold is-full" id="commitPreviewBtn">Add to Map</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: GAODE API KEY -->
+    <div class="pane-view" data-pane-view="apikey" hidden>
+      <div class="pane-head">
+        <h2>Gaode API Key</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <form class="pane-form" id="apiKeyForm">
+        <p class="f-note">Your Gaode (AMap) JS API key and security code power Chinese factory &amp; address geocoding. Saved locally in your browser.</p>
+        <div class="f-group">
+          <label class="f-label" for="gaodeKeyInput">JS API Key</label>
+          <input type="text" id="gaodeKeyInput" class="f-in" autocomplete="off">
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="gaodeSecInput">Security Code (JSCODE)</label>
+          <input type="text" id="gaodeSecInput" class="f-in" autocomplete="off">
+        </div>
+        <div class="f-actions">
+          <button type="submit" class="btn is-gold is-full">Save Key</button>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Zone 3: Full-Height Interactive Map -->
+  <main class="map-zone">
+    <div id="supplierMap" role="application" aria-label="Interactive stone slab supplier map"></div>
+
+    <a href="index.html" class="mob-brand-chip" aria-label="Back to SlabMatch">SLABMATCH</a>
+
+    <div class="map-layers" id="mapLayerSeg" role="group" aria-label="Map style">
+      <button type="button" class="is-active" data-layer="detailed">Detailed</button>
+      <button type="button" data-layer="dark">Dark</button>
+      <button type="button" data-layer="satellite">Satellite</button>
+    </div>
+
+    <div class="mob-map-fabs" aria-label="Map quick controls">
+      <button type="button" class="mob-fab" id="mobClusterBtn" title="Group nearby pins" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
+      </button>
+      <button type="button" class="mob-fab" id="mobCenterBtn" title="Fit all pins">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div class="map-hint">Click anywhere on the map to pin a new supplier</div>
+  </main>
+</div>
+
+<div class="sm-toast" id="smToast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.js" crossorigin=""></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" crossorigin=""></script>
+<script src="suppliers.js?v=8"></script>
+</body>
+</html>
