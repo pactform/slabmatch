@@ -254,7 +254,7 @@ function autoFrameStone(img){
 
 function setPhoto(url,name){
   S.photo=url;S.photoName=name;S.matches=null;S.matchMeta=null;
-  $('#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
+  $$('#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
   const revImg=$('#revImg');
   if(revImg){
     revImg.onload=()=>autoFrameStone(revImg);
@@ -332,7 +332,7 @@ function pick(f){
 }
 $('#pick').onclick=$('#replace').onclick=()=>$('#file').click();
 $('#snap').onclick=()=>$('#cam').click();
-$('#file').onchange=e=>pick(e.target.files[0]);$('#cam').onchange=e=>pick(e.target.files[0]);
+$('#file').onchange=e=>{pick(e.target.files[0]);e.target.value=''};$('#cam').onchange=e=>{pick(e.target.files[0]);e.target.value=''};
 const dz=$('#drop');
 ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('hot')}));
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hot')}));
