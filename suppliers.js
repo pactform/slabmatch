@@ -596,20 +596,110 @@
     return 'marble';
   }
 
+  function unwrapConsentUrl(url) {
+    let out = String(url || '').trim();
+    try {
+      const u = new URL(out);
+      if (u.hostname.includes('consent.google.') && u.searchParams.get('continue')) {
+        out = u.searchParams.get('continue');
+      }
+    } catch { /* ignore */ }
+    return out;
+  }
+
+  function isShortMapUrl(url) {
+    return /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|surl\.amap\.com|uri\.amap\.com|j\.map\.baidu\.com|apis\.map\.qq\.com|map\.qq\.com)/i.test(url);
+  }
+
+  async function resolveShortMapUrl(url) {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl) return cleanUrl;
+
+    /* 1. Try local Express backend endpoint first */
+    try {
+      const r = await fetch('/api/resolve-map-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: cleanUrl })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.resolvedUrl && d.resolvedUrl !== cleanUrl) {
+          return unwrapConsentUrl(d.resolvedUrl);
+        }
+      }
+    } catch { /* static host fallback */ }
+
+    /* 2. Static-host fallback: unshorten.me JSON API (CORS-enabled) */
+    try {
+      const r = await fetch(`https://unshorten.me/json/${encodeURIComponent(cleanUrl)}`);
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.success && d.resolved_url) {
+          return unwrapConsentUrl(d.resolved_url);
+        }
+      }
+    } catch { /* fallback to next */ }
+
+    /* 3. Secondary static-host fallback: allorigins */
+    try {
+      const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(cleanUrl)}`);
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.status && d.status.url) {
+          return unwrapConsentUrl(d.status.url);
+        }
+      }
+    } catch { /* ignore */ }
+
+    return cleanUrl;
+  }
+
   function extractCoordsFromText(line) {
-    let m = line.match(/coord=([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
+    const decoded = (() => { try { return decodeURIComponent(line); } catch { return line; } })();
+    const text = `${line} ${decoded}`;
+
+    /* Google Maps exact pin coordinates: !3dLAT!4dLNG */
+    let m = text.match(/!3d([+-]?\d+\.\d+)!4d([+-]?\d+\.\d+)/i);
     if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-    m = line.match(/(?:position|location)=([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
+
+    /* Tencent map: coord=lat,lng */
+    m = text.match(/coord=([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
+    if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+
+    /* Gaode / Amap: position=lng,lat or location=lng,lat */
+    m = text.match(/(?:position|location|to)=([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
     if (m) return { lat: parseFloat(m[2]), lng: parseFloat(m[1]) };
-    m = line.match(/(?:@|q=)([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
+
+    /* Google Maps @lat,lng or q=lat,lng or ll=lat,lng or center=lat,lng */
+    m = text.match(/(?:@|(?:q|ll|center)=)([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)/i);
     if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-    m = line.match(/([+-]?\d{1,3}\.\d{3,})\s*[,，\s]\s*([+-]?\d{1,3}\.\d{3,})/);
+
+    /* Generic pair of decimal coordinates */
+    m = text.match(/([+-]?\d{1,3}\.\d{3,})\s*[,，\s]\s*([+-]?\d{1,3}\.\d{3,})/);
     if (m) {
       const a = parseFloat(m[1]), b = parseFloat(m[2]);
       if (Math.abs(a) > 60 && Math.abs(b) <= 60) return { lat: b, lng: a };
       if (Math.abs(a) <= 90 && Math.abs(b) <= 180) return { lat: a, lng: b };
     }
     return null;
+  }
+
+  function extractNameFromUrl(url) {
+    if (!url) return '';
+    const decoded = (() => { try { return decodeURIComponent(url); } catch { return url; } })();
+    /* Google Maps /maps/place/Place+Name/... */
+    let m = decoded.match(/\/maps\/place\/([^/@?#]+)/i);
+    if (m) {
+      const n = m[1].replace(/\+/g, ' ').trim();
+      if (n && !/^[+-]?\d+\.\d+,[+-]?\d+\.\d+$/.test(n)) return n;
+    }
+    /* Gaode / Tencent name= or title= or poiname= */
+    m = url.match(/(?:name|title|poiname)=([^&;]+)/i);
+    if (m) {
+      try { return decodeURIComponent(m[1]).replace(/\+/g, ' ').trim(); } catch { return m[1]; }
+    }
+    return '';
   }
 
   async function parseQuickLines() {
@@ -619,27 +709,35 @@
     $('#parsePreviewBtn').textContent = 'Parsing…';
     pendingQuickItems = [];
 
-    for (const line of lines) {
-      const coords = extractCoordsFromText(line);
-      let name = '';
-      const nm = line.match(/(?:name|title)=([^&;]+)/i);
-      if (nm) { try { name = decodeURIComponent(nm[1]).replace(/\+/g, ' ').trim(); } catch { name = nm[1]; } }
-      const clean = line
+    for (const origLine of lines) {
+      let workingLine = origLine;
+      const urlMatch = origLine.match(/https?:\/\/\S+/i);
+      let resolvedUrl = urlMatch ? urlMatch[0] : '';
+
+      if (resolvedUrl && isShortMapUrl(resolvedUrl) && !extractCoordsFromText(origLine)) {
+        resolvedUrl = await resolveShortMapUrl(resolvedUrl);
+        workingLine = `${origLine} ${resolvedUrl}`;
+      }
+
+      const coords = extractCoordsFromText(workingLine);
+      let name = extractNameFromUrl(resolvedUrl) || extractNameFromUrl(origLine);
+
+      const clean = origLine
         .replace(/https?:\/\/\S+/gi, '')
         .replace(/([+-]?\d{1,3}\.\d{3,})\s*[,，\s]\s*([+-]?\d{1,3}\.\d{3,})/g, '')
         .replace(/^[\s\-·•\d.)]+/, '')
         .trim();
       const parts = clean.split(/[|｜,，\-]/).map((p) => p.trim()).filter(Boolean);
       if (!name) name = parts[0] || 'Unnamed Stone Supplier';
-      const address = parts.slice(1).join(', ') || (clean !== name ? clean : '');
+      const address = parts.slice(1).join(', ') || (clean && clean !== name ? clean : '');
 
       let lat = coords ? coords.lat : null;
       let lng = coords ? coords.lng : null;
-      if ((lat === null || lng === null) && (address || clean)) {
-        const hit = await geocodeAddress(address || clean);
+      if ((lat === null || lng === null) && (address || clean || (name && name !== 'Unnamed Stone Supplier'))) {
+        const hit = await geocodeAddress(address || clean || name);
         if (hit) { lat = hit.lat; lng = hit.lng; }
       }
-      pendingQuickItems.push({ name, address, category: guessCategory(line), lat, lng, notes: '' });
+      pendingQuickItems.push({ name, address, category: guessCategory(`${origLine} ${name}`), lat, lng, notes: '' });
     }
     $('#parsePreviewBtn').textContent = 'Parse & Preview';
     renderQuickPreview();
@@ -650,7 +748,7 @@
     const list = $('#quickPreviewList');
     if (!pendingQuickItems.length) { wrap.hidden = true; return; }
     wrap.hidden = false;
-    list.innerHTML = pendingQuickItems.map((item) => {
+    list.innerHTML = pendingQuickItems.map((item, idx) => {
       const ok = Number.isFinite(item.lat) && Number.isFinite(item.lng);
       const cat = CATEGORIES[item.category] || CATEGORIES.marble;
       return `
@@ -658,12 +756,27 @@
           <div class="atlas-preview-main">
             <span class="atlas-preview-name">${esc(item.name)}</span>
             <span class="atlas-preview-meta">${esc(cat.label)}${item.address ? ' · ' + esc(item.address) : ''}${ok ? ` · ${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}` : ''}</span>
+            ${!ok ? `<button type="button" class="f-link" style="justify-self:start;font-size:10.5px;margin-top:2px" data-pick-quick="${idx}">Pick on map</button>` : ''}
           </div>
           <span class="atlas-preview-tag${ok ? '' : ' is-warn'}">${ok ? 'Pin ready' : 'Needs pin'}</span>
         </div>
       `;
     }).join('');
   }
+
+  $('#quickPreviewList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-quick]');
+    if (!btn) return;
+    const item = pendingQuickItems[Number(btn.dataset.pickQuick)];
+    if (!item) return;
+    $('#supName').value = item.name === 'Unnamed Stone Supplier' ? '' : item.name;
+    $('#supAddress').value = item.address || '';
+    $('#supCategory').value = item.category || 'marble';
+    syncNextCodeInputs();
+    $('#addModalTitle').textContent = 'Pick Pin on Map';
+    setPaneView('manual');
+    toast('Click anywhere on the map to set coordinates');
+  });
 
   $('#parsePreviewBtn').addEventListener('click', parseQuickLines);
   $('#redetectBtn').addEventListener('click', parseQuickLines);

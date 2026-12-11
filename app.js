@@ -98,7 +98,7 @@ function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
 }
 const initSel=loadSelection();
-const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',matches:null,matchMeta:null,matching:false,matchRunId:0};
+const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',crop:{x0:0.16,y0:0.12,x1:0.84,y1:0.82},matches:null,matchMeta:null,matching:false,matchRunId:0};
 const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
 function syncModalActions(){
   const modal=$('#materialModal');
@@ -229,11 +229,101 @@ addEventListener('keydown',e=>{
 });
 
 /* upload */
+function applyLensBox(){
+  const lens=$('#revLens');
+  if(!lens||!S.crop)return;
+  const {x0,y0,x1,y1}=S.crop;
+  lens.style.left=(x0*100).toFixed(2)+'%';
+  lens.style.top=(y0*100).toFixed(2)+'%';
+  lens.style.width=((x1-x0)*100).toFixed(2)+'%';
+  lens.style.height=((y1-y0)*100).toFixed(2)+'%';
+}
+
+function autoFrameStone(img){
+  try{
+    const best=detectBestStoneRegion(img);
+    if(best&&best.box){
+      S.crop={x0:best.box[0],y0:best.box[1],x1:best.box[2],y1:best.box[3]};
+      applyLensBox();
+      return;
+    }
+  }catch{}
+  S.crop={x0:0.14,y0:0.14,x1:0.86,y1:0.86};
+  applyLensBox();
+}
+
 function setPhoto(url,name){
   S.photo=url;S.photoName=name;S.matches=null;S.matchMeta=null;
-  $$('#revBox,#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
+  $('#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
+  const revImg=$('#revImg');
+  if(revImg){
+    revImg.onload=()=>autoFrameStone(revImg);
+    revImg.src=url||'./kitchen.jpg';
+    if(revImg.complete&&revImg.naturalWidth)autoFrameStone(revImg);
+  }
   $('#revName').textContent=name;go('review');
 }
+
+/* Interactive Google Lens-style drag & 4-corner resize on #revLens */
+(()=>{
+  const stage=$('#revCropStage'),lens=$('#revLens'),resetBtn=$('#revCropReset');
+  if(!stage||!lens)return;
+  const MIN=0.12;
+  let mode=null,startX=0,startY=0,startCrop=null,rect=null;
+
+  function onDown(e){
+    const h=e.target.closest('[data-handle]');
+    mode=h?h.dataset.handle:'move';
+    rect=stage.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    startX=e.clientX;startY=e.clientY;
+    startCrop={...(S.crop||{x0:0.16,y0:0.12,x1:0.84,y1:0.82})};
+    e.preventDefault();
+    try{lens.setPointerCapture(e.pointerId)}catch{}
+  }
+  function onMove(e){
+    if(!mode||!rect||!startCrop)return;
+    const dx=(e.clientX-startX)/rect.width;
+    const dy=(e.clientY-startY)/rect.height;
+    let {x0,y0,x1,y1}=startCrop;
+    if(mode==='move'){
+      const w=x1-x0,h=y1-y0;
+      x0=Math.max(0,Math.min(1-w,x0+dx));
+      y0=Math.max(0,Math.min(1-h,y0+dy));
+      x1=x0+w;y1=y0+h;
+    }else{
+      if(mode.includes('w'))x0=Math.max(0,Math.min(x1-MIN,x0+dx));
+      if(mode.includes('e'))x1=Math.min(1,Math.max(x0+MIN,x1+dx));
+      if(mode.includes('n'))y0=Math.max(0,Math.min(y1-MIN,y0+dy));
+      if(mode.includes('s'))y1=Math.min(1,Math.max(y0+MIN,y1+dy));
+    }
+    S.crop={x0,y0,x1,y1};
+    S.matches=null;
+    applyLensBox();
+  }
+  function onUp(e){
+    if(!mode)return;
+    mode=null;
+    try{lens.releasePointerCapture(e.pointerId)}catch{}
+  }
+  lens.addEventListener('pointerdown',onDown);
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+  window.addEventListener('pointercancel',onUp);
+  if(resetBtn){
+    resetBtn.addEventListener('click',()=>{
+      S.crop={x0:0.04,y0:0.04,x1:0.96,y1:0.96};
+      S.matches=null;
+      applyLensBox();
+    });
+  }
+  const initImg=$('#revImg');
+  if(initImg){
+    if(initImg.complete&&initImg.naturalWidth)autoFrameStone(initImg);
+    else initImg.addEventListener('load',()=>autoFrameStone(initImg),{once:true});
+  }
+  applyLensBox();
+})();
 function pick(f){
   if(!f)return;
   if(!/^image\/(jpeg|png|webp)$/.test(f.type))return toast('Use a JPG, PNG or WEBP file');
@@ -316,46 +406,83 @@ function classifyToneBucket(L,a,b){
   return L>65?'pearl':'slate';
 }
 
-function extractVisualSig(img){
+function binAB(v){
+  if(v<-12)return 0;
+  if(v<-4)return 1;
+  if(v<3.5)return 2;
+  if(v<10)return 3;
+  return 4;
+}
+
+function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   const N=64;
   const cv=document.createElement('canvas');
   cv.width=N;cv.height=N;
   const ctx=cv.getContext('2d',{willReadFrequently:true});
-  const side=Math.min(img.naturalWidth||img.width,img.naturalHeight||img.height)||N;
-  const sx=Math.max(0,((img.naturalWidth||img.width)-side)/2);
-  const sy=Math.max(0,((img.naturalHeight||img.height)-side)/2);
-  ctx.drawImage(img,sx,sy,side,side,0,0,N,N);
+  const W=img.naturalWidth||img.width||N;
+  const H=img.naturalHeight||img.height||N;
+  const sx=Math.floor(W*rx0),sy=Math.floor(H*ry0);
+  const sw=Math.max(1,Math.floor(W*(rx1-rx0))),sh=Math.max(1,Math.floor(H*(ry1-ry0)));
+  ctx.drawImage(img,sx,sy,sw,sh,0,0,N,N);
   const data=ctx.getImageData(0,0,N,N).data;
 
-  const hist=new Float32Array(80);
-  const gray=new Float32Array(N*N);
-  const lVals=[];
-  const toneCounts=new Map();
-  let sumL=0,sumA=0,sumB=0;
   const total=N*N;
+  const gray=new Float32Array(total);
+  const Larr=new Float32Array(total);
+  const Aarr=new Float32Array(total);
+  const Barr=new Float32Array(total);
+  let brightCount=0;
 
   for(let i=0;i<total;i++){
     const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
     const [L,a,bb]=rgbToLab(r,g,b);
-    sumL+=L;sumA+=a;sumB+=bb;
-    lVals.push(L);
+    Larr[i]=L;Aarr[i]=a;Barr[i]=bb;
     gray[i]=0.299*r+0.587*g+0.114*b;
+    if(L>55)brightCount++;
+  }
+
+  const doMask=Boolean(maskDarkRack&&(brightCount/total>0.35));
+  const hist=new Float32Array(125);
+  const lVals=[];
+  const toneCounts=new Map();
+  let sumL=0,sumA=0,sumB=0,sumC=0;
+  let neutralCnt=0,pinkCnt=0,warmCnt=0,greenCnt=0,darkCnt=0,brightWhiteCnt=0,used=0;
+
+  for(let i=0;i<total;i++){
+    const L=Larr[i],a=Aarr[i],bb=Barr[i];
+    if(doMask&&L<20)continue;
+    used++;
+    const C=Math.hypot(a,bb);
+    sumL+=L;sumA+=a;sumB+=bb;sumC+=C;
+    lVals.push(L);
 
     const lb=Math.min(4,Math.max(0,Math.floor(L/20)));
-    const ab=Math.min(3,Math.max(0,Math.floor((a+40)/20)));
-    const bbBin=Math.min(3,Math.max(0,Math.floor((bb+40)/20)));
-    hist[lb*16+ab*4+bbBin]+=1;
+    const ab=binAB(a);
+    const bbBin=binAB(bb);
+    hist[lb*25+ab*5+bbBin]+=1;
+
+    if(C<6.0)neutralCnt++;
+    if(a>5.0)pinkCnt++;
+    if(bb>8.0)warmCnt++;
+    if(a<-5.0)greenCnt++;
+    if(L<35.0)darkCnt++;
+    if(L>76.0&&C<7.5)brightWhiteCnt++;
 
     const tn=classifyToneBucket(L,a,bb);
     toneCounts.set(tn,(toneCounts.get(tn)||0)+1);
   }
-  for(let k=0;k<hist.length;k++)hist[k]/=total;
+  if(!used)used=1;
+  for(let k=0;k<hist.length;k++)hist[k]/=used;
 
   lVals.sort((x,y)=>x-y);
-  const meanL=sumL/total,meanA=sumA/total,meanB=sumB/total;
-  const lSpread=lVals[Math.floor(total*0.88)]-lVals[Math.floor(total*0.12)];
+  const meanL=sumL/used,meanA=sumA/used,meanB=sumB/used,meanC=sumC/used;
+  const p12=lVals[Math.floor(lVals.length*0.12)]||0;
+  const p88=lVals[Math.floor(lVals.length*0.88)]||0;
+  const lSpread=p88-p12;
 
   let edgeSum=0,strongEdges=0,gxSum=0,gySum=0,eCount=0;
+  const quadEdge=[0,0,0,0],quadCnt=[0,0,0,0];
+  const half=N>>1;
   for(let y=1;y<N-1;y++){
     for(let x=1;x<N-1;x++){
       const idx=y*N+x;
@@ -363,39 +490,118 @@ function extractVisualSig(img){
       const gy=-gray[idx-N-1]-2*gray[idx-N]-gray[idx-N+1]+gray[idx+N-1]+2*gray[idx+N]+gray[idx+N+1];
       const mag=Math.hypot(gx,gy)/1020;
       edgeSum+=mag;
-      if(mag>0.14)strongEdges++;
+      if(mag>0.12)strongEdges++;
       gxSum+=Math.abs(gx);
       gySum+=Math.abs(gy);
+      const q=(y<half?0:2)+(x<half?0:1);
+      quadEdge[q]+=mag;
+      quadCnt[q]++;
       eCount++;
     }
   }
+  const qMeans=quadEdge.map((v,i)=>v/Math.max(1,quadCnt[i]));
+  const edgeUniformity=Math.min(...qMeans)/(Math.max(...qMeans)+1e-5);
   const tones=[...toneCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t])=>t);
+
   return{
     hist,
-    meanL,meanA,meanB,
+    meanL,meanA,meanB,meanC,
     lSpread,
+    neutralRatio:neutralCnt/used,
+    pinkRatio:pinkCnt/used,
+    warmRatio:warmCnt/used,
+    greenRatio:greenCnt/used,
+    darkRatio:darkCnt/used,
+    brightWhiteRatio:brightWhiteCnt/used,
     edgeMean:edgeSum/eCount,
     strongRatio:strongEdges/eCount,
     horizRatio:gySum/(gxSum+gySum+1e-5),
+    edgeUniformity,
+    maskedRatio:(total-used)/total,
     tones
   };
+}
+
+function detectBestStoneRegion(img){
+  const regions=[
+    [[0.22,0.06,0.78,0.54],0.10],
+    [[0.14,0.22,0.86,0.86],0.12],
+    [[0.18,0.42,0.82,0.86],0.06],
+    [[0.14,0.10,0.54,0.56],0.00],
+    [[0.46,0.10,0.86,0.56],0.00]
+  ];
+  let bestSig=null,bestBox=null,bestScore=-999;
+  for(const [box,bonus] of regions){
+    const sig=extractRegionSig(img,box[0],box[1],box[2],box[3],true);
+    const edgeScore=Math.min(1,sig.edgeMean/0.14);
+    const mixedPen=(sig.neutralRatio>0.15&&sig.neutralRatio<0.88&&sig.warmRatio>0.12&&sig.meanB>2.8)?0.22:0;
+    const rackPen=sig.maskedRatio*0.65;
+    const sc=edgeScore*0.42+sig.edgeUniformity*0.44+Math.min(1,sig.lSpread/45)*0.14+bonus-mixedPen-rackPen;
+    if(sc>bestScore){bestScore=sc;bestSig=sig;bestBox=box}
+  }
+  return{sig:bestSig,box:bestBox};
+}
+
+function renderCroppedPreview(img,crop){
+  try{
+    const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
+    const sx=Math.floor(W*crop.x0),sy=Math.floor(H*crop.y0);
+    const sw=Math.max(1,Math.floor(W*(crop.x1-crop.x0))),sh=Math.max(1,Math.floor(H*(crop.y1-crop.y0)));
+    const maxDim=640,scale=Math.min(1,maxDim/Math.max(sw,sh));
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(sw*scale));
+    cv.height=Math.max(1,Math.round(sh*scale));
+    cv.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);
+    return cv.toDataURL('image/jpeg',0.86);
+  }catch{return null}
+}
+
+function extractQuerySig(img){
+  if(S.crop){
+    return extractRegionSig(img,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true);
+  }
+  return detectBestStoneRegion(img).sig;
 }
 
 function compareVisualSigs(q,s){
   let histInter=0;
   for(let i=0;i<q.hist.length;i++)histInter+=Math.min(q.hist[i],s.hist[i]);
-  const dE=Math.hypot(q.meanL-s.meanL,(q.meanA-s.meanA)*1.35,(q.meanB-s.meanB)*1.2);
-  const colorProx=Math.exp(-dE/34);
-  const contrastProx=Math.max(0,1-Math.abs(q.lSpread-s.lSpread)/60);
-  const veinProx=Math.max(0,1-Math.abs(q.edgeMean-s.edgeMean)/0.22);
-  const dirProx=Math.max(0,1-Math.abs(q.horizRatio-s.horizRatio)/0.35);
+  const dE=Math.hypot((q.meanL-s.meanL)*0.85,(q.meanA-s.meanA)*2.6,(q.meanB-s.meanB)*2.0);
+  const colorProx=Math.exp(-dE/24);
 
-  const raw=histInter*0.42+colorProx*0.32+contrastProx*0.12+veinProx*0.09+dirProx*0.05;
+  const chromaDiff=(
+    Math.abs(q.neutralRatio-s.neutralRatio)*0.35+
+    Math.abs(q.pinkRatio-s.pinkRatio)*0.30+
+    Math.abs(q.warmRatio-s.warmRatio)*0.20+
+    Math.abs(q.greenRatio-s.greenRatio)*0.25+
+    Math.abs(q.brightWhiteRatio-s.brightWhiteRatio)*0.25+
+    Math.abs(q.darkRatio-s.darkRatio)*0.20
+  );
+  const chromaProx=Math.max(0,1-chromaDiff);
+  const contrastProx=Math.max(0,1-Math.abs(q.lSpread-s.lSpread)/45);
+  const veinProx=Math.max(0,1-Math.abs(q.edgeMean-s.edgeMean)/0.12);
+  const strongProx=Math.max(0,1-Math.abs(q.strongRatio-s.strongRatio)/0.25);
+  const unifProx=Math.max(0,1-Math.abs(q.edgeUniformity-s.edgeUniformity)/0.65);
+
+  let raw=(
+    histInter*0.25+
+    colorProx*0.20+
+    chromaProx*0.19+
+    veinProx*0.13+
+    strongProx*0.09+
+    unifProx*0.09+
+    contrastProx*0.05
+  );
+
+  if(q.neutralRatio>0.65&&q.pinkRatio<0.08&&s.pinkRatio>0.18)raw*=0.50;
+  if(q.neutralRatio>0.65&&q.greenRatio<0.08&&s.greenRatio>0.18)raw*=0.50;
+  if(q.brightWhiteRatio>0.30&&s.darkRatio>0.60)raw*=0.50;
+
   const score=Math.max(56,Math.min(98,Math.round(48+raw*52)));
   let reason='Balanced visual match';
   if(colorProx>0.72&&veinProx>0.72)reason='Closest tone & veining';
   else if(colorProx>0.72)reason='Matching base color tone';
-  else if(contrastProx>0.75&&veinProx>0.7)reason='Similar veining & contrast';
+  else if(unifProx>0.75&&veinProx>0.7)reason='Similar veining pattern';
   else if(histInter>0.45)reason='Similar color palette';
   return{score,reason,raw};
 }
@@ -408,7 +614,7 @@ async function getSlabSig(slab){
   if(!src)return null;
   try{
     const img=await loadImgEl(src);
-    const sig=extractVisualSig(img);
+    const sig=extractRegionSig(img,0.14,0.22,0.86,0.74,true);
     slabSigCache.set(key,sig);
     return sig;
   }catch{return null}
@@ -459,7 +665,8 @@ async function runAutoMatch(){
   /* 2. Built-in Client-Side Visual AI Matcher (CIELAB color + veining analysis) */
   try{
     const refImg=await loadImgEl(refSrc);
-    const qSig=extractVisualSig(refImg);
+    const qSig=extractQuerySig(refImg);
+    if(S.crop){const croppedUrl=renderCroppedPreview(refImg,S.crop);if(croppedUrl){const rb=$('#resBox');if(rb){rb.style.background='center/cover url("'+croppedUrl+'")';rb.classList.remove('kit')}}}
     const results=await Promise.all(library.map(async slab=>{
       const sSig=await getSlabSig(slab);
       if(!sSig)return null;

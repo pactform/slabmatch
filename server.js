@@ -120,6 +120,37 @@ Rules:
   }
 });
 
+const ALLOWED_MAP_HOSTS = /(^|\.)(goo\.gl|google\.com|amap\.com|qq\.com|baidu\.com)$/i;
+
+app.post('/api/resolve-map-link', async (req, res) => {
+  const rawUrl = String((req.body && req.body.url) || '').trim();
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return res.status(400).json({ error: 'Invalid URL' });
+  }
+  if (!/^https?:$/i.test(parsed.protocol) || !ALLOWED_MAP_HOSTS.test(parsed.hostname)) {
+    return res.status(400).json({ error: 'Unsupported map host' });
+  }
+  try {
+    const resp = await fetch(parsed.toString(), {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+    });
+    let finalUrl = resp.url || parsed.toString();
+    try {
+      const u = new URL(finalUrl);
+      if (u.hostname.includes('consent.google.') && u.searchParams.get('continue')) {
+        finalUrl = u.searchParams.get('continue');
+      }
+    } catch { /* ignore */ }
+    return res.json({ resolvedUrl: finalUrl });
+  } catch {
+    return res.json({ resolvedUrl: parsed.toString() });
+  }
+});
+
 app.use(express.static(__dirname, { dotfiles: 'ignore' }));
 
 app.use((req, res, next) => {

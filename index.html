@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=105">
+<link rel="stylesheet" href="styles.css?v=107">
 </head>
 <body>
 <div class="promo-bar" id="promoBar" role="region" aria-label="Slab offers announcement">
@@ -406,10 +406,24 @@
 
   <div class="rev-grid">
     <div class="rev-stage">
-      <div class="img kit rev-photo" id="revBox" role="img" aria-label="Uploaded reference photo preview"></div>
+      <div class="rev-photo" id="revBox" aria-label="Uploaded reference photo preview">
+        <div class="rev-crop-stage" id="revCropStage">
+          <img class="rev-img" id="revImg" src="kitchen.jpg" alt="Uploaded reference photo" draggable="false">
+          <div class="rev-lens" id="revLens" role="region" aria-label="Selected stone area">
+            <span class="rev-lens-glow" aria-hidden="true"></span>
+            <button type="button" class="rev-corner is-nw" data-handle="nw" aria-label="Resize top-left corner"></button>
+            <button type="button" class="rev-corner is-ne" data-handle="ne" aria-label="Resize top-right corner"></button>
+            <button type="button" class="rev-corner is-sw" data-handle="sw" aria-label="Resize bottom-left corner"></button>
+            <button type="button" class="rev-corner is-se" data-handle="se" aria-label="Resize bottom-right corner"></button>
+          </div>
+        </div>
+      </div>
       <div class="rev-meta-bar">
-        <span class="rev-file-label">Reference photo</span>
-        <span class="rev-file-name" id="revName">kitchen-inspiration.jpg</span>
+        <span class="rev-file-label">Drag corners to frame the stone</span>
+        <div class="rev-meta-right">
+          <span class="rev-file-name" id="revName">kitchen-inspiration.jpg</span>
+          <button type="button" class="lnk sm" id="revCropReset">Reset area</button>
+        </div>
       </div>
     </div>
 
@@ -1164,6 +1178,6 @@
 <div class="toast" id="toast"></div>
 <script src="globe-data.js?v=1"></script>
 <script src="catalogue-data.js?v=1"></script>
-<script src="app.js?v=96"></script>
+<script src="app.js?v=98"></script>
 </body>
 </html>
