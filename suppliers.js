@@ -2359,6 +2359,10 @@
     window.addEventListener('mouseup', onEnd);
   })();
 
+  /* Prevent iOS Safari page-level pinch-zoom while keeping Leaflet map zoom intact */
+  document.addEventListener('gesturestart', (e) => { e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturechange', (e) => { e.preventDefault(); }, { passive: false });
+
   window.addEventListener('online', () => cloudFetchSuppliers(false));
   if (window.innerWidth <= 1024) $('#studioShell')?.classList.add('is-pane-collapsed');
   window.addEventListener('resize', () => setTimeout(() => map.invalidateSize(), 220));
