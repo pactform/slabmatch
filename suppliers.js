@@ -392,7 +392,8 @@
         <button type="button" class="sm-pop-btn is-gold" data-pop-detail="${esc(s.id)}">Details</button>
         <button type="button" class="sm-pop-btn" data-pop-trip="${esc(s.id)}">${inTrip ? 'In Trip ✓' : '+ Trip'}</button>
         <a class="sm-pop-btn" href="${amapUrl}" target="_blank" rel="noopener">AMap</a>
-        ${!guestMode ? `<button type="button" class="sm-pop-btn" data-pop-edit="${esc(s.id)}">Edit</button>` : ''}
+        <button type="button" class="sm-pop-btn" data-pop-edit="${esc(s.id)}">Edit</button>
+        <button type="button" class="sm-pop-btn is-del" data-pop-del="${esc(s.id)}">Delete</button>
       </div>
     `;
   }
@@ -479,6 +480,11 @@
               ${tripIds.has(s.id) ? `<span class="mini-tag is-gold">In Trip</span>` : ''}
               ${s.hidden ? `<span class="mini-tag is-hide">Hidden</span>` : ''}
             </div>
+            <div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap">
+              <button type="button" class="sm-pop-btn" data-row-trip="${esc(s.id)}">${tripIds.has(s.id) ? 'In Trip ✓' : '+ Trip'}</button>
+              <button type="button" class="sm-pop-btn" data-row-edit="${esc(s.id)}">Edit</button>
+              <button type="button" class="sm-pop-btn is-del" data-row-del="${esc(s.id)}">Delete</button>
+            </div>
           </div>
           ${thumb ? `<img class="atlas-row-thumb" src="${esc(thumb)}" alt="" loading="lazy">` : ''}
         </div>
@@ -486,7 +492,19 @@
     }).join('');
 
     wrap.querySelectorAll('.atlas-row-item').forEach((row) => {
-      row.addEventListener('click', () => openSupplierDetail(row.dataset.supId));
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        openSupplierDetail(row.dataset.supId);
+      });
+    });
+    wrap.querySelectorAll('[data-row-trip]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); toggleTripStop(b.dataset.rowTrip); });
+    });
+    wrap.querySelectorAll('[data-row-edit]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); openEditSupplier(b.dataset.rowEdit); });
+    });
+    wrap.querySelectorAll('[data-row-del]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); deleteSupplier(b.dataset.rowDel); });
     });
   }
 
@@ -708,6 +726,8 @@
     if (tr) { toggleTripStop(tr.dataset.popTrip); map.closePopup(); return; }
     const ed = e.target.closest('[data-pop-edit]');
     if (ed) { openEditSupplier(ed.dataset.popEdit); map.closePopup(); return; }
+    const dl = e.target.closest('[data-pop-del]');
+    if (dl) { deleteSupplier(dl.dataset.popDel); map.closePopup(); return; }
   });
 
   function placePreviewPin(lat, lng, label) {
