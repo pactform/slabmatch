@@ -143,7 +143,27 @@ for ($i = 0; $i -lt $toEmbed.Count; $i += $BatchSize) {
     } | ConvertTo-Json -Depth 4 -Compress
 
     Write-Host ("[{0}/{1}] Embedding batch ({2} images)..." -f ($end + 1), $toEmbed.Count, $batch.Count)
-    $resp = Invoke-RestMethod -Uri 'https://api.jina.ai/v1/embeddings' -Method Post -Headers $headers -Body $body -TimeoutSec 60
+    $resp = $null
+    for ($attempt = 1; $attempt -le 6; $attempt++) {
+        try {
+            $resp = Invoke-RestMethod -Uri 'https://api.jina.ai/v1/embeddings' -Method Post -Headers $headers -Body $body -TimeoutSec 60
+            break
+        } catch {
+            $statusCode = 0
+            try { $statusCode = [int]$_.Exception.Response.StatusCode } catch {}
+            if ($statusCode -eq 429 -or $statusCode -ge 500) {
+                $waitSec = [Math]::Min(65, 10 * $attempt)
+                Write-Host "  Rate-limited ($statusCode). Waiting ${waitSec}s before retry $attempt/6..." -ForegroundColor Yellow
+                Start-Sleep -Seconds $waitSec
+            } else {
+                throw
+            }
+        }
+    }
+    if (-not $resp) {
+        throw "Failed after retries at batch starting $i"
+    }
+    Start-Sleep -Milliseconds 1500
 
     if (-not $resp.data -or $resp.data.Count -ne $batch.Count) {
         throw "Unexpected Jina response at batch starting $i"
