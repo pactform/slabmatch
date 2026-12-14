@@ -32,23 +32,24 @@ html,body{margin:0;padding:0;height:100%;background:var(--rail);color:var(--tx);
 button,input,select,textarea{font-family:inherit;color:inherit}
 
 /* 3-Zone Standalone App Shell */
-.studio{display:grid;grid-template-columns:58px 372px minmax(0,1fr);height:100vh;width:100vw;overflow:hidden;transition:grid-template-columns .24s cubic-bezier(.16,1,.3,1)}
-.studio.is-pane-collapsed{grid-template-columns:58px 0 minmax(0,1fr)}
+.studio{display:grid;grid-template-columns:76px 372px minmax(0,1fr);height:100vh;width:100vw;overflow:hidden;transition:grid-template-columns .24s cubic-bezier(.16,1,.3,1)}
+.studio.is-pane-collapsed{grid-template-columns:76px 0 minmax(0,1fr)}
 .studio.is-guest .staff-only{display:none!important}
 
-/* Zone 1: Far-Left Slim Icon Rail */
-.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 0;z-index:600;overflow-y:auto;scrollbar-width:none}
+/* Zone 1: Far-Left Labeled Icon Rail (Desktop & Tablet) */
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 6px;z-index:600;overflow-y:auto;scrollbar-width:none;gap:8px}
 .rail::-webkit-scrollbar{display:none}
-.rail-group{display:flex;flex-direction:column;align-items:center;gap:5px}
-.rail-mark{width:34px;height:34px;border-radius:8px;border:1px solid var(--line-hi);background:rgba(191,160,102,.08);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.06em;display:grid;place-items:center;text-decoration:none;margin-bottom:8px;transition:background .16s ease,color .16s ease}
+.rail-group{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%}
+.rail-mark{width:100%;height:34px;border-radius:8px;border:1px solid var(--line-hi);background:rgba(191,160,102,.08);color:var(--gold);font-family:var(--brand);font-size:10.5px;font-weight:700;letter-spacing:.08em;display:grid;place-items:center;text-decoration:none;margin-bottom:4px;transition:background .16s ease,color .16s ease}
 .rail-mark:hover{background:var(--gold);color:#111}
-.rail-btn{position:relative;width:38px;height:38px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--mu);display:grid;place-items:center;cursor:pointer;transition:color .16s ease,background .16s ease,border-color .16s ease}
+.rail-btn{position:relative;width:100%;min-height:46px;padding:6px 4px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:color .16s ease,background .16s ease,border-color .16s ease}
 .rail-btn:hover{color:var(--tx);background:rgba(255,255,255,.05)}
 .rail-btn.is-active{color:var(--gold);background:rgba(191,160,102,.12);border-color:rgba(191,160,102,.28)}
 .rail-btn.is-warn{color:#e6a256;background:rgba(230,162,86,.12);border-color:rgba(230,162,86,.35)}
-.rail-btn svg{width:17px;height:17px;display:block}
-.rail-div{width:22px;height:1px;background:var(--line);margin:4px 0}
-.rail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--gold);color:#111;font-size:9px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.rail-btn svg{width:17px;height:17px;display:block;flex:none}
+.rail-label{display:block;font-size:9.5px;font-weight:500;letter-spacing:.01em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rail-div{width:34px;height:1px;background:var(--line);margin:4px 0}
+.rail-badge{position:absolute;top:3px;right:6px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--gold);color:#111;font-size:9px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .rail-badge[hidden]{display:none}
 .rail-mob-only{display:none}
 
@@ -254,68 +255,85 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 
 /* Sheet handle & mobile/tablet helpers */
 .pane-handle{display:none}
-.pane-close-mob{display:none;appearance:none;border:0;background:transparent;color:var(--mu);font-size:18px;line-height:1;padding:4px 6px;cursor:pointer}
-.pane-close-mob:hover{color:var(--tx)}
-.rail-label{display:none}
+.pane-close-mob{display:none;appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);font-size:11.5px;font-weight:500;line-height:1;padding:6px 10px;border-radius:7px;cursor:pointer}
+.pane-close-mob:hover{border-color:var(--gold);color:var(--gold)}
 .mob-map-fabs,.mob-brand-chip{display:none}
 .pane-scrim{display:none}
 
-/* Tablet View (768px - 1024px) */
+/* Tablet View (768px - 1024px): labeled rail + spacious overlay drawer */
 @media(max-width:1024px) and (min-width:768px){
-  .studio,.studio.is-pane-collapsed{grid-template-columns:58px minmax(0,1fr)}
-  .rail-btn{width:42px;height:42px}
-  .pane{position:fixed;top:0;bottom:0;left:58px;width:356px;height:100dvh;box-shadow:14px 0 40px rgba(0,0,0,.55);transform:translateX(0);transition:transform .24s cubic-bezier(.16,1,.3,1)}
+  .studio,.studio.is-pane-collapsed{grid-template-columns:76px minmax(0,1fr)}
+  .rail-btn{min-height:48px}
+  .rail-label{font-size:10px}
+  .pane{position:fixed;top:0;bottom:0;left:76px;width:368px;height:100dvh;box-shadow:14px 0 40px rgba(0,0,0,.55);transform:translateX(0);transition:transform .24s cubic-bezier(.16,1,.3,1)}
   .studio.is-pane-collapsed .pane{transform:translateX(-104%);pointer-events:none}
   .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
-  .pane-scrim{display:block;position:fixed;inset:0 0 0 58px;background:rgba(0,0,0,.38);z-index:520;opacity:1;transition:opacity .2s ease}
+  .pane-scrim{display:block;position:fixed;inset:0 0 0 76px;background:rgba(0,0,0,.42);z-index:520;opacity:1;transition:opacity .2s ease}
   .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
+  .map-hint{bottom:16px;right:16px}
 }
 
-/* Mobile View (<= 767px): native full-bleed map + 5-col bottom nav + slide-up sheet */
+/* Mobile View (<= 767px): redesigned full-bleed map + labeled bottom nav + native sheet */
 @media(max-width:767px){
   html,body,.studio,.map-zone{height:100dvh}
   .studio,.studio.is-pane-collapsed{display:block;position:relative;width:100vw;height:100dvh;overflow:hidden}
   .map-zone{position:fixed;inset:0;width:100%;height:100dvh}
 
-  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:700;overflow:visible}
+  /* 5-Column Labeled Bottom Navigation Bar */
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:2px;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.98);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);z-index:700;overflow:visible}
   .rail-group,.rail-group.is-secondary{display:contents}
   .rail-mark,.rail-div,.rail-desk-only{display:none!important}
   .rail-mob-only{display:flex}
-  .rail-btn{width:100%;min-width:0;height:46px;padding:4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-  .rail-btn svg{width:18px;height:18px}
-  .rail-label{display:block;font-size:10px;font-weight:500;letter-spacing:.01em;line-height:1}
+  .rail-btn{width:100%;min-width:0;min-height:50px;padding:6px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .rail-btn.is-active{background:rgba(191,160,102,.15);border-color:rgba(191,160,102,.35)}
+  .rail-btn svg{width:19px;height:19px}
+  .rail-label{display:block;font-size:10px;font-weight:600;letter-spacing:.01em;line-height:1.1}
+  .rail-badge{top:3px;right:calc(50% - 18px)}
 
-  .pane{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:68dvh;max-height:68dvh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -16px 44px rgba(0,0,0,.6);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
-  .studio.is-pane-collapsed .pane{transform:translateY(calc(100% + 76px));pointer-events:none}
+  /* Spacious Slide-Up Bottom Sheet */
+  .pane{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:74dvh;max-height:74dvh;border-right:0;border-top:1px solid var(--line-hi);border-radius:20px 20px 0 0;box-shadow:0 -18px 48px rgba(0,0,0,.68);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
+  .studio.is-pane-collapsed .pane{transform:translateY(calc(100% + 84px));pointer-events:none}
   .pane-view{flex:1;min-height:0;height:auto}
-  .pane-handle{display:flex;justify-content:center;padding:10px 0 4px;cursor:pointer;flex:none}
-  .pane-handle i{width:38px;height:4px;border-radius:999px;background:rgba(255,255,255,.24);display:block}
-  .pane-head{padding:6px 18px 12px}
+  .pane-handle{display:flex;justify-content:center;padding:10px 0 6px;cursor:pointer;flex:none}
+  .pane-handle i{width:42px;height:4px;border-radius:999px;background:rgba(255,255,255,.28);display:block}
+  .pane-head{padding:4px 16px 12px}
+  .pane-head h1,.pane-head h2{font-size:14.5px}
   .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
-  .pane-search-box{padding:10px 18px 8px}
-  .atlas-cats{padding:2px 18px 10px}
-  .pane-scroll{flex:1;min-height:0;padding:8px 10px 18px}
-  .pane-form{flex:1;min-height:0;padding:14px 18px 22px}
-  .f-in,.f-sel,.f-ta,.pane-search{font-size:16px}
+  .pane-search-box{padding:10px 16px 8px}
+  .atlas-cats{padding:4px 16px 12px;gap:6px}
+  .atlas-cat{padding:6px 11px;font-size:11.5px}
+  .pane-scroll{flex:1;min-height:0;padding:8px 12px 22px}
+  .pane-form{flex:1;min-height:0;padding:14px 16px 26px;gap:14px}
+  .f-in,.f-sel,.f-ta,.pane-search{font-size:16px;padding:10px 12px}
+  .btn{min-height:40px;padding:9px 14px;font-size:12.5px}
+  .btn.is-sm{min-height:34px;padding:6px 11px;font-size:11.5px}
   .f-row-2{grid-template-columns:1fr}
+  .tools-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .tool-tile{padding:14px 12px}
 
-  .pane-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:620;opacity:1;transition:opacity .22s ease}
+  .pane-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.46);z-index:620;opacity:1;transition:opacity .22s ease}
   .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
 
-  .mob-brand-chip{position:fixed;top:max(12px,env(safe-area-inset-top,12px));left:12px;z-index:500;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-hi);background:rgba(12,12,11,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.12em;display:inline-flex;align-items:center;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-  .map-layers{top:max(12px,env(safe-area-inset-top,12px));right:12px;height:36px;align-items:center;padding:3px;border-radius:10px}
-  .map-layers button{height:28px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center}
-  .map-banner{top:56px;max-width:calc(100vw - 24px);font-size:11px}
+  /* Top Floating Bar: Brand Home Pill + Map Style Switcher */
+  .mob-brand-chip{position:fixed;top:max(12px,env(safe-area-inset-top,12px));left:12px;z-index:500;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line-hi);background:rgba(12,12,11,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.1em;display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  .map-layers{top:max(12px,env(safe-area-inset-top,12px));right:12px;height:38px;align-items:center;padding:3px;border-radius:10px}
+  .map-layers button{height:30px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center}
+  .map-banner{top:58px;max-width:calc(100vw - 24px);font-size:11.5px}
   .leaflet-top.leaflet-left{display:none}
   .map-hint{display:none}
 
-  .mob-map-fabs{display:flex;flex-direction:column;gap:8px;position:fixed;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:500}
-  .mob-fab{width:42px;height:42px;border-radius:11px;border:1px solid var(--line);background:rgba(12,12,11,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--tx);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-  .mob-fab.is-active{border-color:var(--gold);color:var(--gold)}
-  .mob-fab svg{width:18px;height:18px}
+  /* Floating Labeled Map Action Pills (Bottom-Right above Bottom Nav) */
+  .mob-map-fabs{display:flex;flex-direction:column;align-items:flex-end;gap:8px;position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:500}
+  .mob-fab{height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(12,12,11,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--tx);display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11.5px;font-weight:500;box-shadow:0 6px 20px rgba(0,0,0,.42)}
+  .mob-fab.is-active{border-color:var(--gold);color:var(--gold);background:rgba(20,18,13,.96)}
+  .mob-fab svg{width:15px;height:15px;flex:none}
 
-  .sm-toast{bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);text-align:center}
-  .gal-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));padding:14px}
+  .sm-toast{bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);text-align:center}
+  .gal-head{padding:12px 14px;gap:10px}
+  .gal-head-left,.gal-head-right{width:100%}
+  .gal-head-left input,.gal-head-left select{flex:1;min-width:0}
+  .gal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+  .lb-top{flex-wrap:wrap;padding:10px 14px}
 }
 </style>
 </head>
@@ -366,33 +384,40 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 
       <button type="button" class="rail-btn rail-desk-only" id="clusterBtn" title="Group nearby pins" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
+        <span class="rail-label">Cluster</span>
       </button>
       <input type="checkbox" id="clusterToggle" hidden>
 
       <button type="button" class="rail-btn rail-desk-only" id="centerMapBtn" title="Fit all pins">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+        <span class="rail-label">Fit All</span>
       </button>
 
       <button type="button" class="rail-btn rail-desk-only" id="locateBtn" title="My GPS location &amp; nearest">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-5.3 7-12a7 7 0 1 0-14 0c0 6.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span class="rail-label">Locate</span>
       </button>
 
       <button type="button" class="rail-btn rail-desk-only" id="syncBtn" title="Sync shared database now">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span class="rail-label">Sync</span>
       </button>
     </div>
 
     <div class="rail-group is-secondary">
       <button type="button" class="rail-btn rail-desk-only" id="guestBtn" title="Guest Mode (Client Presentation)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span class="rail-label">Guest</span>
       </button>
 
       <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="data" id="openDataBtn" title="Export, Backup ZIP &amp; Restore">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="rail-label">Backup</span>
       </button>
 
       <button type="button" class="rail-btn rail-desk-only" data-rail-view="apikey" id="openApiKeyBtn" title="Gaode API Key &amp; Account">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9.5-9.5"/><path d="M17 6l3 3"/></svg>
+        <span class="rail-label">Settings</span>
       </button>
     </div>
   </nav>
@@ -412,7 +437,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <button type="button" class="f-link staff-only" id="headAddBtn">+ Add</button>
-          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">Close</button>
         </div>
       </div>
       <div class="pane-search-box">
@@ -430,8 +455,8 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       <div class="pane-head">
         <button type="button" class="pane-back" data-back-list>← Suppliers</button>
         <div style="display:flex;align-items:center;gap:8px">
-          <button type="button" class="btn is-sm" id="detFavBtn" title="Favorite">♡</button>
-          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+          <button type="button" class="btn is-sm" id="detFavBtn" title="Favorite">♡ Save</button>
+          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">Close</button>
         </div>
       </div>
       <div class="pane-form" id="detailBody"></div>
@@ -728,7 +753,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
     <div class="pane-view" data-pane-view="tools" hidden>
       <div class="pane-head">
         <h2>Studio Tools</h2>
-        <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+        <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">Close</button>
       </div>
       <div class="pane-form">
         <div class="tools-grid">
@@ -767,12 +792,15 @@ button,input,select,textarea{font-family:inherit;color:inherit}
     <div class="mob-map-fabs" aria-label="Map controls">
       <button type="button" class="mob-fab" id="mobLocateBtn" title="My GPS location">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-5.3 7-12a7 7 0 1 0-14 0c0 6.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span>Locate</span>
       </button>
       <button type="button" class="mob-fab" id="mobClusterBtn" title="Group nearby pins" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
+        <span>Cluster</span>
       </button>
       <button type="button" class="mob-fab" id="mobCenterBtn" title="Fit all pins">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+        <span>Fit All</span>
       </button>
     </div>
 
@@ -801,10 +829,10 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   <div class="lb-top">
     <span id="lbCaption" style="font-size:12.5px;font-weight:500"></span>
     <div style="display:flex;gap:8px;align-items:center">
-      <button type="button" class="btn is-sm" id="lbFavBtn">♡</button>
-      <button type="button" class="btn is-sm" id="lbZoomOutBtn">−</button>
-      <button type="button" class="btn is-sm" id="lbZoomInBtn">+</button>
-      <button type="button" class="btn is-sm" id="lbCloseBtn">✕</button>
+      <button type="button" class="btn is-sm" id="lbFavBtn">♡ Save</button>
+      <button type="button" class="btn is-sm" id="lbZoomOutBtn">Zoom −</button>
+      <button type="button" class="btn is-sm" id="lbZoomInBtn">Zoom +</button>
+      <button type="button" class="btn is-sm" id="lbCloseBtn">Close</button>
     </div>
   </div>
   <div class="lb-stage" id="lbStage">
@@ -858,6 +886,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=8"></script>
+<script src="suppliers.js?v=9"></script>
 </body>
 </html>

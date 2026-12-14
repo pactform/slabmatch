@@ -508,7 +508,7 @@
     const isFav = favSet.has(s.id);
     const favBtn = $('#detFavBtn');
     if (favBtn) {
-      favBtn.textContent = isFav ? '♥' : '♡';
+      favBtn.textContent = isFav ? '♥ Saved' : '♡ Save';
       favBtn.style.color = isFav ? '#e86a7c' : '';
       favBtn.onclick = () => { toggleFav(s.id); renderDetailView(s.id); };
     }
@@ -1321,7 +1321,7 @@
       img.style.transform = `scale(${lbZoom})`;
     }
     const isFav = it.supId && favSet.has(it.supId);
-    $('#lbFavBtn').textContent = isFav ? '♥' : '♡';
+    $('#lbFavBtn').textContent = isFav ? '♥ Saved' : '♡ Save';
     $('#lbFavBtn').style.color = isFav ? '#e86a7c' : '';
     $('#lbPrevBtn').hidden = lbItems.length <= 1;
     $('#lbNextBtn').hidden = lbItems.length <= 1;
