@@ -491,7 +491,7 @@ function getMatchLibrary(){
 function loadImgEl(src){
   return new Promise((resolve,reject)=>{
     const img=new Image();
-    img.crossOrigin='anonymous';
+    if(!/^(data:|blob:)/i.test(String(src||'')))img.crossOrigin='anonymous';
     img.onload=()=>resolve(img);
     img.onerror=reject;
     img.src=src;
@@ -734,7 +734,8 @@ async function getSlabSig(slab){
   const key=slab.img||slab.t;
   if(!key)return null;
   if(slabSigCache.has(key))return slabSigCache.get(key);
-  const pre=window.SLAB_VISUAL_SIGS&&window.SLAB_VISUAL_SIGS[key];
+  const normKey=String(key).replace(/^\/+/,'');
+  const pre=window.SLAB_VISUAL_SIGS&&(window.SLAB_VISUAL_SIGS[key]||window.SLAB_VISUAL_SIGS[normKey]);
   if(pre&&Array.isArray(pre.h)){
     const hist=new Float32Array(125);
     for(const [idx,val] of pre.h)hist[idx]=val;
@@ -760,12 +761,16 @@ async function runAutoMatch(){
   const library=getMatchLibrary();
   const refSrc=S.photo||'/kitchen.jpg';
 
-  /* 1. Try Gemini Vision AI backend if available */
-  if(S.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(S.photo)){
+  /* 1. Try Gemini Vision AI backend if available (skip on static hosts; short timeout for China/slow networks) */
+  const isStaticHost=/(^|\.)(slabmatch\.online|github\.io)$/i.test(location.hostname)||location.protocol==='file:';
+  if(!isStaticHost&&S.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(S.photo)){
+    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+    const timer=ctrl?setTimeout(()=>ctrl.abort(),4000):null;
     try{
       const resp=await fetch('/api/match',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
+        signal:ctrl?ctrl.signal:undefined,
         body:JSON.stringify({
           imageDataUrl:S.photo,
           catalog:library.map(s=>({c:s.c,n:s.n,k:s.k,tone:getTone(s),origin:s.origin||'Direct stock'}))
@@ -791,7 +796,8 @@ async function runAutoMatch(){
           }
         }
       }
-    }catch{/* Static host or offline: fall through to client-side visual engine */}
+    }catch{/* Static host, timeout, or blocked API (e.g. China): fall through to instant client-side visual engine */}
+    finally{if(timer)clearTimeout(timer);}
   }
 
   /* 2. Built-in Client-Side Visual AI Matcher (CIELAB color + veining analysis) */
