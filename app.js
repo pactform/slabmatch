@@ -894,7 +894,7 @@ function renderRes(){
   const items=S.matches||slabs.slice(0,4).map(slab=>({slab,score:slab.m||80,reason:''}));
   const meta=S.matchMeta||{engine:'Visual AI',surface:'Reference photo',tones:['ivory','sand','taupe']};
   if(kEl)kEl.textContent=`Auto-matched via ${meta.engine}`;
-  if(titleEl)titleEl.innerHTML=`${esc(meta.surface)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${items.length} closest library matches</span>`;
+  if(titleEl)titleEl.innerHTML=`${esc(meta.surface)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${items.length} closest photo matches</span>`;
   if(tonesEl)tonesEl.textContent=`Dominant tones: ${meta.tones.join(', ')}`;
 
   grid.innerHTML=items.map(({slab:s,score,reason})=>{
@@ -903,7 +903,8 @@ function renderRes(){
     const photoTag=s.variantIdx?`Photo #${s.variantIdx} of ${s.variantTotal}`:'';
     const topMeta=`${s.k} · ${s.baseCode||s.c}${photoTag?` · ${photoTag}`:''} · ${st}`;
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const badge=score>0?`<span class="res-match-badge">${score}% match</span>`:'';
+    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div>${badge}<button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;

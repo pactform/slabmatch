@@ -109,25 +109,22 @@ export default async function handler(req, res) {
     const norm = normSq > 0 ? Math.sqrt(normSq) : 1;
     for (let i = 0; i < dims; i++) qVec[i] /= norm;
 
-    // Best-matching photo per slab code across all 1,325 album photos
-    const bestByCode = new Map();
+    // Score EVERY individual photo across all 162 albums (all 1,325 photos) one by one
+    const scored = [];
     for (const slab of embData.slabs) {
       if (!slab || !slab.c || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
       let dot = 0;
       const sv = slab.v;
       for (let i = 0; i < dims; i++) dot += qVec[i] * sv[i];
-      const prev = bestByCode.get(slab.c);
-      if (!prev || dot > prev.sim) {
-        bestByCode.set(slab.c, {
-          code: String(slab.c),
-          name: String(slab.n || ''),
-          img: String(slab.img || ''),
-          sim: dot,
-        });
-      }
+      scored.push({
+        code: String(slab.c),
+        name: String(slab.n || ''),
+        img: String(slab.img || ''),
+        sim: dot,
+      });
     }
 
-    const scored = [...bestByCode.values()].sort((a, b) => b.sim - a.sim);
+    scored.sort((a, b) => b.sim - a.sim);
     const top = [];
     for (const item of scored) {
       const sim = item.sim;
@@ -143,7 +140,7 @@ export default async function handler(req, res) {
         similarity: Number(sim.toFixed(4)),
         reason,
       });
-      if (top.length >= 4) break;
+      if (top.length >= 8) break;
     }
 
     if (!top.length) {
