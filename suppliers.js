@@ -454,10 +454,68 @@
     return L.divIcon({ className: 'sm-dot-pin', html: svg, iconSize: [size + 8, size + 8], iconAnchor: [(size + 8) / 2, (size + 8) / 2], popupAnchor: [0, -(size + 8) / 2] });
   }
 
+  const FEAT_KEY = 'slabmatch_feat_photos_v1';
+  let featPhotoMap = loadFeatMap();
+
+  function loadFeatMap() {
+    try {
+      const p = JSON.parse(localStorage.getItem(FEAT_KEY) || '{}');
+      return (p && typeof p === 'object') ? p : {};
+    } catch { return {}; }
+  }
+  function saveFeatMap() {
+    try { localStorage.setItem(FEAT_KEY, JSON.stringify(featPhotoMap)); } catch { /* ignore */ }
+  }
+  function getStarredPhotos(s) {
+    if (!s || !Array.isArray(s.photos) || !s.photos.length) return [];
+    const saved = Array.isArray(featPhotoMap[s.id])
+      ? featPhotoMap[s.id].filter((u) => s.photos.includes(u)).slice(0, 4)
+      : [];
+    if (saved.length) return saved;
+    return s.photos.slice(0, 4);
+  }
+  function isPhotoStarred(s, url) {
+    if (!s || !url) return false;
+    const saved = featPhotoMap[s.id];
+    if (Array.isArray(saved)) return saved.includes(url);
+    return s.photos.indexOf(url) >= 0 && s.photos.indexOf(url) < 4;
+  }
+  function toggleStarPhoto(s, idx) {
+    const url = s.photos[idx];
+    if (!url) return;
+    let list = Array.isArray(featPhotoMap[s.id])
+      ? featPhotoMap[s.id].filter((u) => s.photos.includes(u))
+      : s.photos.slice(0, Math.min(4, s.photos.length));
+
+    const pos = list.indexOf(url);
+    if (pos !== -1) {
+      list.splice(pos, 1);
+      featPhotoMap[s.id] = list;
+      saveFeatMap();
+      persistSupplierUpdate(s, `Removed from favorites (${list.length}/4).`);
+    } else {
+      if (list.length >= 4) {
+        toast('Max 4 favorite photos (unstar one first).');
+        return;
+      }
+      list.push(url);
+      featPhotoMap[s.id] = list;
+      saveFeatMap();
+      /* Keep starred photos ordered at the front of s.photos so they sync to cloud order too */
+      const rest = s.photos.filter((u) => !list.includes(u));
+      s.photos = [...list, ...rest];
+      persistSupplierUpdate(s, `Starred favorite photo (${list.length}/4).`);
+    }
+  }
+
   function popupHtml(s) {
     const cat = CATEGORIES[s.category] || CATEGORIES.marble;
     const inTrip = trip.stops.some((st) => st.id === s.id);
     const amapUrl = `https://uri.amap.com/navigation?to=${s.lng},${s.lat},${encodeURIComponent(displayName(s))}&mode=car&coordinate=amap&callnative=1`;
+    const featPhotos = getStarredPhotos(s);
+    const photosStrip = featPhotos.length
+      ? `<div class="sm-pop-photos">${featPhotos.map((u, i) => `<button type="button" class="sm-pop-ph" data-pop-photo="${esc(s.id)}" data-pop-pidx="${i}" title="View photo"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
+      : '';
     return `
       <div class="sm-pop-cat">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}</div>
       <div class="sm-pop-name">${esc(displayName(s))}</div>
@@ -467,6 +525,7 @@
         ${s.products ? `<div><strong>Products:</strong> ${esc(s.products.split('\n')[0])}</div>` : ''}
         <div><strong>Coords:</strong> ${Number(s.lat).toFixed(4)}, ${Number(s.lng).toFixed(4)}</div>
       </div>
+      ${photosStrip}
       <div class="sm-pop-actions">
         <button type="button" class="sm-pop-btn is-gold" data-pop-detail="${esc(s.id)}">Details</button>
         <button type="button" class="sm-pop-btn" data-pop-trip="${esc(s.id)}">${inTrip ? 'In Trip ✓' : '+ Trip'}</button>
@@ -643,16 +702,20 @@
 
     const amapUrl = `https://uri.amap.com/navigation?to=${s.lng},${s.lat},${encodeURIComponent(displayName(s))}&mode=car&coordinate=amap&callnative=1`;
 
+    const starCount = s.photos.filter((u) => isPhotoStarred(s, u)).length;
     const photosHtml = s.photos.length
-      ? `<div class="det-photo-grid">${s.photos.map((url, idx) => `
-          <div class="det-photo-tile${idx === 0 ? ' is-feat' : ''}" data-open-lb="${idx}">
+      ? `<div class="det-photo-grid">${s.photos.map((url, idx) => {
+          const starred = isPhotoStarred(s, url);
+          return `
+          <div class="det-photo-tile${starred ? ' is-feat' : ''}" data-open-lb="${idx}">
             <img src="${esc(url)}" alt="Photo ${idx + 1}" loading="lazy">
             ${!guestMode ? `
             <div class="det-photo-ops">
-              <button type="button" class="det-photo-op${idx === 0 ? ' is-on' : ''}" data-feat-photo="${idx}" title="Set featured">★</button>
+              <button type="button" class="det-photo-op${starred ? ' is-on' : ''}" data-feat-photo="${idx}" title="${starred ? 'Unstar favorite' : 'Star favorite (max 4 on map popup)'}">★</button>
               <button type="button" class="det-photo-op is-del" data-del-photo="${idx}" title="Remove photo">×</button>
             </div>` : ''}
-          </div>`).join('')}</div>`
+          </div>`;
+        }).join('')}</div>`
       : `<p class="f-note">No photos uploaded yet.</p>`;
 
     const videosHtml = s.videos.length
@@ -688,7 +751,7 @@
 
       <div class="f-group">
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <span class="f-label">Photos (${s.photos.length})</span>
+          <span class="f-label">Photos (${s.photos.length}) · ★ ${starCount}/4 on map</span>
           ${!guestMode ? `<button type="button" class="f-link" id="detAddPhotoBtn">+ Upload Photos</button>` : ''}
         </div>
         ${photosHtml}
@@ -733,12 +796,7 @@
     body.querySelectorAll('[data-feat-photo]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const idx = Number(btn.dataset.featPhoto);
-        if (idx > 0) {
-          const [ph] = s.photos.splice(idx, 1);
-          s.photos.unshift(ph);
-          persistSupplierUpdate(s, 'Featured photo updated.');
-        }
+        toggleStarPhoto(s, Number(btn.dataset.featPhoto));
       });
     });
     body.querySelectorAll('[data-del-photo]').forEach((btn) => {
@@ -799,6 +857,15 @@
 
   /* ==== MAP POPUP DELEGATION & CLICK-TO-PIN ==== */
   document.addEventListener('click', (e) => {
+    const pph = e.target.closest('[data-pop-photo]');
+    if (pph) {
+      const s = suppliers.find((x) => x.id === pph.dataset.popPhoto);
+      if (s) {
+        const list = getStarredPhotos(s);
+        openLightbox(list.map((u) => ({ type: 'image', url: u, supId: s.id, caption: displayName(s) })), Number(pph.dataset.popPidx) || 0);
+      }
+      return;
+    }
     const det = e.target.closest('[data-pop-detail]');
     if (det) { openSupplierDetail(det.dataset.popDetail); return; }
     const tr = e.target.closest('[data-pop-trip]');
