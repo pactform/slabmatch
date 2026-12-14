@@ -704,18 +704,19 @@
 
     const starCount = s.photos.filter((u) => isPhotoStarred(s, u)).length;
     const photosHtml = s.photos.length
-      ? `<div class="det-photo-grid">${s.photos.map((url, idx) => {
+      ? `<div class="det-photo-grid" id="detPhotoGrid">${s.photos.map((url, idx) => {
           const starred = isPhotoStarred(s, url);
           return `
-          <div class="det-photo-tile${starred ? ' is-feat' : ''}" data-open-lb="${idx}">
+          <div class="det-photo-tile${starred ? ' is-feat' : ''}" draggable="true" data-open-lb="${idx}" data-photo-idx="${idx}">
             <img src="${esc(url)}" alt="Photo ${idx + 1}" loading="lazy">
+            <span class="det-photo-idx">${idx + 1}</span>
             ${!guestMode ? `
             <div class="det-photo-ops">
               <button type="button" class="det-photo-op${starred ? ' is-on' : ''}" data-feat-photo="${idx}" title="${starred ? 'Unstar favorite' : 'Star favorite (max 4 on map popup)'}">★</button>
               <button type="button" class="det-photo-op is-del" data-del-photo="${idx}" title="Remove photo">×</button>
             </div>` : ''}
           </div>`;
-        }).join('')}</div>`
+        }).join('')}</div><p class="f-note" style="margin-top:4px">Drag photos to reorder (hold &amp; drag on mobile).</p>`
       : `<p class="f-note">No photos uploaded yet.</p>`;
 
     const videosHtml = s.videos.length
@@ -788,11 +789,111 @@
 
     body.querySelectorAll('[data-open-lb]').forEach((tile) => {
       tile.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || tile.dataset.justDragged === '1') return;
         const idx = Number(tile.dataset.openLb);
         openLightbox(s.photos.map((u) => ({ type: 'image', url: u, supId: s.id, caption: displayName(s) })), idx);
       });
     });
+
+    /* Drag-and-drop photo reordering (Desktop HTML5 + Mobile Touch Hold-Drag) */
+    const photoGrid = body.querySelector('#detPhotoGrid');
+    if (photoGrid && s.photos.length > 1) {
+      let dragFrom = -1;
+      let dropTo = -1;
+      let touchHoldTimer = null;
+      let touchDragging = false;
+
+      function applyPhotoReorder(from, to) {
+        if (from < 0 || to < 0 || from === to || from >= s.photos.length || to >= s.photos.length) return;
+        const [moved] = s.photos.splice(from, 1);
+        s.photos.splice(to, 0, moved);
+        if (Array.isArray(featPhotoMap[s.id])) {
+          const starSet = new Set(featPhotoMap[s.id]);
+          featPhotoMap[s.id] = s.photos.filter((u) => starSet.has(u)).slice(0, 4);
+          saveFeatMap();
+        }
+        persistSupplierUpdate(s, `Moved photo #${from + 1} to #${to + 1}.`);
+      }
+
+      photoGrid.querySelectorAll('.det-photo-tile').forEach((tile) => {
+        tile.addEventListener('dragstart', (e) => {
+          dragFrom = Number(tile.dataset.photoIdx);
+          tile.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(dragFrom));
+          }
+        });
+        tile.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          const idx = Number(tile.dataset.photoIdx);
+          if (idx !== dragFrom) {
+            photoGrid.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+            tile.classList.add('is-drop-target');
+            dropTo = idx;
+          }
+        });
+        tile.addEventListener('dragleave', () => tile.classList.remove('is-drop-target'));
+        tile.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const toIdx = Number(tile.dataset.photoIdx);
+          tile.classList.remove('is-drop-target');
+          applyPhotoReorder(dragFrom, toIdx);
+          dragFrom = -1; dropTo = -1;
+        });
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('is-dragging');
+          photoGrid.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+          dragFrom = -1; dropTo = -1;
+        });
+
+        /* Mobile touch hold & drag */
+        tile.addEventListener('touchstart', (e) => {
+          if (e.target.closest('button')) return;
+          const idx = Number(tile.dataset.photoIdx);
+          touchHoldTimer = setTimeout(() => {
+            touchDragging = true;
+            dragFrom = idx;
+            dropTo = idx;
+            tile.classList.add('is-dragging');
+            tile.dataset.justDragged = '1';
+            if (navigator.vibrate) navigator.vibrate(15);
+          }, 180);
+        }, { passive: true });
+
+        tile.addEventListener('touchmove', (e) => {
+          if (!touchDragging) {
+            clearTimeout(touchHoldTimer);
+            return;
+          }
+          if (e.cancelable) e.preventDefault();
+          const t = e.touches[0];
+          const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.det-photo-tile');
+          photoGrid.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          if (el && photoGrid.contains(el)) {
+            const idx = Number(el.dataset.photoIdx);
+            if (idx !== dragFrom) {
+              el.classList.add('is-drop-target');
+              dropTo = idx;
+            }
+          }
+        }, { passive: false });
+
+        const endTouch = () => {
+          clearTimeout(touchHoldTimer);
+          if (!touchDragging) return;
+          touchDragging = false;
+          tile.classList.remove('is-dragging');
+          photoGrid.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          const from = dragFrom, to = dropTo;
+          dragFrom = -1; dropTo = -1;
+          setTimeout(() => { delete tile.dataset.justDragged; }, 80);
+          applyPhotoReorder(from, to);
+        };
+        tile.addEventListener('touchend', endTouch);
+        tile.addEventListener('touchcancel', endTouch);
+      });
+    }
     body.querySelectorAll('[data-feat-photo]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
