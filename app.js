@@ -753,6 +753,27 @@ async function getSlabSig(slab){
   }catch{return null}
 }
 
+const CLOUD_MATCH_API='https://designvault.org/slabmatch-api/match.php';
+
+function prepareQueryDataUrl(img,crop,maxPx=512){
+  try{
+    const W=img.naturalWidth||img.width||maxPx;
+    const H=img.naturalHeight||img.height||maxPx;
+    const sx=crop?Math.max(0,Math.floor(W*crop.x)):0;
+    const sy=crop?Math.max(0,Math.floor(H*crop.y)):0;
+    const sw=crop?Math.max(1,Math.floor(W*crop.w)):W;
+    const sh=crop?Math.max(1,Math.floor(H*crop.h)):H;
+    const scale=Math.min(1,maxPx/Math.max(sw,sh));
+    const dw=Math.max(1,Math.round(sw*scale));
+    const dh=Math.max(1,Math.round(sh*scale));
+    const cv=document.createElement('canvas');
+    cv.width=dw;cv.height=dh;
+    const ctx=cv.getContext('2d');
+    ctx.drawImage(img,sx,sy,sw,sh,0,0,dw,dh);
+    return cv.toDataURL('image/jpeg',0.82);
+  }catch{return null}
+}
+
 async function runAutoMatch(){
   const runId=++S.matchRunId;
   S.matching=true;
@@ -760,51 +781,59 @@ async function runAutoMatch(){
 
   const library=getMatchLibrary();
   const refSrc=S.photo||'/kitchen.jpg';
+  const cleanName=(S.photoName||'Reference photo').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+  const title=cleanName?cleanName.charAt(0).toUpperCase()+cleanName.slice(1):'Reference photo';
 
-  /* 1. Try Gemini Vision AI backend if available (skip on static hosts; short timeout for China/slow networks) */
-  const isStaticHost=/(^|\.)(slabmatch\.online|github\.io)$/i.test(location.hostname)||location.protocol==='file:';
-  if(!isStaticHost&&S.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(S.photo)){
-    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-    const timer=ctrl?setTimeout(()=>ctrl.abort(),4000):null;
-    try{
-      const resp=await fetch('/api/match',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        signal:ctrl?ctrl.signal:undefined,
-        body:JSON.stringify({
-          imageDataUrl:S.photo,
-          catalog:library.map(s=>({c:s.c,n:s.n,k:s.k,tone:getTone(s),origin:s.origin||'Direct stock'}))
-        })
-      });
-      if(resp.ok){
-        const data=await resp.json();
-        if(runId!==S.matchRunId)return;
-        if(data.engine==='gemini-vision'&&Array.isArray(data.matches)&&data.matches.length){
-          const ranked=data.matches
-            .map(m=>{const slab=library.find(x=>x.c===m.code);return slab?{slab,score:m.score,reason:m.reason}:null})
-            .filter(Boolean);
-          if(ranked.length){
-            S.matches=ranked;
-            S.matchMeta={
-              engine:'AI Vision',
-              surface:data.surface||'Reference photo',
-              tones:data.tones&&data.tones.length?data.tones:['natural','stone']
-            };
-            S.matching=false;
-            renderRes();
-            return;
+  let refImg=null;
+  let qSig=null;
+  try{
+    refImg=await loadImgEl(refSrc);
+    qSig=extractQuerySig(refImg);
+    if(S.crop){const croppedUrl=renderCroppedPreview(refImg,S.crop);if(croppedUrl){const rb=$('#resBox');if(rb){rb.style.background='center/cover url("'+croppedUrl+'")';rb.classList.remove('kit')}}}
+  }catch{}
+
+  /* 1. Try China-accessible AI Image Embedding API (Jina CLIP v2 via designvault.org/slabmatch-api/match.php) */
+  if(refImg&&S.photo){
+    const queryUrl=prepareQueryDataUrl(refImg,S.crop,512);
+    if(queryUrl){
+      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),7000):null;
+      try{
+        const resp=await fetch(CLOUD_MATCH_API,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          signal:ctrl?ctrl.signal:undefined,
+          body:JSON.stringify({imageDataUrl:queryUrl})
+        });
+        if(resp.ok){
+          const data=await resp.json();
+          if(runId!==S.matchRunId)return;
+          if(data.engine==='jina-clip-v2'&&Array.isArray(data.matches)&&data.matches.length){
+            const ranked=data.matches
+              .map(m=>{const slab=library.find(x=>x.c===m.code);return slab?{slab,score:m.score,reason:m.reason||'Visual AI match'}:null})
+              .filter(Boolean);
+            if(ranked.length){
+              S.matches=ranked;
+              S.matchMeta={
+                engine:'AI Vision',
+                surface:title,
+                tones:(qSig&&qSig.tones&&qSig.tones.length)?qSig.tones:['natural','stone']
+              };
+              S.matching=false;
+              renderRes();
+              return;
+            }
           }
         }
-      }
-    }catch{/* Static host, timeout, or blocked API (e.g. China): fall through to instant client-side visual engine */}
-    finally{if(timer)clearTimeout(timer);}
+      }catch{/* Offline, not deployed yet, or timeout: fall through to instant client-side visual engine */}
+      finally{if(timer)clearTimeout(timer);}
+    }
   }
 
-  /* 2. Built-in Client-Side Visual AI Matcher (CIELAB color + veining analysis) */
+  /* 2. Built-in Client-Side Visual AI Matcher fallback (CIELAB color + veining analysis, 0 downloads) */
   try{
-    const refImg=await loadImgEl(refSrc);
-    const qSig=extractQuerySig(refImg);
-    if(S.crop){const croppedUrl=renderCroppedPreview(refImg,S.crop);if(croppedUrl){const rb=$('#resBox');if(rb){rb.style.background='center/cover url("'+croppedUrl+'")';rb.classList.remove('kit')}}}
+    if(!refImg)refImg=await loadImgEl(refSrc);
+    if(!qSig)qSig=extractQuerySig(refImg);
     const results=await Promise.all(library.map(async slab=>{
       const sSig=await getSlabSig(slab);
       if(!sSig)return null;
@@ -823,8 +852,6 @@ async function runAutoMatch(){
       if(diverse.length>=4)break;
     }
     const top=diverse.length?diverse:library.slice(0,4).map(slab=>({slab,score:0,reason:'Matching stone tone',raw:0}));
-    const cleanName=(S.photoName||'Reference photo').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
-    const title=cleanName?cleanName.charAt(0).toUpperCase()+cleanName.slice(1):'Reference photo';
     S.matches=top;
     S.matchMeta={
       engine:'Visual AI',
