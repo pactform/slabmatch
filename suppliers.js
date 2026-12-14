@@ -227,17 +227,48 @@
     });
   }
 
+  /* ==== WGS-84 to GCJ-02 (so GPS & OSM align accurately on Gaode China map tiles) ==== */
+  function outOfChina(lat, lng) {
+    return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
+  }
+  function wgs2gcj(lat, lng) {
+    if (outOfChina(lat, lng)) return { lat, lng };
+    const a = 6378245.0, ee = 0.00669342162296594323;
+    const x = lng - 105.0, y = lat - 35.0;
+    let dLat = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
+      + (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0
+      + (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0
+      + (160.0 * Math.sin(y / 12.0 * Math.PI) + 320.0 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+    let dLng = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x))
+      + (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0
+      + (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0
+      + (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+    const radLat = lat / 180.0 * Math.PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - ee * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+    dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+    return { lat: lat + dLat, lng: lng + dLng };
+  }
+
   /* ==== AMAP SDK ==== */
   function loadAMapSDK() {
     if (!gaodeCfg.key) return Promise.resolve(null);
-    if (window.AMap && window.AMap.Geocoder) return Promise.resolve(window.AMap);
+    if (window.AMap && window.AMap.Geocoder && window.AMap.PlaceSearch) return Promise.resolve(window.AMap);
     if (amapLoadPromise) return amapLoadPromise;
     amapLoadPromise = new Promise((resolve) => {
       window._AMapSecurityConfig = { securityJsCode: gaodeCfg.jscode || '' };
       const s = document.createElement('script');
       s.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(gaodeCfg.key)}&plugin=AMap.Geocoder,AMap.PlaceSearch,AMap.Driving,AMap.Walking,AMap.Riding,AMap.Transfer`;
       s.async = true;
-      s.onload = () => resolve(window.AMap || null);
+      s.onload = () => {
+        if (!window.AMap) { resolve(null); return; }
+        if (window.AMap.Geocoder && window.AMap.PlaceSearch) { resolve(window.AMap); return; }
+        window.AMap.plugin(['AMap.Geocoder', 'AMap.PlaceSearch', 'AMap.Driving', 'AMap.Walking', 'AMap.Riding', 'AMap.Transfer'], () => {
+          resolve(window.AMap);
+        });
+      };
       s.onerror = () => { amapLoadPromise = null; resolve(null); };
       document.head.appendChild(s);
     });
@@ -895,18 +926,28 @@
     toast('Supplier deleted.');
   }
 
-  /* ==== GEOCODING (GAODE POI-FIRST FOR BUILDING ACCURACY + GEOCODER + OSM FALLBACK) ==== */
+  /* ==== GEOCODING (GAODE POI-FIRST FOR BUILDING ACCURACY + CLEANED ADDRESS + GEOCODER + OSM) ==== */
   function extractChinaCity(text) {
     const m = String(text || '').match(/([\u4e00-\u9fa5]{2,6}市)/);
     return m ? m[1] : '全国';
+  }
+
+  function cleanChinaAddressForPoi(addr) {
+    let s = String(addr || '').trim();
+    /* Strip floor/unit/building suffixes like 1栋七层, B座3楼, 201室 that break exact POI matching */
+    s = s.replace(/[A-Za-z0-9一二三四五六七八九十]+(?:栋|座|幢|号楼|楼|层|室|单元|车间).*$/u, '').trim();
+    /* Strip leading province/city/district to get crisp street+number query */
+    const short = s.replace(/^[\u4e00-\u9fa5]{2,6}省/, '').replace(/^[\u4e00-\u9fa5]{2,6}市/, '');
+    return { stripped: s, short: short || s };
   }
 
   function amapPlaceSearch(AMap, keyword, city) {
     return new Promise((resolve) => {
       if (!keyword) { resolve(null); return; }
       try {
-        new AMap.PlaceSearch({ city: city || '全国', citylimit: Boolean(city && city !== '全国'), pageSize: 3 }).search(keyword, (status, result) => {
-          const poi = result?.poiList?.pois?.[0];
+        new AMap.PlaceSearch({ city: city || '全国', citylimit: Boolean(city && city !== '全国'), pageSize: 5 }).search(keyword, (status, result) => {
+          const pois = result?.poiList?.pois || [];
+          const poi = pois[0];
           if (status === 'complete' && poi?.location) {
             const fullAddr = [poi.pname, poi.cityname, poi.adname, poi.address || ''].filter(Boolean).join('');
             resolve({ lat: poi.location.lat, lng: poi.location.lng, display: fullAddr || poi.name, poiName: poi.name, source: 'Gaode POI' });
@@ -922,8 +963,9 @@
       try {
         new AMap.Geocoder({ city: city || '全国' }).getLocation(query, (status, result) => {
           if (status === 'complete' && result?.geocodes?.length) {
-            const loc = result.geocodes[0].location;
-            resolve({ lat: loc.lat, lng: loc.lng, display: result.geocodes[0].formattedAddress || query, poiName: '', source: 'Gaode Road' });
+            const g = result.geocodes[0];
+            const loc = g.location;
+            resolve({ lat: loc.lat, lng: loc.lng, display: g.formattedAddress || query, poiName: '', level: g.level || '', source: `Gaode ${g.level || 'Road'}` });
           } else resolve(null);
         });
       } catch { resolve(null); }
@@ -938,23 +980,30 @@
 
     const AMap = await loadAMapSDK();
     if (AMap) {
-      /* 1. Try exact company/factory POI by Name (+ city from address) first */
+      /* 1. Exact company/factory POI by Supplier Name (+ city from address) */
       if (name) {
         const byName = await amapPlaceSearch(AMap, name, city);
         if (byName) return byName;
+        if (city !== '全国') {
+          const byNameAny = await amapPlaceSearch(AMap, name, '全国');
+          if (byNameAny) return byNameAny;
+        }
       }
-      /* 2. Try POI search with full address (more accurate for building/street numbers) */
+      /* 2. Cleaned address POI (strips floor/building suffixes like 1栋七层 so street number matches exact factory!) */
       if (addr) {
-        const byAddrPoi = await amapPlaceSearch(AMap, addr, city);
-        if (byAddrPoi) return byAddrPoi;
+        const { stripped, short } = cleanChinaAddressForPoi(addr);
+        const byShort = await amapPlaceSearch(AMap, short, city);
+        if (byShort) return byShort;
+        if (stripped !== short) {
+          const byStripped = await amapPlaceSearch(AMap, stripped, city);
+          if (byStripped) return byStripped;
+        }
+        const byRaw = await amapPlaceSearch(AMap, addr, city);
+        if (byRaw) return byRaw;
       }
-      /* 3. Try combined name + address if both exist */
-      if (name && addr) {
-        const byCombo = await amapPlaceSearch(AMap, `${name} ${addr}`, '全国');
-        if (byCombo) return byCombo;
-      }
-      /* 4. Fallback to road-level AMap.Geocoder */
-      const byGeo = await amapGeocoder(AMap, addr || name, city);
+      /* 3. Fallback to AMap.Geocoder (with stripped floor suffix first, then raw) */
+      const { stripped } = cleanChinaAddressForPoi(addr || name);
+      const byGeo = await amapGeocoder(AMap, stripped || addr || name, city);
       if (byGeo) return byGeo;
     }
 
@@ -963,7 +1012,10 @@
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return null;
       const arr = await res.json();
-      if (arr && arr[0]) return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon), display: arr[0].display_name, poiName: '', source: 'OSM' };
+      if (arr && arr[0]) {
+        const gcj = wgs2gcj(parseFloat(arr[0].lat), parseFloat(arr[0].lon));
+        return { lat: gcj.lat, lng: gcj.lng, display: arr[0].display_name, poiName: '', source: 'OSM' };
+      }
     } catch { /* ignore */ }
     return null;
   }
@@ -1779,7 +1831,7 @@
     if (!navigator.geolocation) { toast('Geolocation not supported by browser.'); return; }
     toast('Locating your GPS position…');
     navigator.geolocation.getCurrentPosition((pos) => {
-      userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      userLocation = wgs2gcj(pos.coords.latitude, pos.coords.longitude);
       if (userLocMarker) map.removeLayer(userLocMarker);
       userLocMarker = L.circleMarker([userLocation.lat, userLocation.lng], {
         radius: 9, color: '#ffffff', weight: 3, fillColor: '#528cd9', fillOpacity: 1
