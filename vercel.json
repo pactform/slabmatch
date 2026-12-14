@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/match.js": {
+      "includeFiles": "cpanel-api/slab-embeddings.json",
+      "maxDuration": 15
+    }
+  }
+}
