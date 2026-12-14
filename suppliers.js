@@ -18,13 +18,13 @@
   const FALLBACK_TEAM_PASS = 'slabmatch2026';
 
   const CATEGORIES = {
-    marble:      { label: 'Marble',     full: 'Marble Slabs',           code: '01', color: '#bfa066' },
-    granite:     { label: 'Granite',    full: 'Granite Slabs',          code: '02', color: '#8a97a6' },
-    travertine:  { label: 'Travertine', full: 'Travertine & Limestone', code: '03', color: '#d49a5a' },
-    quartzite:   { label: 'Quartzite',  full: 'Quartzite & Onyx',       code: '04', color: '#3e9f82' },
-    fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: '05', color: '#d96387' },
-    mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: '06', color: '#9872d6' },
-    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: '07', color: '#528cd9' }
+    marble:      { label: 'Marble',     full: 'Marble Slabs',           code: 'SL01', color: '#bfa066' },
+    granite:     { label: 'Granite',    full: 'Granite Slabs',          code: 'SL02', color: '#8a97a6' },
+    travertine:  { label: 'Travertine', full: 'Travertine & Limestone', code: 'SL03', color: '#d49a5a' },
+    quartzite:   { label: 'Quartzite',  full: 'Quartzite & Onyx',       code: 'SL04', color: '#3e9f82' },
+    fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: 'SL05', color: '#d96387' },
+    mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: 'SL06', color: '#9872d6' },
+    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#528cd9' }
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -1321,7 +1321,7 @@
     const rows = [{
       Name: 'Example Yunfu Marble Co.',
       Category: 'marble',
-      Code: '01-0001',
+      Code: 'SL01-0001',
       Contact: 'Mr. Chen / WeChat',
       Products: 'Calacatta Gold 20mm; Arabescato slabs',
       Notes: 'MOQ 1 bundle, 10-day lead time',

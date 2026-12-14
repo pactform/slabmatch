@@ -109,12 +109,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .f-group{display:grid;gap:5px;min-width:0}
 .f-label{font-size:11px;font-weight:500;color:var(--mu);letter-spacing:.01em}
 .f-in,.f-sel,.f-ta{width:100%;background:var(--elev);border:1px solid var(--line);border-radius:var(--r);padding:0 11px;height:38px;font-size:12.5px;color:var(--tx);outline:none;transition:border-color .16s ease}
-.f-sel{cursor:pointer}
+.f-sel{cursor:pointer;appearance:none;-webkit-appearance:none;padding:0 32px 0 11px;text-align:left;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23bfa066' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 6 8 10 12 6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
 .f-sel option{background:#171613;color:var(--tx)}
 .f-ta{height:auto;min-height:84px;padding:9px 11px;resize:vertical;line-height:1.45}
 .f-in:focus,.f-sel:focus,.f-ta:focus{border-color:var(--gold)}
 .f-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.f-row-code{display:grid;grid-template-columns:62px 1fr;gap:8px}
+.f-row-code{display:grid;grid-template-columns:72px 1fr;gap:8px}
 .f-row-addr{display:grid;grid-template-columns:1fr auto;gap:8px}
 .f-note{margin:0;font-size:11.5px;color:var(--mu);line-height:1.5}
 .f-note strong{color:var(--tx);font-weight:600}
@@ -490,19 +490,19 @@ button,input,select,textarea{font-family:inherit;color:inherit}
           <div class="f-group">
             <label class="f-label" for="supCategory">Stone Category</label>
             <select id="supCategory" class="f-sel">
-              <option value="marble" data-code="01">Marble Slabs</option>
-              <option value="granite" data-code="02">Granite Slabs</option>
-              <option value="travertine" data-code="03">Travertine &amp; Limestone</option>
-              <option value="quartzite" data-code="04">Quartzite &amp; Onyx</option>
-              <option value="fabrication" data-code="05">CNC &amp; Fabrication</option>
-              <option value="mosaic" data-code="06">Mosaics &amp; Inlay</option>
-              <option value="quarry" data-code="07">Block Yard / Quarry</option>
+              <option value="marble" data-code="SL01">SL01 · Marble Slabs</option>
+              <option value="granite" data-code="SL02">SL02 · Granite Slabs</option>
+              <option value="travertine" data-code="SL03">SL03 · Travertine &amp; Limestone</option>
+              <option value="quartzite" data-code="SL04">SL04 · Quartzite &amp; Onyx</option>
+              <option value="fabrication" data-code="SL05">SL05 · CNC &amp; Fabrication</option>
+              <option value="mosaic" data-code="SL06">SL06 · Mosaics &amp; Inlay</option>
+              <option value="quarry" data-code="SL07">SL07 · Block Yard / Quarry</option>
             </select>
           </div>
           <div class="f-group">
             <label class="f-label">Code (Optional)</label>
             <div class="f-row-code">
-              <input type="text" id="supCatCode" class="f-in" value="01" maxlength="2" aria-label="Category code">
+              <input type="text" id="supCatCode" class="f-in" value="SL01" maxlength="6" aria-label="Category code">
               <input type="text" id="supSeqCode" class="f-in" value="0001" maxlength="6" aria-label="Sequence number">
             </div>
           </div>
@@ -887,6 +887,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=18"></script>
+<script src="suppliers.js?v=19"></script>
 </body>
 </html>
