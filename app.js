@@ -753,7 +753,7 @@ async function getSlabSig(slab){
   }catch{return null}
 }
 
-const CLOUD_MATCH_API='https://designvault.org/slabmatch-api/match.php';
+const CLOUD_MATCH_API='https://slabmatch-ten.vercel.app/api/match';
 
 function prepareQueryDataUrl(img,crop,maxPx=512){
   try{
