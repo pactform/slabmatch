@@ -610,6 +610,14 @@ async function getSlabSig(slab){
   const key=slab.img||slab.t;
   if(!key)return null;
   if(slabSigCache.has(key))return slabSigCache.get(key);
+  const pre=window.SLAB_VISUAL_SIGS&&window.SLAB_VISUAL_SIGS[key];
+  if(pre&&Array.isArray(pre.h)){
+    const hist=new Float32Array(125);
+    for(const [idx,val] of pre.h)hist[idx]=val;
+    const sig={...pre,hist};
+    slabSigCache.set(key,sig);
+    return sig;
+  }
   const src=slab.img||SLAB_IMG_MAP[slab.t];
   if(!src)return null;
   try{
