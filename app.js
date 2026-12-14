@@ -903,8 +903,7 @@ function renderRes(){
     const photoTag=s.variantIdx?`Photo #${s.variantIdx} of ${s.variantTotal}`:'';
     const topMeta=`${s.k} · ${s.baseCode||s.c}${photoTag?` · ${photoTag}`:''} · ${st}`;
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    const badge=score>0?`<span class="res-match-badge">${score}% match</span>`:'';
-    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div>${badge}<button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;
