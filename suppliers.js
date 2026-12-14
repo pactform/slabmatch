@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'slabmatch_suppliers_v1';
+  const CLOUD_API_URL = 'https://re-sourcedesign.com/slabmatch-api/api.php';
   const GAODE_CFG_KEY = 'slabmatch_gaode_cfg_v1';
   const DEFAULT_GAODE_CFG = {
     key: 'e60c498184f4c1fab125f5ee8cd1b77b',
@@ -155,6 +156,40 @@
 
   function saveSuppliers() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(suppliers)); } catch { /* ignore */ }
+  }
+
+  async function cloudFetchSuppliers() {
+    try {
+      const res = await fetch(CLOUD_API_URL, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.suppliers)) {
+        if (data.suppliers.length) {
+          suppliers = data.suppliers;
+          saveSuppliers();
+          renderAll();
+          fitAllMarkers();
+        } else if (suppliers.length) {
+          /* First-time seed into empty cloud DB */
+          cloudPost({ action: 'bulk_upsert', suppliers });
+        }
+      }
+    } catch { /* offline or api.php not uploaded yet: stay on localStorage */ }
+  }
+
+  async function cloudPost(payload) {
+    try {
+      const res = await fetch(CLOUD_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      return Boolean(data && data.ok);
+    } catch {
+      return false;
+    }
   }
 
   function toast(msg) {
@@ -443,6 +478,7 @@
       suppliers = suppliers.filter((s) => s.id !== id);
       if (selectedId === id) selectedId = null;
       saveSuppliers();
+      cloudPost({ action: 'delete', id });
       map.closePopup();
       renderAll();
       toast(`Removed ${target.name}`);
@@ -502,6 +538,7 @@
     else { suppliers.unshift(record); toast(`Added ${record.name}`); }
     selectedId = record.id;
     saveSuppliers();
+    cloudPost({ action: 'upsert', supplier: record });
     resetManualForm();
     setPaneView('list');
     renderAll();
@@ -784,9 +821,10 @@
   $('#commitPreviewBtn').addEventListener('click', () => {
     const ready = pendingQuickItems.filter((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng));
     if (!ready.length) { toast('No items have coordinates yet'); return; }
+    const newlyAdded = [];
     ready.forEach((item) => {
       const { catCode, seqCode } = nextSeqForCategory(item.category);
-      suppliers.unshift({
+      const rec = {
         id: `sm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: item.name,
         code: `${catCode}-${seqCode}`,
@@ -796,9 +834,12 @@
         lat: item.lat,
         lng: item.lng,
         notes: item.notes || ''
-      });
+      };
+      suppliers.unshift(rec);
+      newlyAdded.push(rec);
     });
     saveSuppliers();
+    cloudPost({ action: 'bulk_upsert', suppliers: newlyAdded });
     pendingQuickItems = [];
     $('#quickInput').value = '';
     $('#quickPreviewWrap').hidden = true;
@@ -955,4 +996,5 @@
 
   renderAll();
   fitAllMarkers();
+  cloudFetchSuppliers();
 })();
