@@ -152,7 +152,7 @@ function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
 }
 const initSel=loadSelection();
-const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',crop:{x0:0.04,y0:0.04,x1:0.96,y1:0.96},userCropped:false,matches:null,matchMeta:null,matching:false,matchRunId:0};
+const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',crop:null,userCropped:false,matches:null,matchMeta:null,matching:false,matchRunId:0};
 const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
 function syncModalActions(){
   const modal=$('#materialModal');
@@ -364,9 +364,8 @@ function applyLensBox(){
 }
 
 function autoFrameStone(){
-  S.crop={x0:0.04,y0:0.04,x1:0.96,y1:0.96};
+  S.crop=null;
   S.userCropped=false;
-  applyLensBox();
 }
 
 function setPhoto(url,name){
