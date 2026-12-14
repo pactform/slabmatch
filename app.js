@@ -1,5 +1,54 @@
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 /* many roads to Rome: logo & Home return to top of home even when already on home; [data-scroll-to] scrolls to a home section (registered early so later script errors can't block it) */
+const assetUrl=u=>(!u||/^(https?:|data:|blob:|\/)/i.test(u))?u:'/'+String(u).replace(/^\.\//,'');
+const ROUTES={
+  home:'/',
+  inventory:'/stone-slabs/',
+  tabletops:'/stone-tabletops/',
+  offers:'/slab-offers/',
+  cases:'/projects/',
+  production:'/production/',
+  about:'/about/',
+  inquiry:'/inquiry/',
+  samples:'/samples/',
+  review:'/match-photo/',
+  results:'/match-results/',
+  sent:'/inquiry-sent/',
+  inquiries:'/inquiries/',
+  idetail:'/inquiry-details/'
+};
+const ROUTE_TITLES={
+  home:'SlabMatch',
+  inventory:'Stone Slabs · SlabMatch',
+  tabletops:'Stone Tabletops · SlabMatch',
+  offers:'Slab Offers · SlabMatch',
+  cases:'Projects · SlabMatch',
+  production:'Production · SlabMatch',
+  about:'About · SlabMatch',
+  inquiry:'Inquiry · SlabMatch',
+  samples:'Request Samples · SlabMatch',
+  review:'Match Photo · SlabMatch',
+  results:'Match Results · SlabMatch',
+  sent:'Inquiry Sent · SlabMatch',
+  inquiries:'My Inquiries · SlabMatch',
+  idetail:'Inquiry Details · SlabMatch'
+};
+const PATH_TO_VIEW=Object.fromEntries(Object.entries(ROUTES).map(([k,p])=>[p.replace(/\/+$/,'')||'/',k]));
+function normPath(p){
+  let s=String(p||'/').split('?')[0].split('#')[0];
+  s=s.replace(/\/index\.html$/i,'/').replace(/\.html$/i,'');
+  s=s.replace(/\/+$/,'')||'/';
+  return s.toLowerCase();
+}
+function viewFromPath(p){return PATH_TO_VIEW[normPath(p)]||null;}
+function currentView(){
+  if(location.hash&&location.hash.length>1){
+    const hv=location.hash.slice(1).split('?')[0].toLowerCase();
+    if(ROUTES[hv]||hv==='detail')return hv;
+  }
+  return viewFromPath(location.pathname)||'home';
+}
+/* many roads to Rome: logo & Home return to top of home even when already on home; [data-scroll-to] scrolls to a home section */
 document.addEventListener('click',e=>{
   const st=e.target.closest('[data-scroll-to]');
   if(st){
@@ -12,11 +61,16 @@ document.addEventListener('click',e=>{
     }
     return;
   }
-  const h=e.target.closest('a[href="#home"]');
-  if(h&&(!location.hash||location.hash==='#home')){
-    e.preventDefault();
-    window.scrollTo({top:0,behavior:'smooth'});
-    document.getElementById('drawer')?.classList.remove('on');
+  const a=e.target.closest('a[href]');
+  if(a&&!a.target&&!a.hasAttribute('download')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){
+    const href=a.getAttribute('href')||'';
+    if(href==='/'||href==='#home'){
+      if(currentView()==='home'){
+        e.preventDefault();
+        window.scrollTo({top:0,behavior:'smooth'});
+        document.getElementById('drawer')?.classList.remove('on');
+      }
+    }
   }
 },true);
 const slabs=[
@@ -33,7 +87,7 @@ const src=[
 {c:'ED-104',n:'Emperador Dark',t:'emp',origin:'Spain',w:270,h:160,k:'Marble',price:'USD 83.60 per m²'},
 {c:'NM-105',n:'Nero Marquina',t:'nero',origin:'Spain',w:280,h:170,k:'Marble',price:'USD 110 per m²'},
 {c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²'}];
-const extraCatalogue=Array.isArray(window.CATALOGUE_SLABS)?window.CATALOGUE_SLABS:[];
+const extraCatalogue=(Array.isArray(window.CATALOGUE_SLABS)?window.CATALOGUE_SLABS:[]).map(s=>({...s,img:assetUrl(s.img),imgs:Array.isArray(s.imgs)?s.imgs.map(assetUrl):s.imgs}));
 const allProducts=[...extraCatalogue];
 const stoneBgClass=x=>(x&&x.t)?x.t:'';
 const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${x.img}');background-size:cover;background-position:center"`:'';
@@ -156,7 +210,19 @@ function clearStones(){
 }
 const store={get:()=>{try{return JSON.parse(localStorage.getItem('sm_inq')||'[]')}catch(e){return[]}},set:v=>{try{localStorage.setItem('sm_inq',JSON.stringify(v))}catch(e){}}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)};
-const go=v=>{location.hash=v};
+const go=(v,opts={})=>{
+  const key=ROUTES[v]?v:(viewFromPath(v)||'home');
+  const targetPath=ROUTES[key]||'/';
+  const search=opts.preserveSearch?location.search:(opts.search||'');
+  const targetUrl=targetPath+search;
+  const curUrl=location.pathname+location.search+location.hash;
+  if(opts.replace||curUrl===targetUrl){
+    history.replaceState({view:key},'',targetUrl);
+  }else{
+    history.pushState({view:key},'',targetUrl);
+  }
+  route();
+};
 const area=(s,q)=>s?(s.w*s.h*q/1e4).toFixed(2):'0.00';
 const desc=s=>s.k==='Travertine'?'Warm tones, layered pattern. Honed finish.':`Natural veining. ${s.f} finish.`;
 
@@ -177,27 +243,85 @@ function setDrawerCat(open){
   sub.hidden=!open;
   btn.setAttribute('aria-expanded',String(open));
 }
-function route(){
-  let h=location.hash.slice(1)||'home';
-  if(h==='detail'){openMaterialModal(S.sel[0]||S.cur||slabs[0]);h='inventory'}
-  const el=document.getElementById(h);if(!el||!el.classList.contains('view'))h='home';
+function syncSeoMeta(h){
+  document.title=ROUTE_TITLES[h]||'SlabMatch';
+  const canon=$('link[rel="canonical"]');
+  if(canon)canon.href='https://slabmatch.online'+(ROUTES[h]||'/');
+}
+function route(opts={}){
+  let h=null;
+  let needsReplace=false;
+  let preservedSearch=location.search;
+  if(location.hash&&location.hash.length>1){
+    const parts=location.hash.slice(1).split('?');
+    const hv=parts[0].toLowerCase();
+    if(!preservedSearch&&parts[1])preservedSearch='?'+parts[1];
+    if(hv==='detail'){
+      openMaterialModal(S.sel[0]||S.cur||slabs[0]);
+      h='inventory';
+      needsReplace=true;
+    }else if(ROUTES[hv]){
+      h=hv;
+      needsReplace=true;
+    }
+  }
+  if(!h){
+    const fromPath=viewFromPath(location.pathname);
+    if(fromPath){
+      h=fromPath;
+      const expected=ROUTES[h]||'/';
+      if(location.pathname!==expected||location.hash)needsReplace=true;
+    }else{
+      h='home';
+      if(location.pathname!=='/'||location.hash)needsReplace=true;
+    }
+  }
+  const el=document.getElementById(h);
+  if(!el||!el.classList.contains('view')){h='home';needsReplace=true;}
+  if(needsReplace){
+    history.replaceState({view:h},'',(ROUTES[h]||'/')+preservedSearch);
+  }
   $$('.view').forEach(v=>v.classList.toggle('on',v.id===h));
   const isCat=h==='inventory'||h==='tabletops'||h==='offers';
-  $$('.top-nav a,#drawer a').forEach(a=>a.classList.toggle('is-active',a.getAttribute('href')==='#'+h));
+  const activePath=ROUTES[h]||'/';
+  $$('.top-nav a,#drawer a').forEach(a=>{
+    const hr=a.getAttribute('href')||'';
+    a.classList.toggle('is-active',hr===activePath||normPath(hr)===normPath(activePath));
+  });
   $('#navCatBtn')?.classList.toggle('is-active',isCat);
   $('#drawerCatBtn')?.classList.toggle('is-active',isCat);
   if(isCat)setDrawerCat(true);
   $('#reqBtn')?.classList.toggle('act',h==='samples');
   closeNavDd();
-  $('#drawer').classList.remove('on');resetTop();
+  $('#drawer').classList.remove('on');
+  if(!opts.keepScroll)resetTop();
+  syncSeoMeta(h);
   updateContactLinks(h);
   ({inventory:renderInv,tabletops:renderTabletops,offers:renderOffers,results:renderRes,inquiry:renderInq,inquiries:renderInqs,idetail:renderIdetail})[h]?.();
   requestAnimationFrame(updatePageCues);
+  window.dispatchEvent(new CustomEvent('sm:route',{detail:{view:h,path:activePath}}));
 }
-addEventListener('hashchange',route);
-addEventListener('load',()=>{if(location.hash)resetTop()});
+addEventListener('popstate',()=>route());
+addEventListener('hashchange',()=>route());
+addEventListener('load',()=>{if(location.pathname!=='/')resetTop()});
 document.addEventListener('click',e=>{
-  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return;}
+  const navLink=e.target.closest('a[href]');
+  if(navLink&&!navLink.hasAttribute('data-scroll-to')&&!navLink.hasAttribute('data-inq')&&!navLink.target&&!navLink.hasAttribute('download')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){
+    const rawHref=navLink.getAttribute('href')||'';
+    if(rawHref.startsWith('#')&&rawHref.length>1){
+      const hv=rawHref.slice(1).toLowerCase();
+      if(ROUTES[hv]){e.preventDefault();go(hv);return;}
+    }else if(rawHref.startsWith('/')&&!rawHref.startsWith('//')){
+      const v=viewFromPath(rawHref);
+      if(v){
+        e.preventDefault();
+        if(v===currentView()&&v==='home'){window.scrollTo({top:0,behavior:'smooth'});}
+        else{go(v);}
+        return;
+      }
+    }
+  }
   if(e.target.closest('[data-demo]')){e.preventDefault();setPhoto(null,'kitchen-inspiration.jpg')}
   const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
   const topCard=e.target.closest('[data-top-idx]');if(topCard){e.preventDefault();openTopModal(Number(topCard.dataset.topIdx))}
@@ -258,7 +382,7 @@ function setPhoto(url,name){
   const revImg=$('#revImg');
   if(revImg){
     revImg.onload=()=>autoFrameStone(revImg);
-    revImg.src=url||'./kitchen.jpg';
+    revImg.src=url||'/kitchen.jpg';
     if(revImg.complete&&revImg.naturalWidth)autoFrameStone(revImg);
   }
   $('#revName').textContent=name;go('review');
@@ -341,14 +465,14 @@ dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#
 /* AI + visual auto-matching engine against the slab library */
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SLAB_IMG_MAP={
-  trav:'./ivory-travertine.jpg',
-  cal:'./calacatta-gold.jpg',
-  grey:'./pietra-grey.jpg',
-  verde:'./verde-alpi.jpg',
-  white:'./calacatta-white.jpg',
-  carr:'./carrara-white.jpg',
-  emp:'./emperador-dark.jpg',
-  nero:'./nero-marquina.jpg'
+  trav:'/ivory-travertine.jpg',
+  cal:'/calacatta-gold.jpg',
+  grey:'/pietra-grey.jpg',
+  verde:'/verde-alpi.jpg',
+  white:'/calacatta-white.jpg',
+  carr:'/carrara-white.jpg',
+  emp:'/emperador-dark.jpg',
+  nero:'/nero-marquina.jpg'
 };
 const slabSigCache=new Map();
 
@@ -634,7 +758,7 @@ async function runAutoMatch(){
   renderRes();
 
   const library=getMatchLibrary();
-  const refSrc=S.photo||'./kitchen.jpg';
+  const refSrc=S.photo||'/kitchen.jpg';
 
   /* 1. Try Gemini Vision AI backend if available */
   if(S.photo&&/^data:image\/(jpeg|png|webp);base64,/.test(S.photo)){
@@ -850,7 +974,7 @@ $('#catBtnUp')?.addEventListener('click',()=>{
 });
 addEventListener('scroll',updatePageCues,{passive:true});
 addEventListener('resize',updatePageCues,{passive:true});
-addEventListener('hashchange',()=>requestAnimationFrame(updatePageCues));
+addEventListener('sm:route',()=>requestAnimationFrame(updatePageCues));
 addEventListener('load',updatePageCues);
 function resetInvFilters(){
   invFilter.avail='all';invFilter.type='all';invFilter.tone='all';invFilter.origin='all';invFilter.size='all';
@@ -1079,7 +1203,7 @@ $('#send').onclick=()=>{
 function renderInqs(){
   const l=store.get();
   $('#inqHead').textContent=`All inquiries (${l.length})`;
-  $('#inqList').innerHTML=l.length?l.map(r=>{const s=allProducts.find(x=>x.c===r.c)||slabs[0];return`<div class="card mat" style="margin:0;gap:24px;align-items:flex-start"><div class="thumb ${s.t}" style="width:clamp(80px,18vw,125px);height:clamp(80px,18vw,125px)"></div><div><p class="gold sm">${r.id}</p><h2 style="font-size:24px;margin:4px 0 12px">${s.n}</h2><p class="sm mu">${r.type} · ${r.loc}<br>${r.date} · ${r.qty} slab${r.qty>1?'s':''} · ${r.area} m²</p><p class="sm mt2"><span class="gold">Sent, awaiting team review</span> · <a href="#" data-inq="${r.id}">View details →</a></p></div></div>`}).join(''):'<div class="card"><p>No inquiries yet.</p><a class="btn mt2" href="#inventory">Browse inventory →</a></div>';
+  $('#inqList').innerHTML=l.length?l.map(r=>{const s=allProducts.find(x=>x.c===r.c)||slabs[0];return`<div class="card mat" style="margin:0;gap:24px;align-items:flex-start"><div class="thumb ${s.t}" style="width:clamp(80px,18vw,125px);height:clamp(80px,18vw,125px)"></div><div><p class="gold sm">${r.id}</p><h2 style="font-size:24px;margin:4px 0 12px">${s.n}</h2><p class="sm mu">${r.type} · ${r.loc}<br>${r.date} · ${r.qty} slab${r.qty>1?'s':''} · ${r.area} m²</p><p class="sm mt2"><span class="gold">Sent, awaiting team review</span> · <a href="#" data-inq="${r.id}">View details →</a></p></div></div>`}).join(''):'<div class="card"><p>No inquiries yet.</p><a class="btn mt2" href="/stone-slabs/">Browse inventory →</a></div>';
 }
 $('#inqList').addEventListener('click',e=>{const a=e.target.closest('[data-inq]');if(!a)return;e.preventDefault();S.last=store.get().find(r=>r.id===a.dataset.inq);go('idetail')});
 function renderIdetail(){
@@ -1116,21 +1240,21 @@ if(prodTrack){
 }
 
 const clientCases=[
-  {img:'case-villa-living.jpg',cat:'Residential',title:'Private Villa Living',stone:'Calacatta Gold',desc:'Feature wall & flooring'},
-  {img:'case-bath.jpg',cat:'Residential',title:'Master Bathroom',stone:'Ivory Travertine',desc:'Wall cladding & vanity'},
-  {img:'case-island.jpg',cat:'Residential',title:'Kitchen Island',stone:'Pietra Grey',desc:'Waterfall island & backsplash'},
-  {img:'case-lobby.jpg',cat:'Hospitality',title:'Hotel Reception',stone:'Verde Alpi',desc:'Reception desk'},
-  {img:'case-bar.jpg',cat:'Commercial',title:'Lounge Bar',stone:'Nero Marquina',desc:'Mitred bar counter'},
-  {img:'case-stair.jpg',cat:'Residential',title:'Villa Staircase',stone:'Carrara White',desc:'Floating stair treads'},
-  {img:'case-powder.jpg',cat:'Residential',title:'Powder Room',stone:'Emperador Dark',desc:'Carved sink & backlit wall'},
-  {img:'ref-dining.jpg',cat:'Residential',title:'Private Dining',stone:'Calacatta White',desc:'Dining tabletop & walls'},
-  {img:'ref-lounge.jpg',cat:'Commercial',title:'Showroom Lounge',stone:'Calacatta Gold',desc:'Wall cladding & tables'},
-  {img:'case-dining-suite.jpg',cat:'Hospitality',title:'Dining Suite',stone:'Ivory Travertine',desc:'Custom marble tabletops'},
-  {img:'hero-wall.jpg',cat:'Residential',title:'Feature Wall',stone:'Calacatta Gold',desc:'Bookmatched wall slabs'},
-  {img:'case-kitchen.jpg',cat:'Residential',title:'Residence Kitchen',stone:'Ivory Travertine',desc:'Countertop & splashback'},
-  {img:'case-stone-lot.jpg',cat:'Sourcing',title:'Villa Stone Lot',stone:'Calacatta · Travertine',desc:'Multi-slab project selection'},
-  {img:'case-drylay.jpg',cat:'Fabrication',title:'Dry-Lay Package',stone:'Calacatta Gold',desc:'Cut-to-size & video QC'},
-  {img:'case-spec.jpg',cat:'Commercial',title:'Material Specification',stone:'5-Stone Palette',desc:'Commercial interior fit-out'}
+  {img:'/case-villa-living.jpg',cat:'Residential',title:'Private Villa Living',stone:'Calacatta Gold',desc:'Feature wall & flooring'},
+  {img:'/case-bath.jpg',cat:'Residential',title:'Master Bathroom',stone:'Ivory Travertine',desc:'Wall cladding & vanity'},
+  {img:'/case-island.jpg',cat:'Residential',title:'Kitchen Island',stone:'Pietra Grey',desc:'Waterfall island & backsplash'},
+  {img:'/case-lobby.jpg',cat:'Hospitality',title:'Hotel Reception',stone:'Verde Alpi',desc:'Reception desk'},
+  {img:'/case-bar.jpg',cat:'Commercial',title:'Lounge Bar',stone:'Nero Marquina',desc:'Mitred bar counter'},
+  {img:'/case-stair.jpg',cat:'Residential',title:'Villa Staircase',stone:'Carrara White',desc:'Floating stair treads'},
+  {img:'/case-powder.jpg',cat:'Residential',title:'Powder Room',stone:'Emperador Dark',desc:'Carved sink & backlit wall'},
+  {img:'/ref-dining.jpg',cat:'Residential',title:'Private Dining',stone:'Calacatta White',desc:'Dining tabletop & walls'},
+  {img:'/ref-lounge.jpg',cat:'Commercial',title:'Showroom Lounge',stone:'Calacatta Gold',desc:'Wall cladding & tables'},
+  {img:'/case-dining-suite.jpg',cat:'Hospitality',title:'Dining Suite',stone:'Ivory Travertine',desc:'Custom marble tabletops'},
+  {img:'/hero-wall.jpg',cat:'Residential',title:'Feature Wall',stone:'Calacatta Gold',desc:'Bookmatched wall slabs'},
+  {img:'/case-kitchen.jpg',cat:'Residential',title:'Residence Kitchen',stone:'Ivory Travertine',desc:'Countertop & splashback'},
+  {img:'/case-stone-lot.jpg',cat:'Sourcing',title:'Villa Stone Lot',stone:'Calacatta · Travertine',desc:'Multi-slab project selection'},
+  {img:'/case-drylay.jpg',cat:'Fabrication',title:'Dry-Lay Package',stone:'Calacatta Gold',desc:'Cut-to-size & video QC'},
+  {img:'/case-spec.jpg',cat:'Commercial',title:'Material Specification',stone:'5-Stone Palette',desc:'Commercial interior fit-out'}
 ];
 const casesGrid=$('#casesGrid');
 if(casesGrid){
@@ -1200,7 +1324,7 @@ document.addEventListener('click',e=>{
       state(el,motion.matches||(r.height>0&&r.bottom>56&&r.top<innerHeight-20));
     }
   });
-  addEventListener('hashchange',()=>{
+  addEventListener('sm:route',()=>{
     requestAnimationFrame(()=>{
       for(const el of targets){
         const r=el.getBoundingClientRect();
@@ -1235,11 +1359,11 @@ function updateContactLinks(view,forceRecalcArea=false){
   const barActions=section.querySelector('[data-contact-bar-actions]');
   if(barActions){
     if(selected.length===0){
-      barActions.innerHTML='<a class="lnk sm" href="#inventory">Browse stones →</a>';
+      barActions.innerHTML='<a class="lnk sm" href="/stone-slabs/">Browse stones →</a>';
     }else if(selected.length===1){
-      barActions.innerHTML='<a class="lnk sm" href="#inventory">Change stone →</a>';
+      barActions.innerHTML='<a class="lnk sm" href="/stone-slabs/">Change stone →</a>';
     }else{
-      barActions.innerHTML='<button type="button" class="inq-clear-btn" data-clear-stones>Clear all</button><span class="inq-bar-sep" aria-hidden="true">·</span><a class="lnk sm" href="#inventory">+ Add stone</a>';
+      barActions.innerHTML='<button type="button" class="inq-clear-btn" data-clear-stones>Clear all</button><span class="inq-bar-sep" aria-hidden="true">·</span><a class="lnk sm" href="/stone-slabs/">+ Add stone</a>';
     }
   }
   const summary=section.querySelector('[data-contact-summary]');
@@ -1255,7 +1379,7 @@ function updateContactLinks(view,forceRecalcArea=false){
         return`<article class="inq-stone"><div class="inq-stone-photo ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="inq-stone-meta"><div class="inq-stone-head"><h2>${s.n}</h2><button type="button" class="inq-remove-btn" data-remove-stone="${s.c}" aria-label="Remove ${s.n}">${removeLabel}</button></div><p class="inq-stone-code">${s.c} · ${s.k}</p><div class="inq-stone-specs"><span>${s.w} × ${s.h} cm · 20 mm</span><span>${perSlab} m² per slab</span></div></div></article>`;
       }).join('');
     }else{
-      summary.innerHTML=`<div class="inq-empty"><svg class="inq-empty-ic" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" aria-hidden="true"><rect x="4" y="5" width="20" height="18"/><path d="M4 13c4-1.5 7 2 11 .5S21 10 24 11"/><path d="M4 18c5 1 8-2.5 13-1s5 1 7 .5"/></svg><h2>No stone selected</h2><p class="inq-empty-copy">Choose a slab from our catalogue or match from a photo, or send a general ${sample?'sample':'project'} inquiry directly.</p><div class="inq-empty-actions"><a class="btn s" href="#inventory">Browse stone slabs →</a><button type="button" class="btn o s" data-upload>Match a photo</button></div></div>`;
+      summary.innerHTML=`<div class="inq-empty"><svg class="inq-empty-ic" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" aria-hidden="true"><rect x="4" y="5" width="20" height="18"/><path d="M4 13c4-1.5 7 2 11 .5S21 10 24 11"/><path d="M4 18c5 1 8-2.5 13-1s5 1 7 .5"/></svg><h2>No stone selected</h2><p class="inq-empty-copy">Choose a slab from our catalogue or match from a photo, or send a general ${sample?'sample':'project'} inquiry directly.</p><div class="inq-empty-actions"><a class="btn s" href="/stone-slabs/">Browse stone slabs →</a><button type="button" class="btn o s" data-upload>Match a photo</button></div></div>`;
     }
   }
   const unit=getAreaUnit(section);
@@ -1459,7 +1583,7 @@ addEventListener('storage',event=>{
 
   function schedule(){
     clearTimeout(timer);
-    const home=!location.hash||location.hash==='#home';
+    const home=currentView()==='home';
     banner.classList.toggle('is-paused',paused||!visible||!home||document.hidden);
     if(!paused&&visible&&home&&!document.hidden&&slides.length>1){
       timer=setTimeout(()=>show(current+1),5000);
@@ -1510,7 +1634,7 @@ addEventListener('storage',event=>{
     schedule();
   });
   document.addEventListener('visibilitychange',schedule);
-  addEventListener('hashchange',schedule);
+  addEventListener('sm:route',schedule);
   addEventListener('pageshow',schedule);
   if('IntersectionObserver' in window){
     new IntersectionObserver(entries=>{
@@ -1551,7 +1675,7 @@ addEventListener('storage',event=>{
  }
  addEventListener('scroll',sync,{passive:true});
  addEventListener('resize',sync,{passive:true});
- addEventListener('hashchange',()=>requestAnimationFrame(sync));
+ addEventListener('sm:route',()=>requestAnimationFrame(sync));
  motion.addEventListener('change',sync);
  sync();
 })();
@@ -1603,7 +1727,7 @@ addEventListener('storage',event=>{
  }
  function queue(){if(!pending){pending=true;requestAnimationFrame(scan)}}
  new MutationObserver(queue).observe(document.querySelector('main'),{childList:true,subtree:true});
- addEventListener('hashchange',queue);
+ addEventListener('sm:route',queue);
  addEventListener('pageshow',queue);
  document.addEventListener('click',queue);
  document.addEventListener('toggle',queue,true);
@@ -2317,7 +2441,7 @@ addEventListener('storage',event=>{
       if(inViewport){resize();startLoop()}
     },{threshold:0.05}).observe(root);
   }
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('sm:route',()=>{
     setTimeout(()=>{resize();startLoop()},40);
   });
 
@@ -2452,7 +2576,7 @@ addEventListener('storage',event=>{
     enter();
   }
 
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('sm:route',()=>{
     const aboutView=document.getElementById('about');
     if(!aboutView||!aboutView.classList.contains('on')){
       reset();
@@ -2624,7 +2748,7 @@ addEventListener('storage',event=>{
 
   new MutationObserver(queueScan).observe($('main'),{childList:true,subtree:true});
 
-  window.addEventListener('hashchange',()=>{
+  window.addEventListener('sm:route',()=>{
     resetInactiveViews();
     requestAnimationFrame(()=>requestAnimationFrame(queueScan));
   });
