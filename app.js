@@ -323,7 +323,7 @@ document.addEventListener('click',e=>{
     }
   }
   if(e.target.closest('[data-demo]')){e.preventDefault();setPhoto(null,'kitchen-inspiration.jpg')}
-  const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
+  const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=findProductByCode(d.dataset.slab)||allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
   const topCard=e.target.closest('[data-top-idx]');if(topCard){e.preventDefault();openTopModal(Number(topCard.dataset.topIdx))}
   const offerCard=e.target.closest('[data-offer-code]');if(offerCard){e.preventDefault();const off=slabOffers.find(o=>o.c===offerCard.dataset.offerCode);if(off)openOfferModal(off)}
   if(e.target.closest('#navCatBtn')){
@@ -811,7 +811,17 @@ async function runAutoMatch(){
           if(runId!==S.matchRunId)return;
           if(data.engine==='jina-clip-v2'&&Array.isArray(data.matches)&&data.matches.length){
             const ranked=data.matches
-              .map(m=>{const slab=library.find(x=>x.c===m.code);return slab?{slab,score:m.score,reason:m.reason||'Visual AI match'}:null})
+              .map(m=>{
+                const base=library.find(x=>x.c===m.code);
+                if(!base)return null;
+                let slab=base;
+                if(m.matchedImg&&Array.isArray(base.imgs)&&base.imgs.length>1){
+                  const norm=String(m.matchedImg).replace(/^\/+/,'');
+                  const idx=base.imgs.findIndex(u=>String(u).replace(/^\/+/,'')===norm);
+                  if(idx>=0)slab=getSlabVariant(base,idx);
+                }
+                return{slab,score:m.score,reason:m.reason||'Visual AI match'};
+              })
               .filter(Boolean);
             if(ranked.length){
               S.matches=ranked;
@@ -896,7 +906,8 @@ function renderRes(){
   grid.innerHTML=items.map(({slab:s,score,reason})=>{
     const on=isSelected(s);
     const st=s.available===false?'Unavailable':'Available';
-    const topMeta=`${s.k} · ${s.c} · ${st}`;
+    const photoTag=s.variantIdx?`Photo #${s.variantIdx} of ${s.variantTotal}`:'';
+    const topMeta=`${s.k} · ${s.baseCode||s.c}${photoTag?` · ${photoTag}`:''} · ${st}`;
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
     return`<article class="cat-card${on?' is-picked':''}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':'+ Select'}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
@@ -914,7 +925,7 @@ $('#resGrid').addEventListener('click',e=>{
   if(!b)return;
   e.preventDefault();
   e.stopPropagation();
-  const s=allProducts.find(x=>x.c===b.dataset.pick);
+  const s=findProductByCode(b.dataset.pick)||allProducts.find(x=>x.c===b.dataset.pick);
   if(!s)return;
   toggleStone(s);
 });

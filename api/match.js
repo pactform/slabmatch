@@ -142,6 +142,7 @@ export default async function handler(req, res) {
       else if (sim >= 0.60) reason = 'Similar stone character';
       top.push({
         code: item.code,
+        matchedImg: item.img,
         score,
         similarity: Number(sim.toFixed(4)),
         reason,
