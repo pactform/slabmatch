@@ -136,8 +136,9 @@ for ($i = 0; $i < $dims; $i++) {
     $qVec[$i] /= $qNorm;
 }
 
-// Compute cosine similarity against all precomputed slab embeddings
-$scored = [];
+// Compute cosine similarity against all precomputed slab photos (multi-photo per album)
+// Keep the best-matching photo per slab code
+$bestByCode = [];
 foreach ($embData['slabs'] as $slab) {
     if (empty($slab['c']) || empty($slab['v']) || count($slab['v']) !== $dims) {
         continue;
@@ -147,13 +148,18 @@ foreach ($embData['slabs'] as $slab) {
     for ($i = 0; $i < $dims; $i++) {
         $dot += $qVec[$i] * (float)$sv[$i];
     }
-    $scored[] = [
-        'code' => (string)$slab['c'],
-        'name' => isset($slab['n']) ? (string)$slab['n'] : '',
-        'sim' => $dot,
-    ];
+    $code = (string)$slab['c'];
+    if (!isset($bestByCode[$code]) || $dot > $bestByCode[$code]['sim']) {
+        $bestByCode[$code] = [
+            'code' => $code,
+            'name' => isset($slab['n']) ? (string)$slab['n'] : '',
+            'img' => isset($slab['img']) ? (string)$slab['img'] : '',
+            'sim' => $dot,
+        ];
+    }
 }
 
+$scored = array_values($bestByCode);
 usort($scored, function ($a, $b) {
     if ($a['sim'] === $b['sim']) return 0;
     return ($a['sim'] < $b['sim']) ? 1 : -1;

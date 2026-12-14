@@ -797,11 +797,11 @@ async function runAutoMatch(){
     const queryUrl=prepareQueryDataUrl(refImg,S.crop,512);
     if(queryUrl){
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-      const timer=ctrl?setTimeout(()=>ctrl.abort(),7000):null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),15000):null;
       try{
         const resp=await fetch(CLOUD_MATCH_API,{
           method:'POST',
-          headers:{'Content-Type':'application/json'},
+          headers:{'Content-Type':'text/plain;charset=UTF-8'},
           signal:ctrl?ctrl.signal:undefined,
           body:JSON.stringify({imageDataUrl:queryUrl})
         });

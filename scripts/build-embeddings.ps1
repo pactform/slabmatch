@@ -14,8 +14,9 @@
 param(
     [string]$ApiKey = $env:JINA_API_KEY,
     [int]$Dimensions = 512,
-    [int]$BatchSize = 8,
+    [int]$BatchSize = 16,
     [int]$MaxImagePx = 512,
+    [int]$MaxPerAlbum = 3,
     [switch]$Force
 )
 
@@ -104,21 +105,49 @@ function Convert-ImageToDataUrl([string]$filePath, [int]$maxPx) {
     }
 }
 
-# Determine which slabs need embedding
+# Helper: select up to $MaxPerAlbum evenly-spaced photos from each album (first, middle, last)
+function Get-AlbumPhotos($slab, [int]$maxPerAlbum) {
+    $list = @()
+    if ($slab.imgs -and $slab.imgs.Count -gt 0) {
+        $list = @($slab.imgs | ForEach-Object { ($_ -replace '^/+','') })
+    } elseif ($slab.img) {
+        $list = @(($slab.img -replace '^/+',''))
+    }
+    if ($maxPerAlbum -le 0 -or $list.Count -le $maxPerAlbum) {
+        return $list
+    }
+    $picked = @()
+    $seen = @{}
+    for ($k = 0; $k -lt $maxPerAlbum; $k++) {
+        $idx = [int][Math]::Round($k * ($list.Count - 1) / [double]($maxPerAlbum - 1))
+        $p = $list[$idx]
+        if (-not $seen.ContainsKey($p)) {
+            $seen[$p] = $true
+            $picked += $p
+        }
+    }
+    return $picked
+}
+
+# Build target list of (slab, relImg) across all albums
+$allTargets = New-Object System.Collections.ArrayList
 $toEmbed = New-Object System.Collections.ArrayList
 foreach ($s in $slabs) {
-    $relImg = ($s.img -replace '^/+','')
-    if (-not $existingMap.ContainsKey($relImg)) {
-        $fullImg = Join-Path $rootDir ($relImg -replace '/','\')
-        if (Test-Path $fullImg) {
-            [void]$toEmbed.Add(@{ slab = $s; relImg = $relImg; fullImg = $fullImg })
-        } else {
-            Write-Warning "Missing image for $($s.c): $fullImg"
+    $photos = Get-AlbumPhotos -slab $s -maxPerAlbum $MaxPerAlbum
+    foreach ($relImg in $photos) {
+        [void]$allTargets.Add(@{ slab = $s; relImg = $relImg })
+        if (-not $existingMap.ContainsKey($relImg)) {
+            $fullImg = Join-Path $rootDir ($relImg -replace '/','\')
+            if (Test-Path $fullImg) {
+                [void]$toEmbed.Add(@{ slab = $s; relImg = $relImg; fullImg = $fullImg })
+            } else {
+                Write-Warning "Missing image for $($s.c): $fullImg"
+            }
         }
     }
 }
 
-Write-Host "Need to embed $($toEmbed.Count) slab(s) in batches of $BatchSize..." -ForegroundColor Cyan
+Write-Host "Target: $($allTargets.Count) photos across $($slabs.Count) albums (up to $MaxPerAlbum/album). Need to embed $($toEmbed.Count) new photo(s)..." -ForegroundColor Cyan
 
 $headers = @{
     'Authorization' = "Bearer $ApiKey"
@@ -185,10 +214,9 @@ for ($i = 0; $i -lt $toEmbed.Count; $i += $BatchSize) {
 
     # Save progress after each batch so partial runs are never lost
     $orderedSlabs = @()
-    foreach ($s in $slabs) {
-        $relImg = ($s.img -replace '^/+','')
-        if ($existingMap.ContainsKey($relImg)) {
-            $orderedSlabs += $existingMap[$relImg]
+    foreach ($t in $allTargets) {
+        if ($existingMap.ContainsKey($t.relImg)) {
+            $orderedSlabs += $existingMap[$t.relImg]
         }
     }
     $outObj = [ordered]@{
