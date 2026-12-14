@@ -36,7 +36,8 @@
   let suppliers = loadSuppliers();
   let trip = loadTrip();
   let favSet = loadFavs();
-  let guestMode = localStorage.getItem(GUEST_KEY) === '1';
+  let guestMode = false;
+  try { localStorage.removeItem(GUEST_KEY); } catch { /* ignore */ }
   let authUser = loadAuth();
 
   let activeCatFilter = 'all';
@@ -1818,10 +1819,7 @@
 
   /* ==== GUEST MODE & TEAM LOGIN ==== */
   function applyGuestModeUI() {
-    $('#studioShell').classList.toggle('is-guest', guestMode);
-    $('#guestBanner').hidden = !guestMode;
-    $('#guestBtn')?.classList.toggle('is-warn', guestMode);
-    if (guestMode && ['manual', 'quick', 'data'].includes(activePaneView)) setPaneView('list');
+    guestMode = false;
     renderAll();
     syncAccountStatusUI();
   }
@@ -1873,12 +1871,10 @@
   $('#bannerExitGuestBtn')?.addEventListener('click', () => openAuthDialog('guest_exit'));
   $('#acctLoginBtn')?.addEventListener('click', () => openAuthDialog('login'));
   $('#acctLogoutBtn')?.addEventListener('click', () => {
-    if (!confirm('Sign out and switch to Guest Mode?')) return;
+    if (!confirm('Sign out of your team session?')) return;
     authUser = null;
     localStorage.removeItem(AUTH_KEY);
-    guestMode = true;
-    localStorage.setItem(GUEST_KEY, '1');
-    applyGuestModeUI();
+    syncAccountStatusUI();
     toast('Signed out.');
   });
 
