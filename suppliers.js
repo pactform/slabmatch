@@ -52,86 +52,6 @@
     quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',   code: '07', color: '#528cd9' }
   };
 
-  const DEFAULT_SUPPLIERS = [
-    {
-      id: 'sm-seed-1',
-      name: 'Yunfu Classic Marble Yard',
-      code: '01-0001',
-      category: 'marble',
-      contact: 'Mr. Chen · WeChat: yfmarble01',
-      address: 'G324 Stone Industrial Corridor, Yuncheng, Yunfu, Guangdong',
-      lat: 22.9285,
-      lng: 112.0445,
-      notes: 'Calacatta Gold, Carrara White, 20mm bookmatched slab lots'
-    },
-    {
-      id: 'sm-seed-2',
-      name: 'Yunfu Luxury Quartzite & Onyx Hub',
-      code: '04-0002',
-      category: 'quartzite',
-      contact: 'Ms. Lin · +86 138 0000 1024',
-      address: 'Hekou Stone Trade Zone, Yunfu, Guangdong',
-      lat: 22.9122,
-      lng: 112.0910,
-      notes: 'Backlit onyx, Verde Alpi, exotic quartzite slabs'
-    },
-    {
-      id: 'sm-seed-3',
-      name: 'Foshan Waterjet & CNC Stone Works',
-      code: '05-0003',
-      category: 'fabrication',
-      contact: 'Workshop Lead · WeChat: fscncstone',
-      address: 'Chancheng District, Foshan, Guangdong',
-      lat: 23.0218,
-      lng: 113.1214,
-      notes: 'Curved panels, fluted carving, brass inlay & mitered lamination'
-    },
-    {
-      id: 'sm-seed-4',
-      name: 'Shunde Travertine & Limestone Depot',
-      code: '03-0004',
-      category: 'travertine',
-      contact: 'Sales Desk · +86 139 0000 3310',
-      address: 'Lecong, Shunde, Foshan, Guangdong',
-      lat: 22.9570,
-      lng: 113.0955,
-      notes: 'Ivory travertine, Roman honed slabs, vein-cut & cross-cut'
-    },
-    {
-      id: 'sm-seed-5',
-      name: 'Foshan Stone Mosaics & Marquetry Studio',
-      code: '06-0005',
-      category: 'mosaic',
-      contact: 'Design Team · WeChat: fsmosaic',
-      address: 'Nanhai District, Foshan, Guangdong',
-      lat: 23.0585,
-      lng: 113.1490,
-      notes: 'Herringbone marble mosaics, custom floor medallions, dry-lay QC'
-    },
-    {
-      id: 'sm-seed-6',
-      name: 'Guangzhou Architectural Granite Supply',
-      code: '02-0006',
-      category: 'granite',
-      contact: 'Export Team · +86 136 0000 8821',
-      address: 'Panyu District, Guangzhou, Guangdong',
-      lat: 22.9389,
-      lng: 113.3842,
-      notes: 'Flamed & honed granite slabs, exterior cladding & paving'
-    },
-    {
-      id: 'sm-seed-7',
-      name: 'Fujian Coastal Stone Block Yard',
-      code: '07-0007',
-      category: 'quarry',
-      contact: 'Block Sourcing · WeChat: fjblocks',
-      address: 'Nan\'an, Quanzhou, Fujian',
-      lat: 24.6960,
-      lng: 118.4310,
-      notes: 'Raw imported quarry blocks, gangsaw cutting & full-scale dry-lay'
-    }
-  ];
-
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -146,11 +66,13 @@
   function loadSuppliers() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return DEFAULT_SUPPLIERS.map((s) => ({ ...s }));
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_SUPPLIERS.map((s) => ({ ...s }));
+      if (!Array.isArray(parsed)) return [];
+      /* Strip any legacy dummy seed items */
+      return parsed.filter((s) => s && !String(s.id || '').startsWith('sm-seed-'));
     } catch {
-      return DEFAULT_SUPPLIERS.map((s) => ({ ...s }));
+      return [];
     }
   }
 
@@ -164,17 +86,12 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.suppliers)) {
-        if (data.suppliers.length) {
-          suppliers = data.suppliers;
-          saveSuppliers();
-          renderAll();
-          fitAllMarkers();
-        } else if (suppliers.length) {
-          /* First-time seed into empty cloud DB */
-          cloudPost({ action: 'bulk_upsert', suppliers });
-        }
+        suppliers = data.suppliers.filter((s) => s && !String(s.id || '').startsWith('sm-seed-'));
+        saveSuppliers();
+        renderAll();
+        if (suppliers.length) fitAllMarkers();
       }
-    } catch { /* offline or api.php not uploaded yet: stay on localStorage */ }
+    } catch { /* offline: stay on localStorage cache */ }
   }
 
   async function cloudPost(payload) {
@@ -411,7 +328,9 @@
     $('#supCount').textContent = String(filtered.length);
     const list = $('#dirList');
     if (!filtered.length) {
-      list.innerHTML = '<p class="f-note" style="padding:14px 8px">No stone suppliers match your filter.</p>';
+      list.innerHTML = suppliers.length
+        ? '<p class="f-note" style="padding:14px 8px">No stone suppliers match your filter.</p>'
+        : '<p class="f-note" style="padding:14px 8px">No stone suppliers yet. Click <strong>+ Add</strong>, use <strong>Quick Import</strong>, or tap anywhere on the map to pin your first supplier.</p>';
       return;
     }
     list.innerHTML = filtered.map((s) => {
@@ -859,27 +778,31 @@
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(await file.text());
         if (Array.isArray(data)) {
-          let added = 0;
+          const imported = [];
           data.forEach((row) => {
             if (!row || !row.name) return;
-            suppliers.unshift({
+            const lat = parseFloat(row.lat), lng = parseFloat(row.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            const rec = {
               id: row.id || `sm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               name: String(row.name),
               code: String(row.code || ''),
               category: CATEGORIES[row.category] ? row.category : guessCategory(row.category || row.name),
               contact: String(row.contact || ''),
               address: String(row.address || ''),
-              lat: parseFloat(row.lat),
-              lng: parseFloat(row.lng),
+              lat,
+              lng,
               notes: String(row.notes || '')
-            });
-            added++;
+            };
+            suppliers.unshift(rec);
+            imported.push(rec);
           });
           saveSuppliers();
+          if (imported.length) cloudPost({ action: 'bulk_upsert', suppliers: imported });
           setPaneView('list');
           renderAll();
           fitAllMarkers();
-          toast(`Imported ${added} suppliers`);
+          toast(`Imported ${imported.length} suppliers`);
         }
         return;
       }
