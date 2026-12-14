@@ -323,7 +323,7 @@ document.addEventListener('click',e=>{
     }
   }
   if(e.target.closest('[data-demo]')){e.preventDefault();setPhoto(null,'kitchen-inspiration.jpg')}
-  const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=findProductByCode(d.dataset.slab)||allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
+  const d=e.target.closest('[data-slab]');if(d&&!e.target.closest('[data-pick]')){e.preventDefault();const found=resolveProductByCode(d.dataset.slab)||allProducts.find(s=>s.c===d.dataset.slab)||slabs[0];openMaterialModal(found)}
   const topCard=e.target.closest('[data-top-idx]');if(topCard){e.preventDefault();openTopModal(Number(topCard.dataset.topIdx))}
   const offerCard=e.target.closest('[data-offer-code]');if(offerCard){e.preventDefault();const off=slabOffers.find(o=>o.c===offerCard.dataset.offerCode);if(off)openOfferModal(off)}
   if(e.target.closest('#navCatBtn')){
@@ -925,7 +925,7 @@ $('#resGrid').addEventListener('click',e=>{
   if(!b)return;
   e.preventDefault();
   e.stopPropagation();
-  const s=findProductByCode(b.dataset.pick)||allProducts.find(x=>x.c===b.dataset.pick);
+  const s=resolveProductByCode(b.dataset.pick)||allProducts.find(x=>x.c===b.dataset.pick);
   if(!s)return;
   toggleStone(s);
 });
