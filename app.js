@@ -2634,3 +2634,46 @@ addEventListener('storage',event=>{
 
 
 
+
+/* Coming Soon typography (ambient shimmer + click/tap wave, no mouse tracking) */
+(()=>{
+  const stages=$('[data-cs-stage]');
+  if(!stages.length)return;
+  stages.forEach(stage=>{
+    const h1=stage.querySelector('[data-cs-text]');
+    if(!h1)return;
+    const splitNode=(el,offset)=>{
+      const text=el.textContent;
+      el.textContent='';
+      let idx=offset;
+      for(const ch of text){
+        const sp=document.createElement('span');
+        sp.className=ch===' '?'sm-cs-char is-space':'sm-cs-char';
+        sp.textContent=ch===' '?'\u00A0':ch;
+        sp.style.setProperty('--ci',String(idx++));
+        el.appendChild(sp);
+      }
+      return idx;
+    };
+    const goldEl=h1.querySelector('i');
+    const firstText=h1.firstChild&&h1.firstChild.nodeType===3?h1.firstChild.textContent:'COMING ';
+    h1.textContent='';
+    let ci=0;
+    for(const ch of firstText){
+      const sp=document.createElement('span');
+      sp.className=ch===' '?'sm-cs-char is-space':'sm-cs-char';
+      sp.textContent=ch===' '?'\u00A0':ch;
+      sp.style.setProperty('--ci',String(ci++));
+      h1.appendChild(sp);
+    }
+    if(goldEl){
+      splitNode(goldEl,ci);
+      h1.appendChild(goldEl);
+    }
+    const chars=[...h1.querySelectorAll('.sm-cs-char:not(.is-space)')];
+    h1.addEventListener('click',()=>{
+      chars.forEach(c=>{c.classList.remove('is-wave');void c.offsetWidth;c.classList.add('is-wave')});
+      setTimeout(()=>chars.forEach(c=>c.classList.remove('is-wave')),1300);
+    });
+  });
+})();
