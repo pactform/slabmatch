@@ -759,10 +759,11 @@ function prepareQueryDataUrl(img,crop,maxPx=512){
   try{
     const W=img.naturalWidth||img.width||maxPx;
     const H=img.naturalHeight||img.height||maxPx;
-    const sx=crop?Math.max(0,Math.floor(W*crop.x)):0;
-    const sy=crop?Math.max(0,Math.floor(H*crop.y)):0;
-    const sw=crop?Math.max(1,Math.floor(W*crop.w)):W;
-    const sh=crop?Math.max(1,Math.floor(H*crop.h)):H;
+    const hasCrop=crop&&typeof crop.x0==='number'&&typeof crop.y0==='number'&&typeof crop.x1==='number'&&typeof crop.y1==='number';
+    const sx=hasCrop?Math.max(0,Math.floor(W*crop.x0)):0;
+    const sy=hasCrop?Math.max(0,Math.floor(H*crop.y0)):0;
+    const sw=hasCrop?Math.max(1,Math.floor(W*(crop.x1-crop.x0))):W;
+    const sh=hasCrop?Math.max(1,Math.floor(H*(crop.y1-crop.y0))):H;
     const scale=Math.min(1,maxPx/Math.max(sw,sh));
     const dw=Math.max(1,Math.round(sw*scale));
     const dh=Math.max(1,Math.round(sh*scale));
