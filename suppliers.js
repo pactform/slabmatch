@@ -679,11 +679,33 @@
     if (ed) { openEditSupplier(ed.dataset.popEdit); map.closePopup(); return; }
   });
 
+  function placePreviewPin(lat, lng, label) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (tempDropPin) map.removeLayer(tempDropPin);
+    const pinIcon = L.divIcon({
+      className: 'sm-preview-pin',
+      html: `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44" style="filter:drop-shadow(0 4px 10px rgba(0,0,0,0.55))">
+        <path d="M17 2C8.7 2 2 8.7 2 17c0 10.6 15 25 15 25s15-14.4 15-25C32 8.7 25.3 2 17 2z" fill="#bfa066" stroke="#11100e" stroke-width="2.5"/>
+        <circle cx="17" cy="17" r="6" fill="#11100e" stroke="#ffffff" stroke-width="2"/>
+      </svg>`,
+      iconSize: [34, 44],
+      iconAnchor: [17, 42],
+      popupAnchor: [0, -38]
+    });
+    tempDropPin = L.marker([lat, lng], { icon: pinIcon, draggable: true, zIndexOffset: 1000 }).addTo(map);
+    tempDropPin.bindTooltip(label || 'Preview pin (drag to adjust)', { direction: 'top', offset: [0, -36] });
+    tempDropPin.on('dragend', () => {
+      const p = tempDropPin.getLatLng();
+      $('#supLat').value = p.lat.toFixed(6);
+      $('#supLng').value = p.lng.toFixed(6);
+      toast('Pin position adjusted.');
+    });
+  }
+
   map.on('click', (e) => {
     if (guestMode) return;
     const { lat, lng } = e.latlng;
-    if (tempDropPin) map.removeLayer(tempDropPin);
-    tempDropPin = L.circleMarker([lat, lng], { radius: 8, color: '#bfa066', weight: 2.5, fillColor: '#111', fillOpacity: 0.9 }).addTo(map);
+    placePreviewPin(lat, lng, 'Selected location (drag to adjust)');
     $('#supLat').value = lat.toFixed(6);
     $('#supLng').value = lng.toFixed(6);
 
@@ -695,6 +717,7 @@
     }
     if (activePaneView !== 'manual') {
       resetManualForm();
+      placePreviewPin(lat, lng, 'New supplier pin (drag to adjust)');
       $('#supLat').value = lat.toFixed(6);
       $('#supLng').value = lng.toFixed(6);
       $('#addModalTitle').textContent = 'Add Stone Supplier';
@@ -923,8 +946,20 @@
     $('#supLat').value = res.lat.toFixed(6);
     $('#supLng').value = res.lng.toFixed(6);
     if (!$('#supAddress').value.trim() && res.display) $('#supAddress').value = res.display;
-    map.setView([res.lat, res.lng], 14, { animate: true });
-    toast(`Located via ${res.source}.`);
+    placePreviewPin(res.lat, res.lng, $('#supName').value.trim() || res.display || 'Located pin (drag to adjust)');
+    map.setView([res.lat, res.lng], 15, { animate: true });
+    toast(`Located via ${res.source}. Drag pin to fine-tune, then click Save Supplier.`);
+  });
+
+  ['supLat', 'supLng'].forEach((id) => {
+    $('#' + id)?.addEventListener('change', () => {
+      const lat = parseFloat($('#supLat').value);
+      const lng = parseFloat($('#supLng').value);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        placePreviewPin(lat, lng, $('#supName').value.trim() || 'Preview pin (drag to adjust)');
+        map.setView([lat, lng], Math.max(map.getZoom(), 14), { animate: true });
+      }
+    });
   });
 
   /* ==== QUICK IMPORT (WITH SERVER RESOLVE.PHP + EXCEL WIZARD) ==== */
