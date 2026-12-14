@@ -895,60 +895,95 @@
     toast('Supplier deleted.');
   }
 
-  /* ==== GEOCODING (GAODE AMAP + OSM FALLBACK) ==== */
-  async function geocodeAddress(query) {
-    const q = (query || '').trim();
-    if (!q) return null;
+  /* ==== GEOCODING (GAODE POI-FIRST FOR BUILDING ACCURACY + GEOCODER + OSM FALLBACK) ==== */
+  function extractChinaCity(text) {
+    const m = String(text || '').match(/([\u4e00-\u9fa5]{2,6}市)/);
+    return m ? m[1] : '全国';
+  }
+
+  function amapPlaceSearch(AMap, keyword, city) {
+    return new Promise((resolve) => {
+      if (!keyword) { resolve(null); return; }
+      try {
+        new AMap.PlaceSearch({ city: city || '全国', citylimit: Boolean(city && city !== '全国'), pageSize: 3 }).search(keyword, (status, result) => {
+          const poi = result?.poiList?.pois?.[0];
+          if (status === 'complete' && poi?.location) {
+            const fullAddr = [poi.pname, poi.cityname, poi.adname, poi.address || ''].filter(Boolean).join('');
+            resolve({ lat: poi.location.lat, lng: poi.location.lng, display: fullAddr || poi.name, poiName: poi.name, source: 'Gaode POI' });
+          } else resolve(null);
+        });
+      } catch { resolve(null); }
+    });
+  }
+
+  function amapGeocoder(AMap, query, city) {
+    return new Promise((resolve) => {
+      if (!query) { resolve(null); return; }
+      try {
+        new AMap.Geocoder({ city: city || '全国' }).getLocation(query, (status, result) => {
+          if (status === 'complete' && result?.geocodes?.length) {
+            const loc = result.geocodes[0].location;
+            resolve({ lat: loc.lat, lng: loc.lng, display: result.geocodes[0].formattedAddress || query, poiName: '', source: 'Gaode Road' });
+          } else resolve(null);
+        });
+      } catch { resolve(null); }
+    });
+  }
+
+  async function geocodeAddress(query, opts = {}) {
+    const addr = (opts.address || query || '').trim();
+    const name = (opts.name || '').trim();
+    const city = extractChinaCity(addr || name);
+    if (!addr && !name) return null;
+
     const AMap = await loadAMapSDK();
     if (AMap) {
-      const geoRes = await new Promise((resolve) => {
-        try {
-          new AMap.Geocoder({ city: '全国' }).getLocation(q, (status, result) => {
-            if (status === 'complete' && result?.geocodes?.length) {
-              const loc = result.geocodes[0].location;
-              resolve({ lat: loc.lat, lng: loc.lng, display: result.geocodes[0].formattedAddress || q, source: 'Gaode' });
-            } else resolve(null);
-          });
-        } catch { resolve(null); }
-      });
-      if (geoRes) return geoRes;
-
-      const poiRes = await new Promise((resolve) => {
-        try {
-          new AMap.PlaceSearch({ city: '全国', pageSize: 1 }).search(q, (status, result) => {
-            const poi = result?.poiList?.pois?.[0];
-            if (status === 'complete' && poi?.location) {
-              resolve({ lat: poi.location.lat, lng: poi.location.lng, display: [poi.pname, poi.cityname, poi.adname, poi.address || poi.name].filter(Boolean).join(' '), source: 'Gaode POI' });
-            } else resolve(null);
-          });
-        } catch { resolve(null); }
-      });
-      if (poiRes) return poiRes;
+      /* 1. Try exact company/factory POI by Name (+ city from address) first */
+      if (name) {
+        const byName = await amapPlaceSearch(AMap, name, city);
+        if (byName) return byName;
+      }
+      /* 2. Try POI search with full address (more accurate for building/street numbers) */
+      if (addr) {
+        const byAddrPoi = await amapPlaceSearch(AMap, addr, city);
+        if (byAddrPoi) return byAddrPoi;
+      }
+      /* 3. Try combined name + address if both exist */
+      if (name && addr) {
+        const byCombo = await amapPlaceSearch(AMap, `${name} ${addr}`, '全国');
+        if (byCombo) return byCombo;
+      }
+      /* 4. Fallback to road-level AMap.Geocoder */
+      const byGeo = await amapGeocoder(AMap, addr || name, city);
+      if (byGeo) return byGeo;
     }
 
     try {
+      const q = addr || name;
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return null;
       const arr = await res.json();
-      if (arr && arr[0]) return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon), display: arr[0].display_name, source: 'OSM' };
+      if (arr && arr[0]) return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon), display: arr[0].display_name, poiName: '', source: 'OSM' };
     } catch { /* ignore */ }
     return null;
   }
 
   $('#geocodeBtn')?.addEventListener('click', async () => {
-    const addr = $('#supAddress').value.trim() || $('#supName').value.trim();
-    if (!addr) { toast('Enter an address or supplier name first.'); return; }
+    const name = $('#supName').value.trim();
+    const addr = $('#supAddress').value.trim();
+    if (!addr && !name) { toast('Enter a supplier name or address first.'); return; }
     const btn = $('#geocodeBtn');
     btn.textContent = '…'; btn.disabled = true;
-    const res = await geocodeAddress(addr);
+    const res = await geocodeAddress(addr || name, { name, address: addr });
     btn.textContent = 'Geocode'; btn.disabled = false;
-    if (!res) { toast('Address not found. Click the map to drop a pin.'); return; }
+    if (!res) { toast('Location not found. Click the map to drop a pin.'); return; }
     $('#supLat').value = res.lat.toFixed(6);
     $('#supLng').value = res.lng.toFixed(6);
-    if (!$('#supAddress').value.trim() && res.display) $('#supAddress').value = res.display;
-    placePreviewPin(res.lat, res.lng, $('#supName').value.trim() || res.display || 'Located pin (drag to adjust)');
-    map.setView([res.lat, res.lng], 15, { animate: true });
-    toast(`Located via ${res.source}. Drag pin to fine-tune, then click Save Supplier.`);
+    if (!addr && res.display) $('#supAddress').value = res.display;
+    const label = res.poiName || name || res.display || 'Located pin (drag to adjust)';
+    placePreviewPin(res.lat, res.lng, label);
+    map.setView([res.lat, res.lng], 16, { animate: true });
+    toast(`Located${res.poiName ? ': ' + res.poiName : ''} (${res.source}). Drag pin if needed.`);
   });
 
   ['supLat', 'supLng'].forEach((id) => {
