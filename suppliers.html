@@ -23,6 +23,7 @@
   --gold:#bfa066;
   --gold-hi:#d8bb81;
   --danger:#df6e6e;
+  --ok:#55b887;
   --font:'Inter',system-ui,-apple-system,sans-serif;
   --brand:'Montserrat',system-ui,sans-serif;
 }
@@ -30,103 +31,158 @@
 html,body{margin:0;padding:0;height:100%;background:var(--rail);color:var(--tx);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;overflow:hidden}
 button,input,select,textarea{font-family:inherit;color:inherit}
 
-/* 3-Zone Standalone App Shell: Slim Rail + Editorial Pane + Full-Height Map */
-.studio{display:grid;grid-template-columns:56px 356px minmax(0,1fr);height:100vh;width:100vw;overflow:hidden;transition:grid-template-columns .24s cubic-bezier(.16,1,.3,1)}
-.studio.is-pane-collapsed{grid-template-columns:56px 0 minmax(0,1fr)}
+/* 3-Zone Standalone App Shell */
+.studio{display:grid;grid-template-columns:58px 372px minmax(0,1fr);height:100vh;width:100vw;overflow:hidden;transition:grid-template-columns .24s cubic-bezier(.16,1,.3,1)}
+.studio.is-pane-collapsed{grid-template-columns:58px 0 minmax(0,1fr)}
+.studio.is-guest .staff-only{display:none!important}
 
 /* Zone 1: Far-Left Slim Icon Rail */
-.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 0;z-index:600}
-.rail-group{display:flex;flex-direction:column;align-items:center;gap:6px}
-.rail-mark{width:34px;height:34px;border-radius:8px;border:1px solid var(--line-hi);background:rgba(191,160,102,.08);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.06em;display:grid;place-items:center;text-decoration:none;margin-bottom:10px;transition:background .16s ease,color .16s ease}
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 0;z-index:600;overflow-y:auto;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail-group{display:flex;flex-direction:column;align-items:center;gap:5px}
+.rail-mark{width:34px;height:34px;border-radius:8px;border:1px solid var(--line-hi);background:rgba(191,160,102,.08);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.06em;display:grid;place-items:center;text-decoration:none;margin-bottom:8px;transition:background .16s ease,color .16s ease}
 .rail-mark:hover{background:var(--gold);color:#111}
 .rail-btn{position:relative;width:38px;height:38px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--mu);display:grid;place-items:center;cursor:pointer;transition:color .16s ease,background .16s ease,border-color .16s ease}
 .rail-btn:hover{color:var(--tx);background:rgba(255,255,255,.05)}
 .rail-btn.is-active{color:var(--gold);background:rgba(191,160,102,.12);border-color:rgba(191,160,102,.28)}
-.rail-btn svg{width:18px;height:18px;display:block}
+.rail-btn.is-warn{color:#e6a256;background:rgba(230,162,86,.12);border-color:rgba(230,162,86,.35)}
+.rail-btn svg{width:17px;height:17px;display:block}
 .rail-div{width:22px;height:1px;background:var(--line);margin:4px 0}
+.rail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--gold);color:#111;font-size:9px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.rail-badge[hidden]{display:none}
+.rail-mob-only{display:none}
 
-/* Zone 2: Clean Contextual Side Pane (List / Add / Import / API Key) */
+/* Zone 2: Clean Contextual Side Pane */
 .pane{background:var(--pane);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;overflow:hidden;min-width:0;z-index:550}
 .pane-view{display:flex;flex-direction:column;height:100%;overflow:hidden}
 .pane-view[hidden]{display:none}
 
-.pane-head{padding:18px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);flex:none}
+.pane-head{padding:16px 18px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);flex:none}
 .pane-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
-.pane-head h1,.pane-head h2{margin:0;font-family:var(--brand);font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane-head h1,.pane-head h2{margin:0;font-family:var(--brand);font-size:13.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pane-count{font-size:11px;font-weight:600;color:var(--gold);background:rgba(191,160,102,.12);padding:2px 7px;border-radius:999px;font-variant-numeric:tabular-nums}
 .pane-back{appearance:none;border:0;background:transparent;color:var(--mu);font-size:12px;font-weight:500;cursor:pointer;padding:4px 0;display:inline-flex;align-items:center;gap:5px;transition:color .15s ease}
 .pane-back:hover{color:var(--gold)}
 
-/* Search & Category Strip inside List Pane */
-.pane-search-box{padding:12px 20px 10px;flex:none}
+/* Search & Category Strip */
+.pane-search-box{padding:12px 18px 10px;flex:none}
 .pane-search-in{display:flex;align-items:center;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:9px;padding:0 11px;transition:border-color .18s ease}
 .pane-search-in:focus-within{border-color:var(--line-hi)}
 .pane-search-in svg{width:14px;height:14px;color:var(--mu);flex:none}
 .pane-search{width:100%;background:transparent;border:0;padding:9px 0;font-size:12.5px;color:var(--tx);outline:none}
 .pane-search::placeholder{color:#666157}
 
-.atlas-cats{display:flex;gap:6px;padding:2px 20px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
+.atlas-cats{display:flex;gap:6px;padding:2px 18px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
 .atlas-cats::-webkit-scrollbar{display:none}
 .atlas-cat{appearance:none;border:1px solid var(--line);background:transparent;color:var(--mu);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .16s ease,color .16s ease,background .16s ease}
 .atlas-cat i{width:6px;height:6px;border-radius:50%;display:inline-block}
 .atlas-cat:hover{color:var(--tx);border-color:rgba(255,255,255,.2)}
 .atlas-cat.is-active{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
 
-/* Supplier List Items with Left Color Accent */
+/* Supplier List Items */
 .pane-scroll{flex:1;overflow-y:auto;padding:10px 12px 18px;scrollbar-width:thin;scrollbar-color:#2d2a24 transparent}
 .pane-scroll::-webkit-scrollbar{width:5px}
 .pane-scroll::-webkit-scrollbar-thumb{background:#2d2a24;border-radius:3px}
 
-.atlas-row-item{position:relative;padding:12px 12px 12px 16px;border-radius:10px;cursor:pointer;display:grid;gap:4px;margin-bottom:4px;border:1px solid transparent;transition:background .15s ease,border-color .15s ease}
+.atlas-row-item{position:relative;padding:10px 10px 10px 15px;border-radius:10px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:4px;border:1px solid transparent;transition:background .15s ease,border-color .15s ease}
 .atlas-row-item:hover{background:var(--elev)}
 .atlas-row-item.is-selected{background:var(--hover);border-color:rgba(191,160,102,.32)}
-.atlas-row-bar{position:absolute;left:5px;top:12px;bottom:12px;width:3px;border-radius:3px}
+.atlas-row-item.is-hidden-sup{opacity:.58}
+.atlas-row-bar{position:absolute;left:5px;top:10px;bottom:10px;width:3px;border-radius:3px}
+.atlas-row-body{min-width:0;display:grid;gap:3px}
 .atlas-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .atlas-row-name{font-size:12.5px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atlas-row-item.is-selected .atlas-row-name{color:var(--gold)}
 .atlas-row-code{font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums;flex:none}
-.atlas-row-sub{font-size:11.5px;color:var(--mu);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atlas-row-sub{font-size:11px;color:var(--mu);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atlas-row-thumb{width:42px;height:42px;border-radius:7px;object-fit:cover;border:1px solid var(--line);background:var(--elev);flex:none}
+.atlas-row-tags{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.mini-tag{font-size:9.5px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--mu)}
+.mini-tag.is-gold{background:rgba(191,160,102,.15);color:var(--gold)}
+.mini-tag.is-hide{background:rgba(223,110,110,.15);color:var(--danger)}
 
-/* Pane Form Styling (Add / Import / API Key) */
-.pane-form{flex:1;overflow-y:auto;padding:18px 20px 24px;display:grid;align-content:start;gap:14px;scrollbar-width:thin;scrollbar-color:#2d2a24 transparent}
+/* Pane Form & Sections */
+.pane-form{flex:1;overflow-y:auto;padding:16px 18px 24px;display:grid;align-content:start;gap:13px;scrollbar-width:thin;scrollbar-color:#2d2a24 transparent}
 .f-group{display:grid;gap:5px;min-width:0}
 .f-label{font-size:11px;font-weight:500;color:var(--mu)}
-.f-in,.f-sel,.f-ta{width:100%;background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:12.5px;color:var(--tx);outline:none;transition:border-color .16s ease}
+.f-in,.f-sel,.f-ta{width:100%;background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8.5px 11px;font-size:12.5px;color:var(--tx);outline:none;transition:border-color .16s ease}
 .f-in:focus,.f-sel:focus,.f-ta:focus{border-color:var(--gold)}
-.f-ta{min-height:110px;resize:vertical;line-height:1.5}
+.f-ta{min-height:84px;resize:vertical;line-height:1.45}
 .f-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.f-row-code{display:grid;grid-template-columns:64px 1fr;gap:8px}
+.f-row-code{display:grid;grid-template-columns:62px 1fr;gap:8px}
 .f-row-addr{display:grid;grid-template-columns:1fr auto;gap:8px}
 .f-note{margin:0;font-size:11.5px;color:var(--mu);line-height:1.5}
 .f-note strong{color:var(--tx);font-weight:600}
 .f-link{appearance:none;border:0;background:none;padding:0;color:var(--gold);font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.f-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+.f-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:2px}
+.f-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx);cursor:pointer;user-select:none}
+.f-check input{accent-color:var(--gold);width:14px;height:14px}
+.f-divider{height:1px;background:var(--line);margin:4px 0}
 
-.btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:9px 14px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;transition:border-color .16s ease,color .16s ease,background .16s ease}
+.btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:8px 13px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:border-color .16s ease,color .16s ease,background .16s ease;text-decoration:none}
 .btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.is-gold{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
 .btn.is-gold:hover{background:var(--gold-hi);border-color:var(--gold-hi);color:#111}
+.btn.is-danger{border-color:rgba(223,110,110,.35);color:var(--danger)}
+.btn.is-danger:hover{background:rgba(223,110,110,.12);border-color:var(--danger)}
+.btn.is-sm{padding:5.5px 9px;font-size:11px;border-radius:7px}
 .btn.is-full{flex:1}
 
-.atlas-preview-list{display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
-.atlas-preview-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:var(--elev);border-radius:8px;border:1px solid var(--line)}
+/* Detail View Media & Meta */
+.det-hero-cat{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.det-title{margin:2px 0 0;font-family:var(--brand);font-size:16px;font-weight:600;line-height:1.3}
+.det-meta-grid{display:grid;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:10px;padding:12px}
+.det-meta-row{display:grid;gap:2px}
+.det-meta-row span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}
+.det-meta-row strong{font-size:12px;font-weight:500;color:var(--tx);line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.det-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.det-photo-tile{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--elev);cursor:pointer}
+.det-photo-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.det-photo-tile.is-feat{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.det-photo-ops{position:absolute;inset:auto 4px 4px 4px;display:flex;justify-content:space-between;gap:4px}
+.det-photo-op{appearance:none;border:0;background:rgba(8,8,7,.82);color:#fff;width:22px;height:22px;border-radius:6px;font-size:11px;cursor:pointer;display:grid;place-items:center}
+.det-photo-op.is-on{color:var(--gold)}
+.det-photo-op.is-del:hover{color:var(--danger)}
+.det-vid-list{display:grid;gap:6px}
+.det-vid-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--elev);border:1px solid var(--line);border-radius:8px}
+
+/* Quick Preview & Trip Stops & Route Cards */
+.atlas-preview-list,.trip-stops,.route-list,.tools-grid{display:grid;gap:8px}
+.atlas-preview-row,.trip-stop-card,.route-card{padding:10px 11px;background:var(--elev);border-radius:9px;border:1px solid var(--line);display:grid;gap:6px}
+.atlas-preview-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .atlas-preview-main{display:grid;gap:2px;min-width:0}
 .atlas-preview-name{font-size:12px;font-weight:600;color:var(--tx)}
 .atlas-preview-meta{font-size:11px;color:var(--mu)}
 .atlas-preview-tag{font-size:10.5px;font-weight:600;color:var(--gold);white-space:nowrap}
 .atlas-preview-tag.is-warn{color:#e09b52}
 
+.trip-stop-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.trip-stop-num{width:22px;height:22px;border-radius:50%;background:var(--gold);color:#111;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}
+.trip-leg-pill{font-size:10.5px;color:var(--gold);padding:3px 9px;border-radius:999px;background:rgba(191,160,102,.1);border:1px solid rgba(191,160,102,.2);justify-self:start}
+
+.mode-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mode-pill{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--mu);padding:7px 4px;border-radius:8px;font-size:11px;font-weight:500;cursor:pointer;text-align:center}
+.mode-pill.is-active{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+
+.tools-grid{grid-template-columns:1fr 1fr}
+.tool-tile{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:14px 12px;border-radius:10px;display:grid;gap:5px;text-align:left;cursor:pointer}
+.tool-tile:hover{border-color:var(--gold)}
+.tool-tile strong{font-size:12.5px;font-weight:600}
+.tool-tile span{font-size:11px;color:var(--mu)}
+
 /* Zone 3: Full-Height Map Canvas */
 .map-zone{position:relative;height:100vh;width:100%;background:#0e0d0b;overflow:hidden}
 #supplierMap{height:100%;width:100%;z-index:1}
 
-/* Single Minimal Floating Layer Switcher (Top-Right) */
+/* Floating Layer Switcher & Banners */
 .map-layers{position:absolute;top:16px;right:16px;z-index:500;display:inline-flex;padding:3px;background:rgba(12,12,11,.88);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .map-layers button{appearance:none;border:0;background:transparent;color:var(--mu);padding:6px 12px;border-radius:7px;font-size:11.5px;font-weight:500;cursor:pointer;transition:background .16s ease,color .16s ease}
 .map-layers button:hover{color:var(--tx)}
 .map-layers button.is-active{background:var(--gold);color:#111;font-weight:600}
 
-/* Subtle Pin Hint Pill (Bottom-Right) */
+.map-banner{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:520;display:inline-flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;background:rgba(14,13,11,.94);border:1px solid var(--gold);color:var(--tx);font-size:12px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.map-banner[hidden]{display:none}
 .map-hint{position:absolute;right:16px;bottom:22px;z-index:480;padding:6px 12px;background:rgba(12,12,11,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--mu);pointer-events:none}
 
 /* Leaflet Dark Luxury Overrides */
@@ -137,23 +193,67 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 
 .leaflet-popup-content-wrapper{background:#11100e;color:var(--tx);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
 .leaflet-popup-tip{background:#11100e}
-.leaflet-popup-content{margin:14px 16px;min-width:225px;font-family:var(--font)}
+.leaflet-popup-content{margin:14px 16px;min-width:235px;font-family:var(--font)}
 .sm-pop-cat{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
 .sm-pop-name{font-size:14px;font-weight:600;color:var(--tx);margin:0 0 8px}
-.sm-pop-meta{font-size:11.5px;color:var(--mu);line-height:1.5;margin:0 0 12px;display:grid;gap:3px}
+.sm-pop-meta{font-size:11.5px;color:var(--mu);line-height:1.5;margin:0 0 11px;display:grid;gap:3px}
 .sm-pop-meta strong{color:var(--tx);font-weight:500}
 .sm-pop-actions{display:flex;gap:6px;flex-wrap:wrap}
-.sm-pop-btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:5px 10px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;text-decoration:none}
+.sm-pop-btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:5px 9px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;text-decoration:none}
 .sm-pop-btn:hover{border-color:var(--gold);color:var(--gold)}
+.sm-pop-btn.is-gold{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
 .sm-pop-btn.is-del{color:var(--danger)}
 
 .marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background-color:rgba(191,160,102,.28)!important}
 .marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background-color:#11100e!important;color:var(--gold)!important;border:1.5px solid var(--gold);font-family:var(--font)!important;font-weight:600!important;font-size:11.5px!important}
 
+/* Dark Luxury Overlays (Visual Gallery, Lightbox, Dialogs) */
+.sm-overlay{position:fixed;inset:0;z-index:900;background:rgba(8,8,7,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:flex;flex-direction:column;overflow:hidden}
+.sm-overlay[hidden]{display:none}
+.gal-head{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--pane)}
+.gal-head-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gal-head h2{margin:0;font-family:var(--brand);font-size:15px;font-weight:600}
+.gal-head-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gal-grid{flex:1;overflow-y:auto;padding:20px 22px 36px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;align-content:start}
+.gal-card{background:var(--pane);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .16s ease}
+.gal-card:hover{border-color:var(--line-hi)}
+.gal-media{position:relative;aspect-ratio:4/3;background:#0a0908;cursor:pointer;overflow:hidden}
+.gal-media img{width:100%;height:100%;object-fit:cover;display:block}
+.gal-media-empty{width:100%;height:100%;display:grid;place-items:center;color:var(--mu);font-size:11.5px}
+.gal-heart{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(8,8,7,.76);color:#fff;cursor:pointer;display:grid;place-items:center;font-size:14px}
+.gal-heart.is-fav{color:#e86a7c;border-color:#e86a7c}
+.gal-cnt{position:absolute;bottom:8px;left:8px;padding:2px 7px;border-radius:999px;background:rgba(8,8,7,.78);font-size:10px;color:var(--tx)}
+.gal-body{padding:11px 12px;display:grid;gap:4px}
+.gal-cat{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--gold);font-weight:600}
+.gal-name{font-size:13px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal-sub{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Lightbox */
+.lb-wrap{position:fixed;inset:0;z-index:960;background:rgba(5,5,4,.96);display:flex;flex-direction:column}
+.lb-wrap[hidden]{display:none}
+.lb-top{padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.lb-stage{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;padding:18px}
+.lb-stage img,.lb-stage video{max-width:92%;max-height:82vh;border-radius:10px;transition:transform .18s ease}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:999px;border:1px solid var(--line);background:rgba(15,14,12,.88);color:var(--tx);font-size:20px;cursor:pointer;display:grid;place-items:center}
+.lb-nav.prev{left:18px}
+.lb-nav.next{right:18px}
+.lb-nav:hover{border-color:var(--gold);color:var(--gold)}
+
+/* Small Centered Dialog (Auth / Guest / Photo Picker) */
+.sm-dialog-bg{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.68);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:18px}
+.sm-dialog-bg[hidden]{display:none}
+.sm-dialog{width:100%;max-width:420px;background:var(--pane);border:1px solid var(--line-hi);border-radius:14px;padding:20px;display:grid;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:86vh;overflow-y:auto}
+.sm-dialog h3{margin:0;font-family:var(--brand);font-size:15px;font-weight:600}
+.pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pp-item{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:2px solid transparent;cursor:pointer}
+.pp-item.is-picked{border-color:var(--gold)}
+.pp-item img{width:100%;height:100%;object-fit:cover;display:block}
+.pp-check{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:rgba(8,8,7,.85);border:1px solid var(--line);color:var(--gold);font-size:11px;font-weight:700;display:grid;place-items:center}
+
 .sm-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(12px);background:#141310;color:var(--tx);border:1px solid var(--gold);padding:9px 16px;border-radius:999px;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:999;box-shadow:0 12px 30px rgba(0,0,0,.45)}
 .sm-toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* Sheet handle & mobile/tablet helpers (hidden on desktop) */
+/* Sheet handle & mobile/tablet helpers */
 .pane-handle{display:none}
 .pane-close-mob{display:none;appearance:none;border:0;background:transparent;color:var(--mu);font-size:18px;line-height:1;padding:4px 6px;cursor:pointer}
 .pane-close-mob:hover{color:var(--tx)}
@@ -161,33 +261,32 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .mob-map-fabs,.mob-brand-chip{display:none}
 .pane-scrim{display:none}
 
-/* Tablet View (768px - 1024px): slim rail + overlay drawer so map stays full-width */
+/* Tablet View (768px - 1024px) */
 @media(max-width:1024px) and (min-width:768px){
   .studio,.studio.is-pane-collapsed{grid-template-columns:58px minmax(0,1fr)}
   .rail-btn{width:42px;height:42px}
-  .pane{position:fixed;top:0;bottom:0;left:58px;width:340px;height:100dvh;box-shadow:14px 0 40px rgba(0,0,0,.55);transform:translateX(0);transition:transform .24s cubic-bezier(.16,1,.3,1)}
+  .pane{position:fixed;top:0;bottom:0;left:58px;width:356px;height:100dvh;box-shadow:14px 0 40px rgba(0,0,0,.55);transform:translateX(0);transition:transform .24s cubic-bezier(.16,1,.3,1)}
   .studio.is-pane-collapsed .pane{transform:translateX(-104%);pointer-events:none}
   .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
   .pane-scrim{display:block;position:fixed;inset:0 0 0 58px;background:rgba(0,0,0,.38);z-index:520;opacity:1;transition:opacity .2s ease}
   .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
 }
 
-/* Mobile View (<= 767px): native full-bleed map + bottom nav bar + slide-up sheet */
+/* Mobile View (<= 767px): native full-bleed map + 5-col bottom nav + slide-up sheet */
 @media(max-width:767px){
   html,body,.studio,.map-zone{height:100dvh}
   .studio,.studio.is-pane-collapsed{display:block;position:relative;width:100vw;height:100dvh;overflow:hidden}
   .map-zone{position:fixed;inset:0;width:100%;height:100dvh}
 
-  /* Bottom Navigation Bar replacing left rail - 5 equal columns */
-  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:700}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:700;overflow:visible}
   .rail-group,.rail-group.is-secondary{display:contents}
-  .rail-mark,.rail-div,#clusterBtn,#centerMapBtn,#exportJsonBtn{display:none}
+  .rail-mark,.rail-div,.rail-desk-only{display:none!important}
+  .rail-mob-only{display:flex}
   .rail-btn{width:100%;min-width:0;height:46px;padding:4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
   .rail-btn svg{width:18px;height:18px}
   .rail-label{display:block;font-size:10px;font-weight:500;letter-spacing:.01em;line-height:1}
 
-  /* Slide-Up Bottom Sheet replacing side pane */
-  .pane{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:64dvh;max-height:64dvh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -16px 44px rgba(0,0,0,.6);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
+  .pane{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:68dvh;max-height:68dvh;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -16px 44px rgba(0,0,0,.6);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
   .studio.is-pane-collapsed .pane{transform:translateY(calc(100% + 76px));pointer-events:none}
   .pane-view{flex:1;min-height:0;height:auto}
   .pane-handle{display:flex;justify-content:center;padding:10px 0 4px;cursor:pointer;flex:none}
@@ -201,14 +300,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   .f-in,.f-sel,.f-ta,.pane-search{font-size:16px}
   .f-row-2{grid-template-columns:1fr}
 
-  /* Mobile scrim behind open sheet */
   .pane-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:620;opacity:1;transition:opacity .22s ease}
   .studio.is-pane-collapsed .pane-scrim{opacity:0;pointer-events:none}
 
-  /* Floating Top-Left Brand & Top-Right Map Switcher (matched 36px height) */
   .mob-brand-chip{position:fixed;top:max(12px,env(safe-area-inset-top,12px));left:12px;z-index:500;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-hi);background:rgba(12,12,11,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--gold);font-family:var(--brand);font-size:11px;font-weight:700;letter-spacing:.12em;display:inline-flex;align-items:center;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
   .map-layers{top:max(12px,env(safe-area-inset-top,12px));right:12px;height:36px;align-items:center;padding:3px;border-radius:10px}
   .map-layers button{height:28px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center}
+  .map-banner{top:56px;max-width:calc(100vw - 24px);font-size:11px}
   .leaflet-top.leaflet-left{display:none}
   .map-hint{display:none}
 
@@ -218,6 +316,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   .mob-fab svg{width:18px;height:18px}
 
   .sm-toast{bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);text-align:center}
+  .gal-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));padding:14px}
 }
 </style>
 </head>
@@ -233,48 +332,78 @@ button,input,select,textarea{font-family:inherit;color:inherit}
         <span class="rail-label">List</span>
       </button>
 
-      <button type="button" class="rail-btn" data-rail-view="manual" id="openAddModalBtn" title="Add Stone Supplier">
+      <button type="button" class="rail-btn staff-only" data-rail-view="manual" id="openAddModalBtn" title="Add Stone Supplier">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         <span class="rail-label">Add</span>
       </button>
 
-      <button type="button" class="rail-btn" data-rail-view="quick" id="quickImportTrigger" title="Quick Import (WeChat / Gaode / Excel)">
+      <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="quick" id="quickImportTrigger" title="Quick Import &amp; Excel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span class="rail-label">Import</span>
       </button>
 
+      <button type="button" class="rail-btn" data-rail-view="trip" id="openTripBtn" title="Trip Itinerary Builder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span class="rail-badge" id="tripBadge" hidden>0</span>
+        <span class="rail-label">Trip</span>
+      </button>
+
+      <button type="button" class="rail-btn rail-desk-only" data-rail-view="route" id="openRouteBtn" title="Directions &amp; Nearest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        <span class="rail-label">Route</span>
+      </button>
+
+      <button type="button" class="rail-btn" id="openGalleryBtn" title="Visual Gallery &amp; Favorites">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span class="rail-label">Gallery</span>
+      </button>
+
+      <button type="button" class="rail-btn rail-mob-only" data-rail-view="tools" id="openToolsBtn" title="More Tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+        <span class="rail-label">Tools</span>
+      </button>
+
       <span class="rail-div" aria-hidden="true"></span>
 
-      <button type="button" class="rail-btn" id="clusterBtn" title="Group nearby pins" aria-pressed="false">
+      <button type="button" class="rail-btn rail-desk-only" id="clusterBtn" title="Group nearby pins" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
       </button>
       <input type="checkbox" id="clusterToggle" hidden>
 
-      <button type="button" class="rail-btn" id="centerMapBtn" title="Fit all pins">
+      <button type="button" class="rail-btn rail-desk-only" id="centerMapBtn" title="Fit all pins">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+      </button>
+
+      <button type="button" class="rail-btn rail-desk-only" id="locateBtn" title="My GPS location &amp; nearest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-5.3 7-12a7 7 0 1 0-14 0c0 6.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      </button>
+
+      <button type="button" class="rail-btn rail-desk-only" id="syncBtn" title="Sync shared database now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
       </button>
     </div>
 
     <div class="rail-group is-secondary">
-      <button type="button" class="rail-btn" id="exportCsvBtn" title="Export CSV">
+      <button type="button" class="rail-btn rail-desk-only" id="guestBtn" title="Guest Mode (Client Presentation)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </button>
+
+      <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="data" id="openDataBtn" title="Export, Backup ZIP &amp; Restore">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span class="rail-label">Export</span>
       </button>
-      <button type="button" class="rail-btn" id="exportJsonBtn" title="Backup JSON">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      </button>
-      <button type="button" class="rail-btn" data-rail-view="apikey" id="openApiKeyBtn" title="Gaode API Key">
+
+      <button type="button" class="rail-btn rail-desk-only" data-rail-view="apikey" id="openApiKeyBtn" title="Gaode API Key &amp; Account">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9.5-9.5"/><path d="M17 6l3 3"/></svg>
-        <span class="rail-label">Key</span>
       </button>
     </div>
   </nav>
 
   <div class="pane-scrim" id="paneScrim" aria-hidden="true"></div>
 
-  <!-- Zone 2: Clean Contextual Side Pane (Bottom Sheet on Mobile, Overlay Drawer on Tablet) -->
+  <!-- Zone 2: Clean Contextual Side Pane -->
   <aside class="pane" id="studioPane" aria-label="Stone supplier workspace">
     <div class="pane-handle" id="paneHandle" aria-label="Close panel"><i></i></div>
+
     <!-- VIEW 1: SUPPLIER LIST -->
     <div class="pane-view" data-pane-view="list">
       <div class="pane-head">
@@ -283,21 +412,35 @@ button,input,select,textarea{font-family:inherit;color:inherit}
           <span class="pane-count" id="supCount">0</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
-          <button type="button" class="f-link" id="headAddBtn">+ Add</button>
+          <button type="button" class="f-link staff-only" id="headAddBtn">+ Add</button>
           <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
         </div>
       </div>
       <div class="pane-search-box">
         <div class="pane-search-in">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
-          <input type="search" id="dirSearch" class="pane-search" placeholder="Search supplier, stone, city…" aria-label="Search stone suppliers">
+          <input type="search" id="dirSearch" class="pane-search" placeholder="Search supplier, stone, city, code…" aria-label="Search stone suppliers">
         </div>
       </div>
       <div class="atlas-cats" id="catFilterPills" role="group" aria-label="Filter by stone category"></div>
       <div class="pane-scroll" id="dirList"></div>
     </div>
 
-    <!-- VIEW 2: ADD / EDIT SUPPLIER -->
+    <!-- VIEW 2: SUPPLIER FULL DETAIL -->
+    <div class="pane-view" data-pane-view="detail" hidden>
+      <div class="pane-head">
+        <button type="button" class="pane-back" data-back-list>← Suppliers</button>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="btn is-sm" id="detFavBtn" title="Favorite">♡</button>
+          <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+        </div>
+      </div>
+      <div class="pane-form" id="detailBody"></div>
+      <input type="file" id="detPhotoInput" accept="image/*" multiple hidden>
+      <input type="file" id="detVideoInput" accept="video/*" hidden>
+    </div>
+
+    <!-- VIEW 3: ADD / EDIT SUPPLIER -->
     <div class="pane-view" data-pane-view="manual" hidden>
       <div class="pane-head">
         <h2 id="addModalTitle">Add Stone Supplier</h2>
@@ -338,8 +481,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}
         </div>
 
         <div class="f-group">
-          <label class="f-label" for="supNotes">Stone Specialties</label>
-          <input type="text" id="supNotes" class="f-in" placeholder="Calacatta Gold, 20mm bookmatch lots">
+          <label class="f-label" for="supProducts">Products &amp; Stone Specialties (one per line)</label>
+          <textarea id="supProducts" class="f-ta" style="min-height:66px" placeholder="Calacatta Gold 20mm bookmatch&#10;Arabescato Corchia slabs&#10;Custom CNC vanity tops"></textarea>
+        </div>
+
+        <div class="f-group">
+          <label class="f-label" for="supNotes">Notes (MOQ, lead time, sales notes)</label>
+          <textarea id="supNotes" class="f-ta" style="min-height:60px" placeholder="MOQ 1 bundle, 10-day finishing lead time…"></textarea>
         </div>
 
         <div class="f-group">
@@ -361,7 +509,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
           </div>
         </div>
 
-        <p class="f-note">Tip: <strong>click anywhere on the map</strong> to drop a pin and auto-fill coordinates.</p>
+        <div class="f-actions">
+          <button type="button" class="btn is-sm" id="pickLocationBtn">Pick location on map</button>
+          <button type="button" class="btn is-sm" id="formAddPhotosBtn">+ Add Photos</button>
+          <input type="file" id="formPhotoInput" accept="image/*" multiple hidden>
+        </div>
+        <div id="formPhotoPreview" class="det-photo-grid" hidden></div>
 
         <div class="f-actions">
           <button type="submit" class="btn is-gold is-full" id="saveSupBtn">Save Supplier</button>
@@ -370,7 +523,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       </form>
     </div>
 
-    <!-- VIEW 3: QUICK IMPORT -->
+    <!-- VIEW 4: QUICK IMPORT & EXCEL WIZARD -->
     <div class="pane-view" data-pane-view="quick" hidden>
       <div class="pane-head">
         <h2>Quick Import</h2>
@@ -381,74 +534,331 @@ button,input,select,textarea{font-family:inherit;color:inherit}
           <label class="f-label" for="quickInput">WeChat, Gaode, Tencent Links or Addresses</label>
           <textarea id="quickInput" class="f-ta" placeholder="Paste Gaode (surl.amap.com), Tencent (map.qq.com), Google Maps links, coordinates, or supplier names &amp; addresses (one per line)."></textarea>
         </div>
-        <p class="f-note">Paste links directly or <button type="button" class="f-link" id="importExcelBtn">upload Excel / CSV / JSON</button> to bulk-import.</p>
-        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.json" hidden>
         <div class="f-actions">
           <button type="button" class="btn is-gold is-full" id="parsePreviewBtn">Parse &amp; Preview</button>
           <button type="button" class="btn" id="redetectBtn">Re-detect</button>
+          <button type="button" class="btn" id="clearQuickBtn">Clear</button>
         </div>
+
         <div id="quickPreviewWrap" hidden>
           <div class="atlas-preview-list" id="quickPreviewList"></div>
           <div class="f-actions" style="margin-top:10px">
-            <button type="button" class="btn is-gold is-full" id="commitPreviewBtn">Add to Map</button>
+            <button type="button" class="btn is-gold is-full" id="commitPreviewBtn">Add All Ready</button>
+          </div>
+        </div>
+
+        <div class="f-divider"></div>
+        <div class="f-group">
+          <label class="f-label">Bulk Import from Excel / CSV / JSON</label>
+          <div class="f-actions">
+            <button type="button" class="btn is-sm" id="importExcelBtn">Choose File…</button>
+            <button type="button" class="btn is-sm" id="downloadTemplateBtn">Download Template</button>
+          </div>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.json" hidden>
+        </div>
+
+        <div id="excelWizardBox" class="det-meta-grid" hidden>
+          <div class="f-group">
+            <label class="f-label" for="impSheetSel">Worksheet</label>
+            <select id="impSheetSel" class="f-sel"></select>
+          </div>
+          <div class="f-group">
+            <label class="f-label" for="impModeSel">Import Mode</label>
+            <select id="impModeSel" class="f-sel">
+              <option value="append">Append / Update existing</option>
+              <option value="replace">Replace all suppliers</option>
+            </select>
+          </div>
+          <p class="f-note" id="impSummaryNote"></p>
+          <button type="button" class="btn is-gold is-full" id="impCommitExcelBtn">Run Excel Import</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 5: TRIP ITINERARY BUILDER -->
+    <div class="pane-view" data-pane-view="trip" hidden>
+      <div class="pane-head">
+        <div class="pane-title-wrap">
+          <h2>Trip Itinerary</h2>
+          <span class="pane-count" id="tripCount">0</span>
+        </div>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <div class="pane-form">
+        <div class="f-group">
+          <label class="f-label" for="tripTitle">Itinerary Title</label>
+          <input type="text" id="tripTitle" class="f-in" value="Stone Supplier Visit Itinerary" placeholder="Stone Supplier Visit Itinerary">
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="tripClient">Client Name (Optional)</label>
+          <input type="text" id="tripClient" class="f-in" placeholder="Client or project name">
+        </div>
+        <div class="f-row-2">
+          <div class="f-group">
+            <label class="f-label" for="tripStart">Start Date</label>
+            <input type="date" id="tripStart" class="f-in">
+          </div>
+          <div class="f-group">
+            <label class="f-label" for="tripEnd">End Date</label>
+            <input type="date" id="tripEnd" class="f-in">
+          </div>
+        </div>
+        <label class="f-check"><input type="checkbox" id="tripAllPhotos" checked> Include all photos by default</label>
+        <label class="f-check"><input type="checkbox" id="tripClientVer"> Client version (use codenames, hide contacts)</label>
+
+        <div class="f-actions">
+          <button type="button" class="btn is-sm" id="btnGenCodes">Auto-name: Factory A, B, C…</button>
+          <button type="button" class="btn is-sm is-danger" id="btnClearTrip">Clear Trip</button>
+        </div>
+
+        <div class="f-divider"></div>
+        <div id="tripStopsList" class="trip-stops"></div>
+
+        <div class="f-divider"></div>
+        <div class="f-group">
+          <label class="f-label">Export Itinerary</label>
+          <div class="f-actions">
+            <button type="button" class="btn is-gold is-sm" id="btnExportPPT">PowerPoint (.pptx)</button>
+            <button type="button" class="btn is-sm" id="btnExportPDF">PDF</button>
+            <button type="button" class="btn is-sm" id="btnExportTripXlsx">Excel (.xlsx)</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- VIEW 4: GAODE API KEY -->
-    <div class="pane-view" data-pane-view="apikey" hidden>
+    <!-- VIEW 6: DIRECTIONS & NEAREST -->
+    <div class="pane-view" data-pane-view="route" hidden>
       <div class="pane-head">
-        <h2>Gaode API Key</h2>
+        <h2>Directions &amp; Nearest</h2>
         <button type="button" class="pane-back" data-back-list>← List</button>
       </div>
-      <form class="pane-form" id="apiKeyForm">
-        <p class="f-note">Your Gaode (AMap) JS API key and security code power Chinese factory &amp; address geocoding. Saved locally in your browser.</p>
+      <div class="pane-form">
         <div class="f-group">
-          <label class="f-label" for="gaodeKeyInput">JS API Key</label>
-          <input type="text" id="gaodeKeyInput" class="f-in" autocomplete="off">
+          <label class="f-label" for="routeFromSel">Start Point</label>
+          <select id="routeFromSel" class="f-sel"></select>
         </div>
         <div class="f-group">
-          <label class="f-label" for="gaodeSecInput">Security Code (JSCODE)</label>
-          <input type="text" id="gaodeSecInput" class="f-in" autocomplete="off">
+          <label class="f-label" for="routeToSel">Destination Supplier</label>
+          <select id="routeToSel" class="f-sel"></select>
+        </div>
+        <div class="mode-pills" id="routeModePills">
+          <button type="button" class="mode-pill is-active" data-rmode="drive">Drive</button>
+          <button type="button" class="mode-pill" data-rmode="walk">Walk</button>
+          <button type="button" class="mode-pill" data-rmode="bike">Bike</button>
+          <button type="button" class="mode-pill" data-rmode="transit">Transit</button>
         </div>
         <div class="f-actions">
-          <button type="submit" class="btn is-gold is-full">Save Key</button>
+          <button type="button" class="btn is-gold is-full" id="calcRouteBtn">Calculate Route</button>
+          <button type="button" class="btn" id="clearRouteBtn">Clear</button>
         </div>
-      </form>
+        <div id="routeResultBox" class="route-card" hidden></div>
+
+        <div class="f-divider"></div>
+        <div class="f-actions">
+          <button type="button" class="btn is-full" id="routeLocateBtn">Locate Me &amp; Show Nearest</button>
+        </div>
+        <div id="nearestList" class="route-list"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 7: DATA, EXPORT & BACKUP -->
+    <div class="pane-view" data-pane-view="data" hidden>
+      <div class="pane-head">
+        <h2>Export &amp; Backup</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <div class="pane-form">
+        <p class="f-note">Export your stone supplier database or create a full offline archive including uploaded photos.</p>
+        <div class="f-actions">
+          <button type="button" class="btn is-gold is-full" id="exportXlsxBtn">Export Excel (.xlsx)</button>
+        </div>
+        <div class="f-actions">
+          <button type="button" class="btn is-full" id="exportCsvBtn">Export CSV</button>
+          <button type="button" class="btn is-full" id="exportJsonBtn">Backup JSON</button>
+        </div>
+        <div class="f-actions">
+          <button type="button" class="btn is-full" id="backupZipBtn">Backup ZIP (Data + Photos)</button>
+        </div>
+        <div class="f-divider"></div>
+        <div class="f-group">
+          <label class="f-label">Restore from Backup JSON</label>
+          <button type="button" class="btn is-full" id="restoreJsonBtn">Restore JSON Backup…</button>
+          <input type="file" id="restoreJsonInput" accept=".json" hidden>
+        </div>
+        <div class="f-divider"></div>
+        <button type="button" class="btn is-full" id="dataSyncBtn">Sync Cloud Database Now</button>
+      </div>
+    </div>
+
+    <!-- VIEW 8: GAODE API KEY & ACCOUNT -->
+    <div class="pane-view" data-pane-view="apikey" hidden>
+      <div class="pane-head">
+        <h2>Settings &amp; Account</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <div class="pane-form">
+        <div class="det-meta-grid">
+          <div class="det-meta-row">
+            <span>Session Status</span>
+            <strong id="acctStatusText">Team Member (Signed In)</strong>
+          </div>
+          <div class="f-actions" style="margin-top:4px">
+            <button type="button" class="btn is-sm" id="acctLoginBtn">Sign In</button>
+            <button type="button" class="btn is-sm" id="acctGuestBtn">Guest Mode</button>
+            <button type="button" class="btn is-sm is-danger" id="acctLogoutBtn">Sign Out</button>
+          </div>
+        </div>
+        <div class="f-divider"></div>
+        <p class="f-note">Pre-configured with your <strong>Gaode AMap JS API</strong> key for high-accuracy geocoding, place search, and routing across China.</p>
+        <div class="f-group">
+          <label class="f-label" for="gaodeKeyInput">AMap JS API Key</label>
+          <input type="text" id="gaodeKeyInput" class="f-in" placeholder="e60c498184f4c1fab125f5ee8cd1b77b">
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="gaodeSecInput">Security JS Code (securityJsCode)</label>
+          <input type="text" id="gaodeSecInput" class="f-in" placeholder="5868bd7f7d67e9880e2a36401a72337e">
+        </div>
+        <div class="f-actions">
+          <button type="button" class="btn is-gold is-full" id="saveGaodeBtn">Save Key</button>
+          <button type="button" class="btn" id="resetGaodeBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 9: MOBILE TOOLS LAUNCHER -->
+    <div class="pane-view" data-pane-view="tools" hidden>
+      <div class="pane-head">
+        <h2>Studio Tools</h2>
+        <button type="button" class="pane-close-mob" data-close-pane aria-label="Close panel">×</button>
+      </div>
+      <div class="pane-form">
+        <div class="tools-grid">
+          <button type="button" class="tool-tile staff-only" data-open-tool="quick"><strong>Quick Import</strong><span>WeChat, Gaode, Excel</span></button>
+          <button type="button" class="tool-tile" data-open-tool="route"><strong>Directions</strong><span>Route &amp; Nearest GPS</span></button>
+          <button type="button" class="tool-tile staff-only" data-open-tool="data"><strong>Export &amp; Backup</strong><span>Excel, CSV, ZIP, Restore</span></button>
+          <button type="button" class="tool-tile" id="mobGuestTile"><strong>Guest Mode</strong><span>Hide names for clients</span></button>
+          <button type="button" class="tool-tile" id="mobSyncTile"><strong>Sync Cloud</strong><span>Reload latest database</span></button>
+          <button type="button" class="tool-tile" data-open-tool="apikey"><strong>Settings</strong><span>API Key &amp; Account</span></button>
+        </div>
+      </div>
     </div>
   </aside>
 
-  <!-- Zone 3: Full-Height Interactive Map -->
+  <!-- Zone 3: Full-Height Map Canvas -->
   <main class="map-zone">
-    <div id="supplierMap" role="application" aria-label="Interactive stone slab supplier map"></div>
-
     <a href="index.html" class="mob-brand-chip" aria-label="Back to SlabMatch">SLABMATCH</a>
+    <div id="supplierMap" aria-label="Stone supplier map"></div>
 
-    <div class="map-layers" id="mapLayerSeg" role="group" aria-label="Map style">
-      <button type="button" class="is-active" data-layer="detailed">Detailed</button>
+    <div class="map-banner" id="guestBanner" hidden>
+      <span>Guest Mode · Showing codes only</span>
+      <button type="button" class="btn is-sm is-gold" id="bannerExitGuestBtn">Exit</button>
+    </div>
+
+    <div class="map-banner" id="pickBanner" hidden>
+      <span>Click anywhere on the map to set location</span>
+      <button type="button" class="btn is-sm" id="cancelPickBtn">Cancel</button>
+    </div>
+
+    <div class="map-layers" role="group" aria-label="Map style">
+      <button type="button" data-layer="detailed" class="is-active">Detailed</button>
       <button type="button" data-layer="dark">Dark</button>
       <button type="button" data-layer="satellite">Satellite</button>
     </div>
 
-    <div class="mob-map-fabs" aria-label="Map quick controls">
+    <div class="mob-map-fabs" aria-label="Map controls">
+      <button type="button" class="mob-fab" id="mobLocateBtn" title="My GPS location">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-5.3 7-12a7 7 0 1 0-14 0c0 6.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      </button>
       <button type="button" class="mob-fab" id="mobClusterBtn" title="Group nearby pins" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="15" r="3.5"/><circle cx="16" cy="8" r="2"/></svg>
       </button>
       <button type="button" class="mob-fab" id="mobCenterBtn" title="Fit all pins">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
       </button>
     </div>
 
-    <div class="map-hint">Click anywhere on the map to pin a new supplier</div>
+    <div class="map-hint">Click map to pin a supplier</div>
   </main>
+</div>
+
+<!-- FULL-SCREEN VISUAL GALLERY OVERLAY -->
+<div class="sm-overlay" id="galleryOverlay" hidden>
+  <div class="gal-head">
+    <div class="gal-head-left">
+      <h2>Visual Gallery</h2>
+      <input type="search" id="galSearch" class="f-in" style="width:210px;padding:6.5px 10px" placeholder="Search name, code, stone…">
+      <select id="galCatSel" class="f-sel" style="width:auto;padding:6.5px 10px"></select>
+    </div>
+    <div class="gal-head-right">
+      <button type="button" class="btn is-sm" id="galFavOnlyBtn">♥ Favorites (<span id="galFavCount">0</span>)</button>
+      <button type="button" class="btn is-sm is-gold" id="galCloseBtn">Map</button>
+    </div>
+  </div>
+  <div class="gal-grid" id="galGrid"></div>
+</div>
+
+<!-- PHOTO & VIDEO LIGHTBOX -->
+<div class="lb-wrap" id="lightboxOverlay" hidden>
+  <div class="lb-top">
+    <span id="lbCaption" style="font-size:12.5px;font-weight:500"></span>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button type="button" class="btn is-sm" id="lbFavBtn">♡</button>
+      <button type="button" class="btn is-sm" id="lbZoomOutBtn">−</button>
+      <button type="button" class="btn is-sm" id="lbZoomInBtn">+</button>
+      <button type="button" class="btn is-sm" id="lbCloseBtn">✕</button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lbStage">
+    <button type="button" class="lb-nav prev" id="lbPrevBtn">‹</button>
+    <img id="lbImg" alt="Supplier photo" hidden>
+    <video id="lbVid" controls playsinline hidden></video>
+    <button type="button" class="lb-nav next" id="lbNextBtn">›</button>
+  </div>
+</div>
+
+<!-- PHOTO PICKER MODAL (FOR TRIP ITINERARY) -->
+<div class="sm-dialog-bg" id="photoPickDialog" hidden>
+  <div class="sm-dialog">
+    <h3 id="ppTitle">Choose photos for itinerary</h3>
+    <p class="f-note">Select which photos to include on this supplier's PowerPoint &amp; PDF slide.</p>
+    <div class="pp-grid" id="ppGrid"></div>
+    <div class="f-actions">
+      <button type="button" class="btn is-sm" id="ppAllBtn">Use all photos</button>
+      <button type="button" class="btn is-sm" id="ppCancelBtn">Cancel</button>
+      <button type="button" class="btn is-sm is-gold is-full" id="ppDoneBtn">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- GUEST MODE / LOGIN DIALOG -->
+<div class="sm-dialog-bg" id="authDialog" hidden>
+  <div class="sm-dialog">
+    <h3 id="authDialogTitle">Team Sign In</h3>
+    <p class="f-note" id="authDialogDesc">Sign in to manage suppliers, upload photos, and export itineraries.</p>
+    <div class="f-group" id="authEmailWrap">
+      <label class="f-label" for="authEmail">Email</label>
+      <input type="email" id="authEmail" class="f-in" placeholder="team@slabmatch.com">
+    </div>
+    <div class="f-group">
+      <label class="f-label" for="authPass">Password</label>
+      <input type="password" id="authPass" class="f-in" placeholder="••••••••">
+    </div>
+    <p class="f-note" id="authErr" style="color:var(--danger)" hidden></p>
+    <div class="f-actions">
+      <button type="button" class="btn is-gold is-full" id="authSubmitBtn">Confirm</button>
+      <button type="button" class="btn" id="authCancelBtn">Cancel</button>
+    </div>
+  </div>
 </div>
 
 <div class="sm-toast" id="smToast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.js" crossorigin=""></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" crossorigin=""></script>
-<script src="suppliers.js?v=12"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="suppliers.js?v=7"></script>
 </body>
 </html>
