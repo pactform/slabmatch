@@ -157,14 +157,105 @@
     return s.address || s.products || s.notes || (CATEGORIES[s.category] || CATEGORIES.marble).full;
   }
 
-  /* ==== CLOUD API ==== */
+  /* ==== ZERO-LOSS OFFLINE-FIRST CLOUD SYNC ==== */
+  const PENDING_KEY = 'slabmatch_pending_v1';
+  function loadPending() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
+      return {
+        upserts: p.upserts && typeof p.upserts === 'object' ? p.upserts : {},
+        deletes: Array.isArray(p.deletes) ? p.deletes : []
+      };
+    } catch { return { upserts: {}, deletes: [] }; }
+  }
+  function savePending(p) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+  }
+  function queuePending(payload) {
+    const p = loadPending();
+    if (payload.action === 'upsert' && payload.supplier?.id) {
+      p.upserts[payload.supplier.id] = payload.supplier;
+      p.deletes = p.deletes.filter((id) => id !== payload.supplier.id);
+    } else if (payload.action === 'bulk_upsert' && Array.isArray(payload.suppliers)) {
+      payload.suppliers.forEach((s) => {
+        if (s && s.id) {
+          p.upserts[s.id] = s;
+          p.deletes = p.deletes.filter((id) => id !== s.id);
+        }
+      });
+    } else if (payload.action === 'delete' && payload.id) {
+      delete p.upserts[payload.id];
+      if (!p.deletes.includes(payload.id)) p.deletes.push(payload.id);
+    }
+    savePending(p);
+  }
+  function clearPendingFor(payload) {
+    const p = loadPending();
+    if (payload.action === 'upsert' && payload.supplier?.id) {
+      delete p.upserts[payload.supplier.id];
+    } else if (payload.action === 'bulk_upsert' && Array.isArray(payload.suppliers)) {
+      payload.suppliers.forEach((s) => { if (s && s.id) delete p.upserts[s.id]; });
+    } else if (payload.action === 'delete' && payload.id) {
+      p.deletes = p.deletes.filter((id) => id !== payload.id);
+    }
+    savePending(p);
+  }
+
+  async function flushPendingSync() {
+    const p = loadPending();
+    const ups = Object.values(p.upserts);
+    for (const sup of ups) {
+      const res = await rawCloudPost({ action: 'upsert', supplier: sup });
+      if (res && res.ok) delete p.upserts[sup.id];
+    }
+    const remDel = [];
+    for (const id of p.deletes) {
+      const res = await rawCloudPost({ action: 'delete', id });
+      if (!(res && res.ok)) remDel.push(id);
+    }
+    p.deletes = remDel;
+    savePending(p);
+    return p;
+  }
+
+  async function rawCloudPost(payload) {
+    try {
+      const res = await fetch(CLOUD_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch { return null; }
+  }
+
+  async function cloudPost(payload) {
+    const isMutation = ['upsert', 'bulk_upsert', 'delete'].includes(payload?.action);
+    if (isMutation) queuePending(payload);
+    const data = await rawCloudPost(payload);
+    if (isMutation && data && data.ok) clearPendingFor(payload);
+    return data;
+  }
+
   async function cloudFetchSuppliers(showToast) {
     try {
+      const remaining = await flushPendingSync();
       const res = await fetch(CLOUD_API_URL, { cache: 'no-store' });
       if (!res.ok) return false;
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.suppliers)) {
-        suppliers = data.suppliers.filter((s) => s && !String(s.id || '').startsWith('sm-seed-')).map(normSupplier);
+        const delSet = new Set(remaining.deletes || []);
+        const remoteMap = new Map();
+        data.suppliers
+          .filter((s) => s && !String(s.id || '').startsWith('sm-seed-') && !delSet.has(s.id))
+          .forEach((s) => remoteMap.set(s.id, normSupplier(s)));
+        /* Preserve any unsynced local upserts so refresh NEVER loses data */
+        Object.values(remaining.upserts || {}).forEach((s) => {
+          if (s && s.id) remoteMap.set(s.id, normSupplier(s));
+        });
+        suppliers = Array.from(remoteMap.values());
         saveSuppliers();
         renderAll();
         if (suppliers.length && !showToast) fitAllMarkers();
@@ -175,18 +266,6 @@
       if (showToast) toast('Offline: using local cache.');
     }
     return false;
-  }
-
-  async function cloudPost(payload) {
-    try {
-      const res = await fetch(CLOUD_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch { return null; }
   }
 
   async function uploadMediaFile(file) {
@@ -2179,13 +2258,108 @@
   });
 
   function collapsePane() {
+    const pane = $('#studioPane');
+    if (pane) { pane.style.height = ''; pane.style.transform = ''; }
     $('#studioShell')?.classList.add('is-pane-collapsed');
     setTimeout(() => map.invalidateSize(), 260);
   }
   $('#paneScrim')?.addEventListener('click', collapsePane);
-  $('#paneHandle')?.addEventListener('click', collapsePane);
   document.querySelectorAll('[data-close-pane]').forEach((b) => b.addEventListener('click', collapsePane));
 
+  /* Real Touch & Pointer Drag for Mobile Bottom Sheet Handle */
+  (function initDraggableMobileSheet() {
+    const pane = $('#studioPane');
+    const handle = $('#paneHandle');
+    if (!pane || !handle) return;
+
+    let dragging = false;
+    let startY = 0;
+    let startH = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let velocity = 0;
+    let moved = false;
+
+    function getClientY(e) {
+      return e.touches ? e.touches[0].clientY : e.clientY;
+    }
+
+    function onStart(e) {
+      if (window.innerWidth > 767) return;
+      if (e.target.closest('button, input, select, textarea, a')) return;
+      dragging = true;
+      moved = false;
+      startY = lastY = getClientY(e);
+      lastT = Date.now();
+      velocity = 0;
+      startH = pane.getBoundingClientRect().height;
+      pane.classList.add('is-dragging');
+    }
+
+    function onMove(e) {
+      if (!dragging) return;
+      const y = getClientY(e);
+      const dy = y - startY;
+      if (Math.abs(dy) > 4) moved = true;
+      const now = Date.now();
+      const dt = Math.max(1, now - lastT);
+      velocity = (y - lastY) / dt;
+      lastY = y;
+      lastT = now;
+
+      const vh = window.innerHeight;
+      const newH = startH - dy;
+      const maxH = vh * 0.88;
+      const minH = vh * 0.22;
+
+      if (newH >= minH) {
+        pane.style.transform = 'translateY(0)';
+        pane.style.height = `${Math.min(maxH, newH)}px`;
+      } else {
+        pane.style.height = `${minH}px`;
+        pane.style.transform = `translateY(${Math.max(0, minH - newH)}px)`;
+      }
+      if (e.cancelable) e.preventDefault();
+    }
+
+    function onEnd() {
+      if (!dragging) return;
+      dragging = false;
+      pane.classList.remove('is-dragging');
+
+      if (!moved) {
+        collapsePane();
+        return;
+      }
+
+      const vh = window.innerHeight;
+      const curH = pane.getBoundingClientRect().height;
+      const ratio = curH / vh;
+
+      pane.style.transform = '';
+      if (velocity > 0.55 || ratio < 0.34) {
+        collapsePane();
+      } else if (velocity < -0.45 || ratio > 0.76) {
+        pane.style.height = '86dvh';
+      } else {
+        pane.style.height = '68dvh';
+      }
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+
+    handle.addEventListener('touchstart', onStart, { passive: true });
+    handle.addEventListener('mousedown', onStart);
+    pane.querySelectorAll('.pane-head').forEach((hd) => {
+      hd.addEventListener('touchstart', onStart, { passive: true });
+      hd.addEventListener('mousedown', onStart);
+    });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('mouseup', onEnd);
+  })();
+
+  window.addEventListener('online', () => cloudFetchSuppliers(false));
   if (window.innerWidth <= 1024) $('#studioShell')?.classList.add('is-pane-collapsed');
   window.addEventListener('resize', () => setTimeout(() => map.invalidateSize(), 220));
 

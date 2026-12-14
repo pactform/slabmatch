@@ -32,7 +32,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;padding:0;height:100%;background:var(--rail);color:var(--tx);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;overflow:hidden}
+html,body{margin:0;padding:0;position:fixed;inset:0;width:100%;height:100%;background:var(--rail);color:var(--tx);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
 button,input,select,textarea{font-family:inherit;color:inherit}
 
 /* 3-Zone Standalone App Shell */
@@ -282,12 +282,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 
 /* Mobile View (<= 767px): crisp architectural mobile layout */
 @media(max-width:767px){
-  html,body,.studio,.map-zone{height:100dvh}
-  .studio,.studio.is-pane-collapsed{display:block;position:relative;width:100vw;height:100dvh;overflow:hidden}
-  .map-zone{position:fixed;inset:0;width:100%;height:100dvh}
+  html,body,.studio,.map-zone{height:100dvh;overscroll-behavior:none}
+  .studio,.studio.is-pane-collapsed{display:block;position:fixed;inset:0;width:100vw;height:100dvh;overflow:hidden;touch-action:none}
+  .map-zone{position:fixed;inset:0;width:100%;height:100dvh;touch-action:none}
 
   /* 5-Column Labeled Bottom Navigation Bar */
-  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:3px;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.98);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);z-index:700;overflow:visible}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:3px;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--line);background:rgba(10,10,9,.98);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);z-index:700;overflow:visible;touch-action:manipulation}
   .rail-group,.rail-group.is-secondary{display:contents}
   .rail-mark,.rail-div,.rail-desk-only{display:none!important}
   .rail-mob-only{display:flex}
@@ -297,21 +297,23 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   .rail-label{display:block;font-size:10px;font-weight:600;letter-spacing:.01em;line-height:1.1}
   .rail-badge{top:3px;right:calc(50% - 18px)}
 
-  /* Crisp Slide-Up Bottom Sheet */
-  .pane{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:74dvh;max-height:74dvh;border-right:0;border-top:1px solid var(--line-hi);border-radius:8px 8px 0 0;box-shadow:0 -18px 48px rgba(0,0,0,.68);z-index:650;transform:translateY(0);transition:transform .28s cubic-bezier(.16,1,.3,1)}
+  /* Crisp Draggable Slide-Up Bottom Sheet */
+  .pane{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));top:auto;width:100%;height:68dvh;max-height:88dvh;min-height:24dvh;border-right:0;border-top:1px solid var(--line-hi);border-radius:8px 8px 0 0;box-shadow:0 -18px 48px rgba(0,0,0,.68);z-index:650;transform:translateY(0);transition:transform .26s cubic-bezier(.16,1,.3,1),height .24s cubic-bezier(.16,1,.3,1);touch-action:pan-y;overscroll-behavior:contain}
+  .pane.is-dragging{transition:none!important}
   .studio.is-pane-collapsed .pane{transform:translateY(calc(100% + 84px));pointer-events:none}
   .pane-view{flex:1;min-height:0;height:auto}
-  .pane-handle{display:flex;justify-content:center;padding:8px 0 4px;cursor:pointer;flex:none}
-  .pane-handle i{width:38px;height:3px;border-radius:2px;background:rgba(255,255,255,.28);display:block}
-  .pane-head{padding:6px 16px 12px}
+  .pane-handle{display:flex;justify-content:center;align-items:center;padding:12px 0 8px;cursor:grab;flex:none;touch-action:none;user-select:none}
+  .pane-handle:active{cursor:grabbing}
+  .pane-handle i{width:46px;height:4px;border-radius:2px;background:rgba(255,255,255,.36);display:block;pointer-events:none}
+  .pane-head{padding:4px 16px 12px;touch-action:none}
   .pane-head h1,.pane-head h2{font-size:14px}
   .pane-close-mob{display:inline-flex;align-items:center;justify-content:center}
   .pane-search-box{padding:10px 16px 8px}
   .pane-search-in{height:40px}
   .atlas-cats{padding:4px 16px 12px;gap:6px}
   .atlas-cat{padding:6px 10px;font-size:11.5px}
-  .pane-scroll{flex:1;min-height:0;padding:8px 12px 22px}
-  .pane-form{flex:1;min-height:0;padding:14px 16px 26px;gap:14px}
+  .pane-scroll{flex:1;min-height:0;padding:8px 12px 22px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+  .pane-form{flex:1;min-height:0;padding:14px 16px 26px;gap:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
   .f-in,.f-sel{height:42px;font-size:15px}
   .f-ta,.pane-search{font-size:15px}
   .btn{height:40px;padding:0 14px;font-size:12.5px}
@@ -883,6 +885,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=15"></script>
+<script src="suppliers.js?v=16"></script>
 </body>
 </html>
