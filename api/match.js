@@ -128,17 +128,13 @@ export default async function handler(req, res) {
     }
 
     const scored = [...bestByCode.values()].sort((a, b) => b.sim - a.sim);
-    const seenFam = new Set();
     const top = [];
     for (const item of scored) {
-      const fam = item.name.split('|')[0].replace(/\s+\d+\s*$/, '').trim().toLowerCase();
-      if (fam && seenFam.has(fam)) continue;
-      if (fam) seenFam.add(fam);
       const sim = item.sim;
-      const score = Math.round(Math.max(60, Math.min(98, 60 + ((sim - 0.45) / 0.45) * 38)));
+      const score = Math.round(Math.max(60, Math.min(99, 60 + ((sim - 0.45) / 0.50) * 39)));
       let reason = 'Matching color palette';
-      if (sim >= 0.80) reason = 'Very close veining & tone';
-      else if (sim >= 0.70) reason = 'Strong visual pattern match';
+      if (sim >= 0.85) reason = 'Exact veining & tone match';
+      else if (sim >= 0.72) reason = 'Strong visual pattern match';
       else if (sim >= 0.60) reason = 'Similar stone character';
       top.push({
         code: item.code,

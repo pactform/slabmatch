@@ -152,7 +152,7 @@ function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
 }
 const initSel=loadSelection();
-const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',crop:{x0:0.16,y0:0.12,x1:0.84,y1:0.82},matches:null,matchMeta:null,matching:false,matchRunId:0};
+const S={cur:initSel[0]||allProducts[0],sel:initSel,photo:null,photoName:'kitchen-inspiration.jpg',crop:{x0:0.04,y0:0.04,x1:0.96,y1:0.96},userCropped:false,matches:null,matchMeta:null,matching:false,matchRunId:0};
 const isSelected=s=>Boolean(s&&S.sel.some(x=>x.c===s.c));
 function syncModalActions(){
   const modal=$('#materialModal');
@@ -363,21 +363,14 @@ function applyLensBox(){
   lens.style.height=((y1-y0)*100).toFixed(2)+'%';
 }
 
-function autoFrameStone(img){
-  try{
-    const best=detectBestStoneRegion(img);
-    if(best&&best.box){
-      S.crop={x0:best.box[0],y0:best.box[1],x1:best.box[2],y1:best.box[3]};
-      applyLensBox();
-      return;
-    }
-  }catch{}
-  S.crop={x0:0.14,y0:0.14,x1:0.86,y1:0.86};
+function autoFrameStone(){
+  S.crop={x0:0.04,y0:0.04,x1:0.96,y1:0.96};
+  S.userCropped=false;
   applyLensBox();
 }
 
 function setPhoto(url,name){
-  S.photo=url;S.photoName=name;S.matches=null;S.matchMeta=null;
+  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;
   $$('#resBox,#xImg').forEach(b=>{b.style.background=url?`center/cover url("${url}")`:'';b.classList.toggle('kit',!url)});
   const revImg=$('#revImg');
   if(revImg){
@@ -422,6 +415,7 @@ function setPhoto(url,name){
       if(mode.includes('s'))y1=Math.min(1,Math.max(y0+MIN,y1+dy));
     }
     S.crop={x0,y0,x1,y1};
+    S.userCropped=true;
     S.matches=null;
     applyLensBox();
   }
@@ -437,6 +431,7 @@ function setPhoto(url,name){
   if(resetBtn){
     resetBtn.addEventListener('click',()=>{
       S.crop={x0:0.04,y0:0.04,x1:0.96,y1:0.96};
+      S.userCropped=false;
       S.matches=null;
       applyLensBox();
     });
@@ -793,9 +788,9 @@ async function runAutoMatch(){
     if(S.crop){const croppedUrl=renderCroppedPreview(refImg,S.crop);if(croppedUrl){const rb=$('#resBox');if(rb){rb.style.background='center/cover url("'+croppedUrl+'")';rb.classList.remove('kit')}}}
   }catch{}
 
-  /* 1. Try China-accessible AI Image Embedding API (Jina CLIP v2 via designvault.org/slabmatch-api/match.php) */
+  /* 1. Try China-accessible AI Image Embedding API (Jina CLIP v2 via Vercel) */
   if(refImg&&S.photo){
-    const queryUrl=prepareQueryDataUrl(refImg,S.crop,512);
+    const queryUrl=prepareQueryDataUrl(refImg,S.userCropped?S.crop:null,512);
     if(queryUrl){
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
       const timer=ctrl?setTimeout(()=>ctrl.abort(),15000):null;
