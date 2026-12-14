@@ -2259,29 +2259,47 @@
 
   function collapsePane() {
     const pane = $('#studioPane');
-    if (pane) { pane.style.height = ''; pane.style.transform = ''; }
+    if (pane) { pane.classList.remove('is-expanded', 'is-dragging'); pane.style.transform = ''; }
     $('#studioShell')?.classList.add('is-pane-collapsed');
-    setTimeout(() => map.invalidateSize(), 260);
+    setTimeout(() => map.invalidateSize(), 340);
   }
   $('#paneScrim')?.addEventListener('click', collapsePane);
   document.querySelectorAll('[data-close-pane]').forEach((b) => b.addEventListener('click', collapsePane));
 
-  /* Real Touch & Pointer Drag for Mobile Bottom Sheet Handle */
+  /* GPU-Accelerated 60/120fps Touch & Pointer Drag for Mobile Bottom Sheet */
   (function initDraggableMobileSheet() {
     const pane = $('#studioPane');
     const handle = $('#paneHandle');
+    const scrim = $('#paneScrim');
     if (!pane || !handle) return;
 
     let dragging = false;
     let startY = 0;
-    let startH = 0;
+    let baseOffset = 0;
+    let currentOffset = 0;
     let lastY = 0;
     let lastT = 0;
     let velocity = 0;
     let moved = false;
+    let rafId = 0;
+
+    function halfOffsetPx() {
+      return Math.round(window.innerHeight * 0.22);
+    }
 
     function getClientY(e) {
       return e.touches ? e.touches[0].clientY : e.clientY;
+    }
+
+    function paintOffset() {
+      rafId = 0;
+      pane.style.transform = `translate3d(0, ${currentOffset}px, 0)`;
+      if (scrim) {
+        const sheetH = pane.offsetHeight || window.innerHeight * 0.86;
+        const vis = Math.max(0, Math.min(1, 1 - currentOffset / sheetH));
+        scrim.style.transition = 'none';
+        scrim.style.opacity = String((vis * 0.95).toFixed(3));
+      }
     }
 
     function onStart(e) {
@@ -2290,9 +2308,10 @@
       dragging = true;
       moved = false;
       startY = lastY = getClientY(e);
-      lastT = Date.now();
+      lastT = performance.now();
       velocity = 0;
-      startH = pane.getBoundingClientRect().height;
+      baseOffset = pane.classList.contains('is-expanded') ? 0 : halfOffsetPx();
+      currentOffset = baseOffset;
       pane.classList.add('is-dragging');
     }
 
@@ -2301,50 +2320,47 @@
       const y = getClientY(e);
       const dy = y - startY;
       if (Math.abs(dy) > 4) moved = true;
-      const now = Date.now();
-      const dt = Math.max(1, now - lastT);
-      velocity = (y - lastY) / dt;
+
+      const now = performance.now();
+      const dt = Math.max(4, now - lastT);
+      velocity = velocity * 0.4 + ((y - lastY) / dt) * 0.6;
       lastY = y;
       lastT = now;
 
-      const vh = window.innerHeight;
-      const newH = startH - dy;
-      const maxH = vh * 0.88;
-      const minH = vh * 0.22;
+      let next = baseOffset + dy;
+      /* Soft rubber-band resistance if pulled above top */
+      if (next < 0) next = next * 0.22;
+      currentOffset = next;
 
-      if (newH >= minH) {
-        pane.style.transform = 'translateY(0)';
-        pane.style.height = `${Math.min(maxH, newH)}px`;
-      } else {
-        pane.style.height = `${minH}px`;
-        pane.style.transform = `translateY(${Math.max(0, minH - newH)}px)`;
-      }
+      if (!rafId) rafId = requestAnimationFrame(paintOffset);
       if (e.cancelable) e.preventDefault();
     }
 
     function onEnd() {
       if (!dragging) return;
       dragging = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       pane.classList.remove('is-dragging');
+      if (scrim) { scrim.style.transition = ''; scrim.style.opacity = ''; }
+
+      const half = halfOffsetPx();
+      const sheetH = pane.offsetHeight || window.innerHeight * 0.86;
 
       if (!moved) {
-        collapsePane();
+        /* Tap handle toggles between half and expanded */
+        pane.style.transform = '';
+        pane.classList.toggle('is-expanded');
         return;
       }
 
-      const vh = window.innerHeight;
-      const curH = pane.getBoundingClientRect().height;
-      const ratio = curH / vh;
-
       pane.style.transform = '';
-      if (velocity > 0.55 || ratio < 0.34) {
+      if (velocity > 0.55 || currentOffset > half + sheetH * 0.28) {
         collapsePane();
-      } else if (velocity < -0.45 || ratio > 0.76) {
-        pane.style.height = '86dvh';
+      } else if (velocity < -0.45 || currentOffset < half * 0.45) {
+        pane.classList.add('is-expanded');
       } else {
-        pane.style.height = '68dvh';
+        pane.classList.remove('is-expanded');
       }
-      setTimeout(() => map.invalidateSize(), 260);
     }
 
     handle.addEventListener('touchstart', onStart, { passive: true });
