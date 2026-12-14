@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'slabmatch_suppliers_v1';
-  const CLOUD_API_URL = 'https://re-sourcedesign.com/slabmatch-api/api.php';
+  const CLOUD_API_URL = 'https://designvault.org/slabmatch-api/api.php';
   const GAODE_CFG_KEY = 'slabmatch_gaode_cfg_v1';
   const DEFAULT_GAODE_CFG = {
     key: 'e60c498184f4c1fab125f5ee8cd1b77b',
