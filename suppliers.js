@@ -929,14 +929,23 @@
 
   /* ==== QUICK IMPORT (WITH SERVER RESOLVE.PHP + EXCEL WIZARD) ==== */
   function extractCoordsFromText(text) {
-    const urlMatch = text.match(/[?&](?:p|position|location|center|coord|point)=([0-9.\-]+)[,%2C]+([0-9.\-]+)/i)
-      || text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    let decoded = text;
+    try { decoded = decodeURIComponent(decodeURIComponent(text)); } catch { try { decoded = decodeURIComponent(text); } catch { /* ignore */ } }
+    const latLonPair = decoded.match(/(?:^|[?&])lat=(-?\d+\.\d+).*?(?:lon|lng)=(-?\d+\.\d+)/i)
+      || decoded.match(/(?:^|[?&])(?:lon|lng)=(-?\d+\.\d+).*?lat=(-?\d+\.\d+)/i);
+    if (latLonPair) {
+      let a = parseFloat(latLonPair[1]), b = parseFloat(latLonPair[2]);
+      if (a > 60 && b < 60) return { lat: b, lng: a };
+      if (Math.abs(a) <= 90 && Math.abs(b) <= 180) return { lat: a, lng: b };
+    }
+    const urlMatch = decoded.match(/[?&](?:p|position|location|center|coord|point|q)=([0-9.\-]+)[,%2C]+([0-9.\-]+)/i)
+      || decoded.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
     if (urlMatch) {
       let a = parseFloat(urlMatch[1]), b = parseFloat(urlMatch[2]);
       if (a > 60 && b < 60) return { lat: b, lng: a };
       return { lat: a, lng: b };
     }
-    const plain = text.match(/(-?\d{1,3}\.\d{3,})\s*[,，\s]\s*(-?\d{1,3}\.\d{3,})/);
+    const plain = decoded.match(/(-?\d{1,3}\.\d{3,})\s*[,，\s]\s*(-?\d{1,3}\.\d{3,})/);
     if (plain) {
       let a = parseFloat(plain[1]), b = parseFloat(plain[2]);
       if (a > 60 && b < 60) return { lat: b, lng: a };
