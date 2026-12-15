@@ -45,7 +45,7 @@
   let selectedId = null;
   let pendingQuickItems = [];
   let pendingFormPhotos = [];
-  let pendingFormStars = [];
+  let pendingFormStars = null;
   let loadedWorkbook = null;
   let tempDropPin = null;
   let pickLocationMode = false;
@@ -469,10 +469,9 @@
   }
   function getStarredPhotos(s) {
     if (!s || !Array.isArray(s.photos) || !s.photos.length) return [];
-    const saved = Array.isArray(featPhotoMap[s.id])
-      ? featPhotoMap[s.id].filter((u) => s.photos.includes(u)).slice(0, 4)
-      : [];
-    if (saved.length) return saved;
+    if (Array.isArray(featPhotoMap[s.id])) {
+      return featPhotoMap[s.id].filter((u) => s.photos.includes(u)).slice(0, 4);
+    }
     return s.photos.slice(0, 4);
   }
   function isPhotoStarred(s, url) {
@@ -517,7 +516,7 @@
     const canEditPhotos = !guestMode && s.photos.length > 0;
     const photosStrip = featPhotos.length
       ? `<div class="sm-pop-photos" data-pop-sup="${esc(s.id)}">${featPhotos.map((u, i) => `<button type="button" class="sm-pop-ph" ${!guestMode && featPhotos.length > 1 ? 'draggable="true"' : ''} data-pop-photo="${esc(s.id)}" data-pop-pidx="${i}" title="${!guestMode ? 'Click to view · Drag to reorder' : 'View photo'}"><img src="${esc(u)}" alt="" loading="lazy">${!guestMode ? `<span class="sm-pop-ph-idx">${i + 1}</span>` : ''}</button>`).join('')}</div>${canEditPhotos ? `<div class="sm-pop-ph-bar"><span>${featPhotos.length > 1 ? 'Drag to reorder' : 'Map photo'}</span><button type="button" class="sm-pop-ph-pick" data-pop-pick="${esc(s.id)}">★ Pick Photos (${featPhotos.length}/${Math.min(4, s.photos.length)})</button></div>` : ''}`
-      : '';
+      : (canEditPhotos ? `<div class="sm-pop-ph-bar"><span>No photos shown on map</span><button type="button" class="sm-pop-ph-pick" data-pop-pick="${esc(s.id)}">★ Pick Photos (0/${Math.min(4, s.photos.length)})</button></div>` : '');
     return `
       <div class="sm-pop-cat">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}</div>
       <div class="sm-pop-name">${esc(displayName(s))}</div>
@@ -1181,16 +1180,18 @@
     const box = $('#formPhotoPreview');
     if (!box) return;
     if (!pendingFormPhotos.length) { box.hidden = true; box.innerHTML = ''; return; }
-    pendingFormStars = pendingFormStars.filter((u) => pendingFormPhotos.includes(u)).slice(0, 4);
+    if (Array.isArray(pendingFormStars)) {
+      pendingFormStars = pendingFormStars.filter((u) => pendingFormPhotos.includes(u)).slice(0, 4);
+    }
     box.hidden = false;
     box.innerHTML = pendingFormPhotos.map((u, idx) => {
-      const starred = pendingFormStars.length ? pendingFormStars.includes(u) : idx < 4;
+      const starred = Array.isArray(pendingFormStars) ? pendingFormStars.includes(u) : idx < 4;
       return `
       <div class="det-photo-tile${starred ? ' is-feat' : ''}" draggable="true" data-form-pidx="${idx}">
         <img src="${esc(u)}" alt="">
         <span class="det-photo-idx">${idx + 1}</span>
         <div class="det-photo-ops">
-          <button type="button" class="det-photo-op${starred ? ' is-on' : ''}" data-star-form-ph="${idx}" title="${starred ? 'Unstar favorite' : 'Star favorite (max 4 on map popup)'}">★</button>
+          <button type="button" class="det-photo-op${starred ? ' is-on' : ''}" data-star-form-ph="${idx}" title="${starred ? 'Unstar (hide from map popup)' : 'Star (show on map popup, max 4)'}">★</button>
           <button type="button" class="det-photo-op is-del" data-rm-form-ph="${idx}" title="Remove photo">×</button>
         </div>
       </div>`;
@@ -1202,7 +1203,7 @@
         const idx = Number(b.dataset.starFormPh);
         const url = pendingFormPhotos[idx];
         if (!url) return;
-        let list = pendingFormStars.length
+        let list = Array.isArray(pendingFormStars)
           ? pendingFormStars.filter((u) => pendingFormPhotos.includes(u))
           : pendingFormPhotos.slice(0, Math.min(4, pendingFormPhotos.length));
         const pos = list.indexOf(url);
@@ -1224,7 +1225,9 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         const [removed] = pendingFormPhotos.splice(Number(b.dataset.rmFormPh), 1);
-        pendingFormStars = pendingFormStars.filter((u) => u !== removed);
+        if (Array.isArray(pendingFormStars)) {
+          pendingFormStars = pendingFormStars.filter((u) => u !== removed);
+        }
         renderFormPhotoPreview();
       });
     });
@@ -1240,7 +1243,7 @@
         if (from < 0 || to < 0 || from === to || from >= pendingFormPhotos.length || to >= pendingFormPhotos.length) return;
         const [moved] = pendingFormPhotos.splice(from, 1);
         pendingFormPhotos.splice(to, 0, moved);
-        if (pendingFormStars.length) {
+        if (Array.isArray(pendingFormStars)) {
           const starSet = new Set(pendingFormStars);
           pendingFormStars = pendingFormPhotos.filter((u) => starSet.has(u)).slice(0, 4);
         }
@@ -1325,7 +1328,7 @@
     $('#saveSupBtn').textContent = 'Save Supplier';
     $('#cancelEditBtn').hidden = true;
     pendingFormPhotos = [];
-    pendingFormStars = [];
+    pendingFormStars = null;
     renderFormPhotoPreview();
     if (tempDropPin) { map.removeLayer(tempDropPin); tempDropPin = null; }
     syncNextCodeInputs();
@@ -1420,10 +1423,10 @@
       suppliers.unshift(item);
     }
 
-    if (pendingFormStars.length) {
+    if (Array.isArray(pendingFormStars)) {
       featPhotoMap[item.id] = pendingFormStars.filter((u) => item.photos.includes(u)).slice(0, 4);
       saveFeatMap();
-    } else if (featPhotoMap[item.id]) {
+    } else if (Array.isArray(featPhotoMap[item.id])) {
       featPhotoMap[item.id] = featPhotoMap[item.id].filter((u) => item.photos.includes(u)).slice(0, 4);
       saveFeatMap();
     }
