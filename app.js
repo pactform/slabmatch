@@ -747,7 +747,7 @@ async function getSlabSig(slab){
   }catch{return null}
 }
 
-const CLOUD_MATCH_API='https://slabmatch-ten.vercel.app/api/match';
+const CLOUD_MATCH_API='https://api.slabmatch.online/api/match';
 
 function prepareQueryDataUrl(img,crop,maxPx=512){
   try{
@@ -792,7 +792,7 @@ async function runAutoMatch(){
     const queryUrl=prepareQueryDataUrl(refImg,S.userCropped?S.crop:null,512);
     if(queryUrl){
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-      const timer=ctrl?setTimeout(()=>ctrl.abort(),15000):null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),10000):null;
       try{
         const resp=await fetch(CLOUD_MATCH_API,{
           method:'POST',
