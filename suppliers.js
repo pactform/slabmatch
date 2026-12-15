@@ -1175,22 +1175,80 @@
   });
 
   /* ==== ADD / EDIT SUPPLIER ==== */
-  function nextSeqForCategory(catKey) {
+  function normSeqNum(seq) {
+    const clean = String(seq || '').trim();
+    return /^\d+$/.test(clean) ? String(parseInt(clean, 10)).padStart(4, '0') : clean.toUpperCase();
+  }
+
+  function findDuplicateSupplierCode(catCode, seqCode, excludeId) {
+    const c1 = String(catCode || '').trim().toUpperCase();
+    const c2 = normSeqNum(seqCode);
+    if (!c1 || !c2) return null;
+    return suppliers.find((s) => {
+      if (!s || (excludeId && s.id === excludeId)) return false;
+      const parts = String(s.code || '').split('-');
+      const sPrefix = (parts.length > 1 ? parts[0] : (CATEGORIES[s.category] || CATEGORIES.marble).code).trim().toUpperCase();
+      const sSeq = normSeqNum(parts.length > 1 ? parts[1] : parts[0]);
+      return sPrefix === c1 && sSeq === c2;
+    }) || null;
+  }
+
+  function nextSeqForCategory(catKey, excludeId) {
     const codePrefix = (CATEGORIES[catKey] || CATEGORIES.marble).code;
+    const used = new Set();
     let maxNum = 0;
     suppliers.forEach((s) => {
-      const m = String(s.code || '').match(/(\d+)$/);
-      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      if (!s || (excludeId && s.id === excludeId)) return;
+      const parts = String(s.code || '').split('-');
+      const sPrefix = (parts.length > 1 ? parts[0] : '').trim().toUpperCase();
+      if (s.category !== catKey && sPrefix !== codePrefix) return;
+      const m = String(parts.length > 1 ? parts[1] : s.code || '').match(/(\d+)$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > 0) {
+          used.add(n);
+          maxNum = Math.max(maxNum, n);
+        }
+      }
     });
-    return { catCode: codePrefix, seqCode: String(maxNum + 1).padStart(4, '0') };
+    let next = maxNum + 1;
+    while (used.has(next)) next++;
+    return { catCode: codePrefix, seqCode: String(next).padStart(4, '0') };
+  }
+
+  function checkSupCodeDuplicate() {
+    const warn = $('#supCodeWarn');
+    const seqIn = $('#supSeqCode');
+    if (!warn || !seqIn) return null;
+    const cat = $('#supCategory')?.value || 'marble';
+    const c1 = (CATEGORIES[cat] || CATEGORIES.marble).code;
+    const c2 = (seqIn.value || '').trim();
+    const editId = $('#editId')?.value || '';
+    const dup = c2 ? findDuplicateSupplierCode(c1, c2, editId) : null;
+    if (dup) {
+      const next = nextSeqForCategory(cat, editId);
+      warn.textContent = `⚠ ${c1}-${normSeqNum(c2)} is already used by "${dup.name}". Next available: ${next.seqCode}`;
+      warn.hidden = false;
+      seqIn.style.borderColor = 'var(--danger)';
+    } else {
+      warn.textContent = '';
+      warn.hidden = true;
+      seqIn.style.borderColor = '';
+    }
+    return dup;
   }
 
   function syncNextCodeInputs() {
-    const { catCode, seqCode } = nextSeqForCategory($('#supCategory').value);
+    const cat = $('#supCategory').value;
+    const editId = $('#editId').value;
+    const { catCode, seqCode } = nextSeqForCategory(cat, editId);
     $('#supCatCode').value = catCode;
-    if (!$('#editId').value) {
+    if (!editId) {
+      $('#supSeqCode').value = seqCode;
+    } else if (findDuplicateSupplierCode(catCode, $('#supSeqCode').value, editId)) {
       $('#supSeqCode').value = seqCode;
     }
+    checkSupCodeDuplicate();
   }
 
   function renderFormPhotoPreview() {
@@ -1372,6 +1430,7 @@
     $('#addModalTitle').textContent = 'Edit Stone Supplier';
     $('#saveSupBtn').textContent = 'Save Changes';
     $('#cancelEditBtn').hidden = false;
+    checkSupCodeDuplicate();
     setPaneView('manual');
   }
 
@@ -1402,6 +1461,12 @@
   });
 
   $('#supCategory')?.addEventListener('change', syncNextCodeInputs);
+  $('#supSeqCode')?.addEventListener('input', checkSupCodeDuplicate);
+  $('#supSeqCode')?.addEventListener('blur', () => {
+    const v = ($('#supSeqCode')?.value || '').trim();
+    if (v && /^\d+$/.test(v)) $('#supSeqCode').value = normSeqNum(v);
+    checkSupCodeDuplicate();
+  });
   $('#cancelEditBtn')?.addEventListener('click', () => { resetManualForm(); setPaneView('list'); });
 
   $('#manualForm')?.addEventListener('submit', async (e) => {
@@ -1410,7 +1475,17 @@
     const existing = editId ? suppliers.find((x) => x.id === editId) : null;
     const cat = $('#supCategory').value;
     const c1 = (CATEGORIES[cat] || CATEGORIES.marble).code;
-    const c2 = ($('#supSeqCode').value || '0001').trim();
+    const rawSeq = ($('#supSeqCode').value || '').trim();
+    const c2 = rawSeq ? normSeqNum(rawSeq) : nextSeqForCategory(cat, editId).seqCode;
+    $('#supSeqCode').value = c2;
+    const dup = findDuplicateSupplierCode(c1, c2, editId);
+    if (dup) {
+      checkSupCodeDuplicate();
+      const next = nextSeqForCategory(cat, editId);
+      $('#supSeqCode')?.focus();
+      toast(`Code ${c1}-${c2} is already used by "${dup.name}". Try ${next.seqCode}.`);
+      return;
+    }
     const lat = parseFloat($('#supLat').value);
     const lng = parseFloat($('#supLng').value);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
@@ -2963,67 +3038,12 @@
     return `SM-${maxNum + 1}`;
   }
 
-  function findSupplierByInput(val) {
-    const q = String(val || '').trim().toLowerCase();
-    if (!q) return null;
-    return suppliers.find((s) =>
-      String(s.name || '').trim().toLowerCase() === q ||
-      String(s.code || '').trim().toLowerCase() === q
-    ) || null;
-  }
-
-  function nextCodeForFactory(factoryCode, excludeId) {
-    const prefix = String(factoryCode || '').trim().toUpperCase();
-    if (!prefix) return nextCatalogueCode();
-    const re = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-(\\d+)$', 'i');
-    let maxSeq = 0;
-    getMergedCatalogue().forEach((it) => {
-      if (excludeId && it.id === excludeId) return;
-      const m = re.exec(String(it.code || '').trim());
-      if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
-    });
-    return `${prefix}-${String(maxSeq + 1).padStart(2, '0')}`;
-  }
-
   function syncCatSupplierList() {
     const dl = $('#catSupplierList');
     if (!dl) return;
-    const seen = new Set();
-    const opts = [];
-    suppliers.forEach((s) => {
-      if (!s.name || seen.has(s.name)) return;
-      seen.add(s.name);
-      opts.push({ name: s.name, code: s.code || '' });
-    });
-    opts.sort((a, b) => a.name.localeCompare(b.name));
-    dl.innerHTML = opts.map((o) => `<option value="${esc(o.name)}">${esc(o.code)}</option>`).join('');
+    const names = [...new Set(suppliers.map((s) => s.name).filter(Boolean))].sort();
+    dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
   }
-
-  function syncCatCodeFromSupplier() {
-    const supVal = ($('#catSupplier')?.value || '').trim();
-    const hint = $('#catCodeHint');
-    const matched = findSupplierByInput(supVal);
-    if (matched && matched.code) {
-      const editId = $('#catEditId')?.value || '';
-      const curCode = ($('#catCode')?.value || '').trim().toUpperCase();
-      const prefix = matched.code.trim().toUpperCase();
-      if (!curCode.startsWith(prefix + '-')) {
-        $('#catCode').value = nextCodeForFactory(prefix, editId);
-      }
-      if (hint) hint.textContent = `Auto-aligned to factory code ${prefix} (${matched.name}).`;
-    } else if (!supVal) {
-      if (!$('#catEditId')?.value) $('#catCode').value = nextCatalogueCode();
-      if (hint) hint.textContent = 'Pick a factory to auto-align Product Code (e.g. SL03-0001-01).';
-    } else {
-      if (hint) hint.textContent = 'Custom factory name (no supplier code on map yet).';
-    }
-  }
-
-  $('#catSupplier')?.addEventListener('change', syncCatCodeFromSupplier);
-  $('#catSupplier')?.addEventListener('input', () => {
-    const matched = findSupplierByInput($('#catSupplier')?.value);
-    if (matched && matched.code) syncCatCodeFromSupplier();
-  });
 
   function syncCatSupplierVisUI(isVis) {
     const btn = $('#catSupplierVisBtn');
@@ -3153,7 +3173,6 @@
     if ($('#catH')) $('#catH').value = '180';
     if ($('#catAvail')) $('#catAvail').value = 'true';
     if ($('#catSupplier')) $('#catSupplier').value = '';
-    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Pick a factory to auto-align Product Code (e.g. SL03-0001-01).';
     syncCatSupplierVisUI(false);
     syncCatSupplierList();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
