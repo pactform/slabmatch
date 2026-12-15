@@ -7,6 +7,8 @@
   const TRIP_KEY = 'slabmatch_trip_v1';
   const FAV_KEY = 'slabmatch_favs_v1';
   const GUEST_KEY = 'slabmatch_guest_v1';
+  const GAL_GUEST_LOCK_KEY = 'slabmatch_gal_guest_lock_v1';
+  const GUEST_UNLOCK_PASS = 'Tdv12345';
   const AUTH_KEY = 'slabmatch_auth_v1';
   const GAODE_CFG_KEY = 'slabmatch_gaode_cfg_v1';
 
@@ -62,7 +64,7 @@
   let userLocMarker = null;
 
   let galFavOnly = false;
-  let galGuestView = false;
+  let galGuestView = (function () { try { return localStorage.getItem(GAL_GUEST_LOCK_KEY) === '1'; } catch { return false; } })();
   let lbItems = [];
   let lbIdx = 0;
   let lbZoom = 1;
@@ -275,6 +277,7 @@
         saveCatalogueItems();
         renderAll();
         renderCatAdminList();
+        if (!$('#galleryOverlay')?.hidden) renderGalleryGrid();
         if (suppliers.length && !showToast) fitAllMarkers();
         if (showToast) toast(`Synced ${suppliers.length} suppliers & ${catalogueItems.length} catalogue items.`);
         return true;
@@ -1985,11 +1988,18 @@
 
   function syncGalGuestBtn() {
     const btn = $('#galGuestBtn');
-    if (!btn) return;
+    const closeBtn = $('#galCloseBtn');
+    const lockPill = $('#galLockPill');
+    const heading = $('#galHeading');
     const isGuest = galGuestView || guestMode;
-    btn.classList.toggle('is-gold', isGuest);
-    btn.setAttribute('aria-pressed', isGuest ? 'true' : 'false');
-    btn.textContent = isGuest ? '👁 Guest View: ON' : '👁 Guest View';
+    if (btn) {
+      btn.classList.toggle('is-gold', isGuest);
+      btn.setAttribute('aria-pressed', isGuest ? 'true' : 'false');
+      btn.textContent = isGuest ? '🔓 Unlock Staff View' : '🔒 Lock Guest Mode';
+    }
+    if (closeBtn) closeBtn.hidden = Boolean(galGuestView);
+    if (lockPill) lockPill.hidden = !galGuestView;
+    if (heading) heading.textContent = isGuest ? 'Private Stone Gallery' : 'Visual Gallery';
   }
 
   function openGalleryPhotoPicker(supId) {
@@ -2023,6 +2033,10 @@
       return hay.includes(q);
     });
 
+    if ($('#galSubtitle')) {
+      $('#galSubtitle').textContent = `${list.length} collection${list.length === 1 ? '' : 's'}`;
+    }
+
     if (!list.length) {
       grid.innerHTML = `<p class="f-note" style="grid-column:1/-1;padding:24px">No matching suppliers in gallery.</p>`;
       return;
@@ -2033,10 +2047,16 @@
       const chosenPhotos = getGalleryPhotos(s);
       const thumb = chosenPhotos[0] || '';
       const isFav = favSet.has(s.id);
+      const inTrip = trip.stops.some((st) => st.id === s.id);
       const titleText = isGuest ? (s.code || `${c.code}`) : displayName(s);
       const subText = isGuest ? c.full : displaySub(s);
+      const extraCount = chosenPhotos.length > 4 ? chosenPhotos.length - 4 : 0;
       const thumbsHtml = chosenPhotos.length > 1
-        ? `<div class="gal-thumbs">${chosenPhotos.slice(0, 8).map((u, idx) => `<button type="button" class="gal-thumb" data-gal-open="${esc(s.id)}" data-gal-idx="${idx}" title="View photo ${idx + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
+        ? `<div class="gal-thumbs">${chosenPhotos.slice(0, 4).map((u, idx) => `
+            <button type="button" class="gal-thumb" data-gal-open="${esc(s.id)}" data-gal-idx="${idx}" title="View photo ${idx + 1}">
+              <img src="${esc(u)}" alt="" loading="lazy">
+              ${idx === 3 && extraCount > 0 ? `<span class="gal-thumb-more">+${extraCount}</span>` : ''}
+            </button>`).join('')}</div>`
         : '';
       return `
         <div class="gal-card">
@@ -2044,18 +2064,18 @@
             ${thumb
               ? `<img src="${esc(thumb)}" alt="" loading="lazy">`
               : `<div class="gal-media-empty">${s.photos.length ? (isGuest ? 'No photo selected' : `0/${s.photos.length} selected`) : 'No photo yet'}</div>`}
-            <button type="button" class="gal-heart${isFav ? ' is-fav' : ''}" data-gal-fav="${esc(s.id)}">${isFav ? '♥' : '♡'}</button>
+            <button type="button" class="gal-heart${isFav ? ' is-fav' : ''}" data-gal-fav="${esc(s.id)}" aria-label="Favorite">${isFav ? '♥' : '♡'}</button>
             ${chosenPhotos.length ? `<span class="gal-cnt">${chosenPhotos.length} photo${chosenPhotos.length > 1 ? 's' : ''}</span>` : ''}
           </div>
           ${thumbsHtml}
           <div class="gal-body">
-            <div class="gal-cat" style="color:${c.color}">${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
-            <div class="gal-name">${esc(titleText)}</div>
-            <div class="gal-sub">${esc(subText)}</div>
-            <div class="f-actions" style="margin-top:4px">
+            <div class="gal-cat" style="color:${c.color}"><span class="gal-cat-dot" style="background:${c.color}"></span>${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
+            <div class="gal-name" title="${esc(titleText)}">${esc(titleText)}</div>
+            <div class="gal-sub" title="${esc(subText)}">${esc(subText)}</div>
+            <div class="gal-actions">
               ${!isGuest && s.photos.length ? `<button type="button" class="btn is-sm" data-gal-pick="${esc(s.id)}" title="Choose which photos show in Gallery &amp; Guest View">★ Photos</button>` : ''}
-              ${!isGuest ? `<button type="button" class="btn is-sm is-full" data-gal-map="${esc(s.id)}">View on Map</button>` : ''}
-              <button type="button" class="btn is-sm${isGuest ? ' is-full' : ''}" data-gal-trip="${esc(s.id)}">+ Trip</button>
+              ${!isGuest ? `<button type="button" class="btn is-sm is-full" data-gal-map="${esc(s.id)}">Map</button>` : ''}
+              <button type="button" class="btn is-sm${isGuest ? ' is-full' : ''}${inTrip ? ' is-gold' : ''}" data-gal-trip="${esc(s.id)}">${inTrip ? '✓ In Trip' : '+ Add to Trip'}</button>
             </div>
           </div>
         </div>`;
@@ -2086,16 +2106,28 @@
       b.addEventListener('click', () => { $('#galleryOverlay').hidden = true; openSupplierDetail(b.dataset.galMap); });
     });
     grid.querySelectorAll('[data-gal-trip]').forEach((b) => {
-      b.addEventListener('click', () => toggleTripStop(b.dataset.galTrip));
+      b.addEventListener('click', () => { toggleTripStop(b.dataset.galTrip); renderGalleryGrid(); });
     });
   }
 
   $('#openGalleryBtn')?.addEventListener('click', openGalleryOverlay);
   $('#galGuestBtn')?.addEventListener('click', () => {
-    galGuestView = !galGuestView;
-    renderGalleryGrid();
+    if (!galGuestView) {
+      galGuestView = true;
+      try { localStorage.setItem(GAL_GUEST_LOCK_KEY, '1'); } catch { /* ignore */ }
+      renderGalleryGrid();
+      toast('Guest Mode locked. Password required to exit.');
+    } else {
+      openAuthDialog('gal_guest_unlock');
+    }
   });
-  $('#galCloseBtn')?.addEventListener('click', () => { $('#galleryOverlay').hidden = true; });
+  $('#galCloseBtn')?.addEventListener('click', () => {
+    if (galGuestView) {
+      openAuthDialog('gal_guest_unlock');
+      return;
+    }
+    $('#galleryOverlay').hidden = true;
+  });
   $('#galSearch')?.addEventListener('input', renderGalleryGrid);
   $('#galCatSel')?.addEventListener('change', renderGalleryGrid);
   $('#galFavOnlyBtn')?.addEventListener('click', () => {
@@ -2663,7 +2695,12 @@
     authDialogMode = mode;
     $('#authErr').hidden = true;
     $('#authPass').value = '';
-    if (mode === 'guest_exit') {
+    if (mode === 'gal_guest_unlock') {
+      $('#authDialogTitle').textContent = 'Unlock Guest Mode';
+      $('#authDialogDesc').textContent = 'Enter the staff password to unlock Guest Mode and return to full team view.';
+      $('#authEmailWrap').hidden = true;
+      $('#authSubmitBtn').textContent = 'Unlock';
+    } else if (mode === 'guest_exit') {
       $('#authDialogTitle').textContent = 'Exit Guest Mode';
       $('#authDialogDesc').textContent = 'Enter the team password to reveal supplier names, contacts, and editing tools.';
       $('#authEmailWrap').hidden = true;
@@ -2676,7 +2713,7 @@
       $('#authSubmitBtn').textContent = 'Sign In';
     }
     $('#authDialog').hidden = false;
-    setTimeout(() => (mode === 'guest_exit' ? $('#authPass') : $('#authEmail')).focus(), 60);
+    setTimeout(() => (mode === 'guest_exit' || mode === 'gal_guest_unlock' ? $('#authPass') : $('#authEmail')).focus(), 60);
   }
 
   function handleGuestToggle() {
@@ -2706,15 +2743,32 @@
   });
 
   $('#authCancelBtn')?.addEventListener('click', () => { $('#authDialog').hidden = true; });
+  $('#authPass')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#authSubmitBtn')?.click(); }
+  });
   $('#authSubmitBtn')?.addEventListener('click', async () => {
     const pass = $('#authPass').value;
     const email = ($('#authEmail').value || '').trim();
     const errEl = $('#authErr');
     errEl.hidden = true;
 
+    if (authDialogMode === 'gal_guest_unlock') {
+      if (pass === GUEST_UNLOCK_PASS) {
+        galGuestView = false;
+        try { localStorage.removeItem(GAL_GUEST_LOCK_KEY); } catch { /* ignore */ }
+        $('#authDialog').hidden = true;
+        renderGalleryGrid();
+        toast('Guest Mode unlocked.');
+      } else {
+        errEl.textContent = 'Incorrect password.';
+        errEl.hidden = false;
+        $('#authPass').select();
+      }
+      return;
+    }
+
     if (authDialogMode === 'guest_exit') {
-      const res = await cloudPost({ action: 'verify_guest_exit', password: pass });
-      if ((res && res.ok) || pass === FALLBACK_TEAM_PASS) {
+      if (pass === GUEST_UNLOCK_PASS || pass === FALLBACK_TEAM_PASS) {
         guestMode = false;
         localStorage.removeItem(GUEST_KEY);
         $('#authDialog').hidden = true;
@@ -3484,6 +3538,7 @@
   catalogueItems = loadCatalogueItems();
   syncNextCodeInputs();
   applyGuestModeUI();
+  if (galGuestView) openGalleryOverlay();
   loadAMapSDK();
   cloudFetchSuppliers(false);
 })();
