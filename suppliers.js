@@ -20,14 +20,14 @@
   const FALLBACK_TEAM_PASS = 'slabmatch2026';
 
   const CATEGORIES = {
-    marble:      { label: 'Marble',     full: 'Marble Slabs',           code: 'SL01', color: '#bfa066' },
-    granite:     { label: 'Granite',    full: 'Granite Slabs',          code: 'SL02', color: '#8a97a6' },
-    travertine:  { label: 'Travertine', full: 'Travertine & Limestone', code: 'SL03', color: '#d49a5a' },
-    quartzite:   { label: 'Quartzite',  full: 'Quartzite & Onyx',       code: 'SL04', color: '#3e9f82' },
-    fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: 'SL05', color: '#d96387' },
-    mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: 'SL06', color: '#9872d6' },
-    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#528cd9' },
-    discounted:  { label: 'Discounted', full: 'Discounted Stone Slabs', code: 'SL08', color: '#e06c75' }
+    marble:      { label: 'Marble',     full: 'Marble Slabs',           code: 'SL01', color: '#e5c158' },
+    granite:     { label: 'Granite',    full: 'Granite Slabs',          code: 'SL02', color: '#94a3b8' },
+    travertine:  { label: 'Travertine', full: 'Travertine & Limestone', code: 'SL03', color: '#f97316' },
+    quartzite:   { label: 'Quartzite',  full: 'Quartzite & Onyx',       code: 'SL04', color: '#10b981' },
+    fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: 'SL05', color: '#ec4899' },
+    mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: 'SL06', color: '#a855f7' },
+    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#3b82f6' },
+    discounted:  { label: 'Discounted', full: 'Discounted Stone Slabs', code: 'SL08', color: '#ef4444' }
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -535,7 +535,7 @@
       ? `<div class="sm-pop-photos" data-pop-sup="${esc(s.id)}">${featPhotos.map((u, i) => `<button type="button" class="sm-pop-ph" ${!guestMode && featPhotos.length > 1 ? 'draggable="true"' : ''} data-pop-photo="${esc(s.id)}" data-pop-pidx="${i}" title="${!guestMode ? 'Click to view · Drag to reorder' : 'View photo'}"><img src="${esc(u)}" alt="" loading="lazy">${!guestMode ? `<span class="sm-pop-ph-idx">${i + 1}</span>` : ''}</button>`).join('')}</div>${canEditPhotos ? `<div class="sm-pop-ph-bar"><span>${featPhotos.length > 1 ? 'Drag to reorder' : 'Map photo'}</span><button type="button" class="sm-pop-ph-pick" data-pop-pick="${esc(s.id)}">★ Pick Photos (${featPhotos.length}/${Math.min(4, s.photos.length)})</button></div>` : ''}`
       : (canEditPhotos ? `<div class="sm-pop-ph-bar"><span>No photos shown on map</span><button type="button" class="sm-pop-ph-pick" data-pop-pick="${esc(s.id)}">★ Pick Photos (0/${Math.min(4, s.photos.length)})</button></div>` : '');
     return `
-      <div class="sm-pop-cat">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}</div>
+      <div class="sm-pop-cat" style="color:${cat.color}">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}</div>
       <div class="sm-pop-name">${esc(displayName(s))}</div>
       <div class="sm-pop-meta">
         ${!guestMode && s.address ? `<div><strong>Address:</strong> ${esc(s.address)}</div>` : ''}
@@ -750,7 +750,7 @@
 
     body.innerHTML = `
       <div>
-        <div class="det-hero-cat">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}${s.hidden ? ' · HIDDEN' : ''}</div>
+        <div class="det-hero-cat" style="color:${cat.color}">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}${s.hidden ? ' · HIDDEN' : ''}</div>
         <h2 class="det-title">${esc(displayName(s))}</h2>
       </div>
 
