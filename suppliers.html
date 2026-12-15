@@ -365,6 +365,15 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   .gal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
   .lb-top{flex-wrap:wrap;padding:10px 14px}
 }
+.cat-admin-list{display:grid;gap:8px}
+.cat-admin-card{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;padding:9px;border-radius:var(--r);border:1px solid var(--line);background:var(--elev);align-items:center}
+.cat-admin-card.is-hidden{opacity:.55}
+.cat-admin-thumb{width:56px;height:56px;border-radius:var(--r-sm);object-fit:cover;background:#191714;border:1px solid var(--line)}
+.cat-admin-info{min-width:0;display:grid;gap:3px}
+.cat-admin-code{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.cat-admin-name{font-size:12.5px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-admin-meta{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-admin-ops{display:flex;gap:5px;margin-top:4px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -387,6 +396,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="quick" id="quickImportTrigger" title="Quick Import &amp; Excel">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span class="rail-label">Import</span>
+      </button>
+
+      <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="catalogue" id="openCatAdminBtn" title="Catalogue Admin (Add Products)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><line x1="17.5" y1="14" x2="17.5" y2="21"/><line x1="14" y1="17.5" x2="21" y2="17.5"/></svg>
+        <span class="rail-label">Catalogue</span>
       </button>
 
       <button type="button" class="rail-btn" data-rail-view="trip" id="openTripBtn" title="Trip Itinerary Builder">
@@ -781,11 +795,111 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       </div>
       <div class="pane-form">
         <div class="tools-grid">
+          <button type="button" class="tool-tile staff-only" data-open-tool="catalogue"><strong>Catalogue Admin</strong><span>Add stone slabs to website</span></button>
           <button type="button" class="tool-tile staff-only" data-open-tool="quick"><strong>Quick Import</strong><span>WeChat, Gaode, Excel</span></button>
           <button type="button" class="tool-tile" data-open-tool="route"><strong>Directions</strong><span>Route &amp; Nearest GPS</span></button>
           <button type="button" class="tool-tile staff-only" data-open-tool="data"><strong>Export &amp; Backup</strong><span>Excel, CSV, ZIP, Restore</span></button>
           <button type="button" class="tool-tile" id="mobSyncTile"><strong>Sync Cloud</strong><span>Reload latest database</span></button>
           <button type="button" class="tool-tile" data-open-tool="apikey"><strong>Settings</strong><span>API Key &amp; Account</span></button>
+        </div>
+      </div>
+    </div>
+    <!-- VIEW 10: CATALOGUE ADMIN (ADD PRODUCTS TO PUBLIC WEBSITE) -->
+    <div class="pane-view" data-pane-view="catalogue" hidden>
+      <div class="pane-head">
+        <h2 id="catAdminTitle">Catalogue Admin</h2>
+        <button type="button" class="pane-back" data-back-list>← List</button>
+      </div>
+      <div class="pane-form">
+        <p class="f-note">Add new stone slabs directly to <a href="/stone-slabs/" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">slabmatch.online/stone-slabs/ ↗</a>. First photo is the cover image (drag to reorder).</p>
+
+        <form id="catAdminForm" style="display:grid;gap:12px">
+          <input type="hidden" id="catEditId">
+
+          <div class="f-row-2">
+            <div class="f-group">
+              <label class="f-label" for="catCode">Product Code *</label>
+              <input type="text" id="catCode" class="f-in" value="SM-163" maxlength="16" required>
+            </div>
+            <div class="f-group">
+              <label class="f-label" for="catAvail">Status</label>
+              <select id="catAvail" class="f-sel">
+                <option value="true">Available</option>
+                <option value="false">Unavailable</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="f-group">
+            <label class="f-label" for="catNameEn">English Name *</label>
+            <input type="text" id="catNameEn" class="f-in" placeholder="e.g. Calacatta Viola" required>
+          </div>
+
+          <div class="f-group">
+            <label class="f-label" for="catNameZh">Chinese Name (Optional)</label>
+            <input type="text" id="catNameZh" class="f-in" placeholder="e.g. 宝格丽紫">
+          </div>
+
+          <div class="f-row-2">
+            <div class="f-group">
+              <label class="f-label" for="catKind">Stone Type</label>
+              <select id="catKind" class="f-sel">
+                <option value="Marble">Marble</option>
+                <option value="Travertine">Travertine</option>
+                <option value="Quartzite">Quartzite</option>
+                <option value="Granite">Granite</option>
+                <option value="Onyx">Onyx</option>
+                <option value="Limestone">Limestone</option>
+              </select>
+            </div>
+            <div class="f-group">
+              <label class="f-label" for="catTone">Color Tone</label>
+              <select id="catTone" class="f-sel">
+                <option value="White">White</option>
+                <option value="Warm">Warm</option>
+                <option value="Dark">Dark</option>
+                <option value="Green">Green</option>
+                <option value="Grey">Grey</option>
+                <option value="Pink">Pink</option>
+                <option value="Blue">Blue</option>
+                <option value="Gold">Gold</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="f-row-2">
+            <div class="f-group">
+              <label class="f-label" for="catW">Width (cm)</label>
+              <input type="number" id="catW" class="f-in" value="300" min="10" max="600">
+            </div>
+            <div class="f-group">
+              <label class="f-label" for="catH">Height (cm)</label>
+              <input type="number" id="catH" class="f-in" value="180" min="10" max="400">
+            </div>
+          </div>
+
+          <div class="f-group">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <label class="f-label">Slab Photos *</label>
+              <button type="button" class="f-link" id="catAddPhotosBtn">+ Upload Photos</button>
+            </div>
+            <input type="file" id="catPhotoInput" accept="image/*" multiple hidden>
+            <div id="catPhotoPreview" class="det-photo-grid" hidden></div>
+          </div>
+
+          <div class="f-actions">
+            <button type="submit" class="btn is-gold is-full" id="catSaveBtn">Save to Catalogue</button>
+            <button type="button" class="btn" id="catCancelBtn" hidden>Cancel</button>
+          </div>
+        </form>
+
+        <div class="f-divider"></div>
+
+        <div class="f-group">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="f-label">Added Catalogue Products (<span id="catAdminCount">0</span>)</span>
+          </div>
+          <div id="catAdminList" class="cat-admin-list"></div>
         </div>
       </div>
     </div>
@@ -903,6 +1017,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=23"></script>
+<script src="suppliers.js?v=24"></script>
 </body>
 </html>

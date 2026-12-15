@@ -89,6 +89,43 @@ const src=[
 {c:'TR-106',n:'Travertine',t:'trav',origin:'Turkey',w:300,h:180,k:'Travertine',price:'USD 72.25 per m²'}];
 const extraCatalogue=(Array.isArray(window.CATALOGUE_SLABS)?window.CATALOGUE_SLABS:[]).map(s=>({...s,img:assetUrl(s.img),imgs:Array.isArray(s.imgs)?s.imgs.map(assetUrl):s.imgs}));
 const allProducts=[...extraCatalogue];
+(async function loadCloudCatalogue(){
+  try{
+    const res=await fetch('https://designvault.org/slabmatch-api/api.php',{cache:'no-store'});
+    if(!res.ok)return;
+    const data=await res.json();
+    if(!data||!data.ok||!Array.isArray(data.suppliers))return;
+    let added=0;
+    const existingCodes=new Set(allProducts.map(p=>p.c));
+    data.suppliers.forEach(r=>{
+      if(!r||r.category!=='__catalogue__'||r.hidden)return;
+      const photos=Array.isArray(r.photos)?r.photos.filter(Boolean):[];
+      if(!photos.length)return;
+      let meta={};
+      if(typeof r.products==='string'&&r.products.trim().startsWith('{')){
+        try{meta=JSON.parse(r.products);}catch{}
+      }
+      const code=String(r.code||'').trim()||('SM-'+String(allProducts.length+1));
+      if(existingCodes.has(code))return;
+      existingCodes.add(code);
+      const item={
+        c:code,
+        n:String(r.name||code).trim(),
+        k:String(meta.k||'Marble'),
+        tone:String(meta.tone||'White'),
+        w:Number(meta.w)||300,
+        h:Number(meta.h)||180,
+        available:meta.available!==false,
+        img:photos[0],
+        imgs:photos
+      };
+      extraCatalogue.unshift(item);
+      allProducts.unshift(item);
+      added++;
+    });
+    if(added&&typeof renderInv==='function'&&document.querySelector('#invGrid'))renderInv();
+  }catch{}
+})();
 const stoneBgClass=x=>(x&&x.t)?x.t:'';
 const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${x.img}');background-size:cover;background-position:center"`:'';
 function getSlabVariant(base,idx){

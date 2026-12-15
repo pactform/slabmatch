@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'slabmatch_suppliers_v1';
+  const CAT_ADMIN_KEY = 'slabmatch_catalogue_admin_v1';
+  const CAT_CATEGORY = '__catalogue__';
   const TRIP_KEY = 'slabmatch_trip_v1';
   const FAV_KEY = 'slabmatch_favs_v1';
   const GUEST_KEY = 'slabmatch_guest_v1';
@@ -46,6 +48,8 @@
   let pendingQuickItems = [];
   let pendingFormPhotos = [];
   let pendingFormStars = null;
+  let catalogueItems = [];
+  let pendingCatPhotos = [];
   let loadedWorkbook = null;
   let tempDropPin = null;
   let pickLocationMode = false;
@@ -249,18 +253,27 @@
       if (data && data.ok && Array.isArray(data.suppliers)) {
         const delSet = new Set(remaining.deletes || []);
         const remoteMap = new Map();
+        const catMap = new Map();
         data.suppliers
           .filter((s) => s && !String(s.id || '').startsWith('sm-seed-') && !delSet.has(s.id))
-          .forEach((s) => remoteMap.set(s.id, normSupplier(s)));
+          .forEach((s) => {
+            if (s.category === CAT_CATEGORY) catMap.set(s.id, normCatalogueRow(s));
+            else remoteMap.set(s.id, normSupplier(s));
+          });
         /* Preserve any unsynced local upserts so refresh NEVER loses data */
         Object.values(remaining.upserts || {}).forEach((s) => {
-          if (s && s.id) remoteMap.set(s.id, normSupplier(s));
+          if (!s || !s.id) return;
+          if (s.category === CAT_CATEGORY) catMap.set(s.id, normCatalogueRow(s));
+          else remoteMap.set(s.id, normSupplier(s));
         });
         suppliers = Array.from(remoteMap.values());
+        catalogueItems = Array.from(catMap.values());
         saveSuppliers();
+        saveCatalogueItems();
         renderAll();
+        renderCatAdminList();
         if (suppliers.length && !showToast) fitAllMarkers();
-        if (showToast) toast(`Synced ${suppliers.length} suppliers from cloud.`);
+        if (showToast) toast(`Synced ${suppliers.length} suppliers & ${catalogueItems.length} catalogue items.`);
         return true;
       }
     } catch {
@@ -379,6 +392,9 @@
       renderTripView();
     } else if (view === 'route') {
       populateRouteSelects();
+    } else if (view === 'catalogue') {
+      if (!$('#catEditId')?.value) resetCatAdminForm();
+      renderCatAdminList();
     }
     setTimeout(() => map.invalidateSize(), 260);
   }
@@ -2821,7 +2837,319 @@
   if (window.innerWidth <= 1024) $('#studioShell')?.classList.add('is-pane-collapsed');
   window.addEventListener('resize', () => setTimeout(() => map.invalidateSize(), 220));
 
+  /* ==== CATALOGUE ADMIN (ADD PRODUCTS TO PUBLIC WEBSITE) ==== */
+  function normCatalogueRow(r) {
+    let meta = {};
+    if (typeof r.products === 'string' && r.products.trim().startsWith('{')) {
+      try { meta = JSON.parse(r.products); } catch { /* ignore */ }
+    } else if (r.meta && typeof r.meta === 'object') {
+      meta = r.meta;
+    }
+    return {
+      id: String(r.id || ('cat-' + Date.now())),
+      code: String(r.code || '').trim(),
+      name: String(r.name || '').trim(),
+      k: String(meta.k || r.k || 'Marble'),
+      tone: String(meta.tone || r.tone || 'White'),
+      w: Number(meta.w || r.w) || 300,
+      h: Number(meta.h || r.h) || 180,
+      available: meta.available !== false,
+      photos: Array.isArray(r.photos) ? r.photos.filter(Boolean) : [],
+      hidden: Boolean(r.hidden)
+    };
+  }
+
+  function toCloudCatalogueRow(item) {
+    return {
+      id: item.id,
+      name: item.name,
+      category: CAT_CATEGORY,
+      code: item.code,
+      contact: '',
+      notes: '',
+      products: JSON.stringify({
+        k: item.k,
+        tone: item.tone,
+        w: item.w,
+        h: item.h,
+        available: item.available !== false
+      }),
+      address: '',
+      lat: 0,
+      lng: 0,
+      photos: [...(item.photos || [])],
+      videos: [],
+      hidden: Boolean(item.hidden)
+    };
+  }
+
+  function loadCatalogueItems() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(CAT_ADMIN_KEY) || '[]');
+      return Array.isArray(arr) ? arr.map(normCatalogueRow) : [];
+    } catch { return []; }
+  }
+
+  function saveCatalogueItems() {
+    try { localStorage.setItem(CAT_ADMIN_KEY, JSON.stringify(catalogueItems)); } catch { /* ignore */ }
+  }
+
+  function nextCatalogueCode() {
+    let maxNum = 162;
+    catalogueItems.forEach((it) => {
+      const m = String(it.code || '').match(/(\d+)$/);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    });
+    return `SM-${maxNum + 1}`;
+  }
+
+  function renderCatAdminPhotos() {
+    const box = $('#catPhotoPreview');
+    if (!box) return;
+    if (!pendingCatPhotos.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = pendingCatPhotos.map((u, idx) => `
+      <div class="det-photo-tile${idx === 0 ? ' is-feat' : ''}" draggable="true" data-cat-pidx="${idx}">
+        <img src="${esc(u)}" alt="">
+        <span class="det-photo-idx">${idx === 0 ? 'Cover' : idx + 1}</span>
+        <div class="det-photo-ops">
+          <span></span>
+          <button type="button" class="det-photo-op is-del" data-rm-cat-ph="${idx}" title="Remove photo">×</button>
+        </div>
+      </div>`).join('');
+
+    box.querySelectorAll('[data-rm-cat-ph]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pendingCatPhotos.splice(Number(b.dataset.rmCatPh), 1);
+        renderCatAdminPhotos();
+      });
+    });
+
+    if (pendingCatPhotos.length > 1) {
+      let dragFrom = -1;
+      let dropTo = -1;
+      let touchHoldTimer = null;
+      let touchDragging = false;
+
+      function applyCatReorder(from, to) {
+        if (from < 0 || to < 0 || from === to || from >= pendingCatPhotos.length || to >= pendingCatPhotos.length) return;
+        const [moved] = pendingCatPhotos.splice(from, 1);
+        pendingCatPhotos.splice(to, 0, moved);
+        renderCatAdminPhotos();
+      }
+
+      box.querySelectorAll('.det-photo-tile').forEach((tile) => {
+        tile.addEventListener('dragstart', (e) => {
+          dragFrom = Number(tile.dataset.catPidx);
+          tile.classList.add('is-dragging');
+          if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); }
+        });
+        tile.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          const idx = Number(tile.dataset.catPidx);
+          if (idx !== dragFrom) {
+            box.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+            tile.classList.add('is-drop-target');
+            dropTo = idx;
+          }
+        });
+        tile.addEventListener('dragleave', () => tile.classList.remove('is-drop-target'));
+        tile.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const toIdx = Number(tile.dataset.catPidx);
+          tile.classList.remove('is-drop-target');
+          applyCatReorder(dragFrom, toIdx);
+          dragFrom = -1; dropTo = -1;
+        });
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('is-dragging');
+          box.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+          dragFrom = -1; dropTo = -1;
+        });
+
+        tile.addEventListener('touchstart', (e) => {
+          if (e.target.closest('button')) return;
+          const idx = Number(tile.dataset.catPidx);
+          touchHoldTimer = setTimeout(() => {
+            touchDragging = true;
+            dragFrom = idx;
+            dropTo = idx;
+            tile.classList.add('is-dragging');
+            if (navigator.vibrate) navigator.vibrate(15);
+          }, 180);
+        }, { passive: true });
+
+        tile.addEventListener('touchmove', (e) => {
+          if (!touchDragging) { clearTimeout(touchHoldTimer); return; }
+          if (e.cancelable) e.preventDefault();
+          const t = e.touches[0];
+          const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.det-photo-tile');
+          box.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          if (el && box.contains(el)) {
+            const idx = Number(el.dataset.catPidx);
+            if (idx !== dragFrom) { el.classList.add('is-drop-target'); dropTo = idx; }
+          }
+        }, { passive: false });
+
+        const endTouch = () => {
+          clearTimeout(touchHoldTimer);
+          if (!touchDragging) return;
+          touchDragging = false;
+          tile.classList.remove('is-dragging');
+          box.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          const from = dragFrom, to = dropTo;
+          dragFrom = -1; dropTo = -1;
+          applyCatReorder(from, to);
+        };
+        tile.addEventListener('touchend', endTouch);
+        tile.addEventListener('touchcancel', endTouch);
+      });
+    }
+  }
+
+  function resetCatAdminForm() {
+    $('#catAdminForm')?.reset();
+    if ($('#catEditId')) $('#catEditId').value = '';
+    if ($('#catCode')) $('#catCode').value = nextCatalogueCode();
+    if ($('#catW')) $('#catW').value = '300';
+    if ($('#catH')) $('#catH').value = '180';
+    if ($('#catAvail')) $('#catAvail').value = 'true';
+    if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
+    if ($('#catCancelBtn')) $('#catCancelBtn').hidden = true;
+    if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Catalogue Admin';
+    pendingCatPhotos = [];
+    renderCatAdminPhotos();
+  }
+
+  function openEditCatItem(id) {
+    const it = catalogueItems.find((x) => x.id === id);
+    if (!it) return;
+    const parts = it.name.split('|').map((s) => s.trim());
+    $('#catEditId').value = it.id;
+    $('#catCode').value = it.code || nextCatalogueCode();
+    $('#catNameEn').value = parts[0] || '';
+    $('#catNameZh').value = parts[1] || '';
+    $('#catKind').value = it.k || 'Marble';
+    $('#catTone').value = it.tone || 'White';
+    $('#catW').value = String(it.w || 300);
+    $('#catH').value = String(it.h || 180);
+    $('#catAvail').value = it.available === false ? 'false' : 'true';
+    pendingCatPhotos = [...(it.photos || [])];
+    renderCatAdminPhotos();
+    $('#catAdminTitle').textContent = 'Edit Catalogue Product';
+    $('#catSaveBtn').textContent = 'Save Changes';
+    $('#catCancelBtn').hidden = false;
+    $('#catAdminForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderCatAdminList() {
+    const list = $('#catAdminList');
+    const countEl = $('#catAdminCount');
+    if (countEl) countEl.textContent = String(catalogueItems.length);
+    if (!list) return;
+    if (!catalogueItems.length) {
+      list.innerHTML = '<p class="f-note">No extra catalogue products added yet. Use the form above to add new stone slabs.</p>';
+      return;
+    }
+    list.innerHTML = catalogueItems.map((it) => `
+      <div class="cat-admin-card${it.hidden ? ' is-hidden' : ''}">
+        <img class="cat-admin-thumb" src="${esc(it.photos[0] || '')}" alt="" loading="lazy">
+        <div class="cat-admin-info">
+          <div class="cat-admin-code">${esc(it.code)}${it.hidden ? ' · HIDDEN' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
+          <div class="cat-admin-name">${esc(it.name)}</div>
+          <div class="cat-admin-meta">${esc(it.k)} · ${esc(it.tone)} · ${it.w}×${it.h} cm · ${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</div>
+          <div class="cat-admin-ops">
+            <button type="button" class="btn is-sm" data-cat-edit="${esc(it.id)}">Edit</button>
+            <button type="button" class="btn is-sm" data-cat-hide="${esc(it.id)}">${it.hidden ? 'Show' : 'Hide'}</button>
+            <button type="button" class="btn is-sm is-danger" data-cat-del="${esc(it.id)}">Delete</button>
+          </div>
+        </div>
+      </div>`).join('');
+
+    list.querySelectorAll('[data-cat-edit]').forEach((b) => {
+      b.addEventListener('click', () => openEditCatItem(b.dataset.catEdit));
+    });
+    list.querySelectorAll('[data-cat-hide]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const it = catalogueItems.find((x) => x.id === b.dataset.catHide);
+        if (!it) return;
+        it.hidden = !it.hidden;
+        saveCatalogueItems();
+        renderCatAdminList();
+        await cloudPost({ action: 'upsert', supplier: toCloudCatalogueRow(it) });
+        toast(it.hidden ? 'Hidden from public catalogue.' : 'Visible on public catalogue.');
+      });
+    });
+    list.querySelectorAll('[data-cat-del]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const it = catalogueItems.find((x) => x.id === b.dataset.catDel);
+        if (!it || !confirm(`Delete "${it.name}" from catalogue?`)) return;
+        catalogueItems = catalogueItems.filter((x) => x.id !== it.id);
+        saveCatalogueItems();
+        renderCatAdminList();
+        await cloudPost({ action: 'delete', id: it.id });
+        toast('Deleted from catalogue.');
+      });
+    });
+  }
+
+  $('#catAddPhotosBtn')?.addEventListener('click', () => $('#catPhotoInput')?.click());
+  $('#catPhotoInput')?.addEventListener('change', async (e) => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    toast(`Uploading ${files.length} slab photo(s)…`);
+    for (const f of files) {
+      const url = await uploadMediaFile(f);
+      if (url) pendingCatPhotos.push(url);
+    }
+    renderCatAdminPhotos();
+  });
+
+  $('#catCancelBtn')?.addEventListener('click', () => resetCatAdminForm());
+
+  $('#catAdminForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const en = ($('#catNameEn').value || '').trim();
+    const zh = ($('#catNameZh').value || '').trim();
+    const code = ($('#catCode').value || nextCatalogueCode()).trim().toUpperCase();
+    if (!en) { toast('Please enter an English stone name.'); return; }
+    if (!pendingCatPhotos.length) { toast('Please upload at least 1 slab photo.'); return; }
+
+    const editId = $('#catEditId').value;
+    const existing = editId ? catalogueItems.find((x) => x.id === editId) : null;
+    const item = normCatalogueRow({
+      id: editId || ('cat-' + Date.now()),
+      code,
+      name: zh ? `${en} | ${zh}` : en,
+      k: $('#catKind').value || 'Marble',
+      tone: $('#catTone').value || 'White',
+      w: parseInt($('#catW').value, 10) || 300,
+      h: parseInt($('#catH').value, 10) || 180,
+      available: $('#catAvail').value !== 'false',
+      photos: [...pendingCatPhotos],
+      hidden: existing ? Boolean(existing.hidden) : false
+    });
+
+    if (editId) {
+      const idx = catalogueItems.findIndex((x) => x.id === editId);
+      if (idx !== -1) catalogueItems[idx] = item;
+    } else {
+      catalogueItems.unshift(item);
+    }
+
+    saveCatalogueItems();
+    renderCatAdminList();
+    resetCatAdminForm();
+    const synced = await cloudPost({ action: 'upsert', supplier: toCloudCatalogueRow(item) });
+    toast(synced && synced.ok
+      ? (editId ? 'Updated & live on slabmatch.online!' : 'Added & live on slabmatch.online!')
+      : 'Saved locally (will sync when online).');
+  });
+
   /* ==== INIT ==== */
+  catalogueItems = loadCatalogueItems();
   syncNextCodeInputs();
   applyGuestModeUI();
   loadAMapSDK();
