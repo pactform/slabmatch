@@ -1995,7 +1995,7 @@
     if (btn) {
       btn.classList.toggle('is-gold', isGuest);
       btn.setAttribute('aria-pressed', isGuest ? 'true' : 'false');
-      btn.textContent = isGuest ? '🔓 Unlock Staff View' : '🔒 Lock Guest Mode';
+      btn.textContent = isGuest ? 'Unlock Staff View' : 'Guest Mode';
     }
     if (closeBtn) closeBtn.hidden = Boolean(galGuestView);
     if (lockPill) lockPill.hidden = !galGuestView;
@@ -2073,9 +2073,9 @@
             <div class="gal-name" title="${esc(titleText)}">${esc(titleText)}</div>
             <div class="gal-sub" title="${esc(subText)}">${esc(subText)}</div>
             <div class="gal-actions">
-              ${!isGuest && s.photos.length ? `<button type="button" class="btn is-sm" data-gal-pick="${esc(s.id)}" title="Choose which photos show in Gallery &amp; Guest View">★ Photos</button>` : ''}
+              ${!isGuest && s.photos.length ? `<button type="button" class="btn is-sm" data-gal-pick="${esc(s.id)}" title="Choose which photos show in Gallery &amp; Guest View">Photos</button>` : ''}
               ${!isGuest ? `<button type="button" class="btn is-sm is-full" data-gal-map="${esc(s.id)}">Map</button>` : ''}
-              <button type="button" class="btn is-sm${isGuest ? ' is-full' : ''}${inTrip ? ' is-gold' : ''}" data-gal-trip="${esc(s.id)}">${inTrip ? '✓ In Trip' : '+ Add to Trip'}</button>
+              <button type="button" class="btn is-sm${isGuest ? ' is-full' : ''}${inTrip ? ' is-gold' : ''}" data-gal-trip="${esc(s.id)}">${inTrip ? 'In Trip' : '+ Trip'}</button>
             </div>
           </div>
         </div>`;

@@ -228,42 +228,42 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background-color:rgba(191,160,102,.28)!important}
 .marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background-color:#11100e!important;color:var(--gold)!important;border:1.5px solid var(--gold);font-family:var(--font)!important;font-weight:600!important;font-size:11.5px!important}
 
-/* Dark Luxury Overlays (Visual Gallery, Lightbox, Dialogs) */
-.sm-overlay{position:fixed;inset:0;z-index:900;background:radial-gradient(ellipse at 50% 0%,#181510 0%,#090908 62%);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:flex;flex-direction:column;overflow:hidden}
+/* Architectural Editorial Overlays (Visual Gallery, Catalogue Manager, Lightbox, Dialogs) */
+.sm-overlay{position:fixed;inset:0;z-index:900;background:#0b0b0a;display:flex;flex-direction:column;overflow:hidden}
 .sm-overlay[hidden]{display:none}
-.gal-head{padding:18px 28px 16px;border-bottom:1px solid rgba(191,160,102,.16);display:grid;gap:14px;background:rgba(14,13,11,.88);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);flex:none}
-.gal-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.gal-title-wrap{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.gal-top h2{margin:0;font-family:var(--brand);font-size:18px;font-weight:600;letter-spacing:.03em;color:#f5f0e6}
-.gal-subtitle{font-size:11.5px;color:var(--mu);letter-spacing:.04em}
-.gal-lock-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(191,160,102,.14);border:1px solid rgba(191,160,102,.4);color:var(--gold-hi);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.gal-head{padding:20px 32px 18px;border-bottom:1px solid #24211d;display:grid;gap:14px;background:#0f0e0c;flex:none}
+.gal-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.gal-title-wrap{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.gal-top h2{margin:0;font-family:var(--brand);font-size:15px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#f2ede4}
+.gal-subtitle{font-size:11px;color:#8a8378;letter-spacing:.08em;text-transform:uppercase}
+.gal-lock-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:0;background:#1a1712;border:1px solid var(--gold);color:var(--gold);font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.gal-head .btn{border-radius:0;letter-spacing:.06em;text-transform:uppercase;font-size:10.5px;height:32px;padding:0 13px}
 .gal-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.gal-bar .f-in{width:280px;flex:1 1 200px;border-radius:999px;padding:8px 15px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
-.gal-bar .f-sel{width:auto;min-width:170px;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
-.gal-grid{flex:1 1 0;min-height:0;overflow-y:auto;padding:24px 28px 56px;display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));grid-auto-rows:max-content;gap:20px;align-content:start;align-items:start}
-.gal-card{background:linear-gradient(180deg,#161411 0%,#100f0d 100%);border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;align-self:start;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;box-shadow:0 8px 24px rgba(0,0,0,.28)}
-.gal-card:hover{transform:translateY(-3px);border-color:rgba(191,160,102,.42);box-shadow:0 18px 40px rgba(0,0,0,.48)}
-.gal-media{position:relative;flex:none;width:100%;aspect-ratio:16/10;background:#0a0908;cursor:pointer;overflow:hidden}
-.gal-media::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,transparent 35%,transparent 65%,rgba(0,0,0,.52) 100%);pointer-events:none}
-.gal-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
-.gal-card:hover .gal-media img{transform:scale(1.03)}
-.gal-media-empty{width:100%;height:100%;display:grid;place-items:center;color:var(--mu);font-size:12px;letter-spacing:.04em;background:radial-gradient(circle at center,#181613 0%,#0d0c0a 100%)}
-.gal-heart{position:absolute;top:10px;right:10px;z-index:2;width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,10,9,.68);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;cursor:pointer;display:grid;place-items:center;font-size:14px;transition:transform .15s,border-color .15s,color .15s}
-.gal-heart:hover{transform:scale(1.08);border-color:var(--gold)}
-.gal-heart.is-fav{color:#f06a7c;border-color:rgba(240,106,124,.7);background:rgba(240,106,124,.18)}
-.gal-cnt{position:absolute;bottom:10px;left:10px;z-index:2;padding:3px 9px;border-radius:999px;background:rgba(10,10,9,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);font-size:10.5px;font-weight:500;color:#f3eee4}
-.gal-thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 14px 0}
-.gal-thumb{position:relative;aspect-ratio:1/1;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#0a0908;cursor:pointer;padding:0;transition:border-color .15s,transform .15s}
-.gal-thumb:hover{border-color:var(--gold);transform:translateY(-1px)}
-.gal-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.gal-thumb-more{position:absolute;inset:0;background:rgba(8,8,7,.68);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
-.gal-body{padding:14px 16px 16px;display:grid;gap:6px}
-.gal-cat{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--gold);font-weight:600}
-.gal-cat-dot{width:7px;height:7px;border-radius:999px;flex:none}
-.gal-name{font-size:15px;font-weight:600;color:#f7f3eb;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gal-sub{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
-.gal-actions{display:flex;gap:7px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
-.gal-actions .btn{border-radius:8px;height:32px;font-size:11.5px}
+.gal-bar .f-in{width:280px;flex:1 1 200px;border-radius:0;padding:8px 12px;background:#0b0b0a;border:1px solid #292620;font-size:12px}
+.gal-bar .f-in:focus{border-color:var(--gold)}
+.gal-bar .f-sel{width:auto;min-width:170px;border-radius:0;padding:8px 12px;background:#0b0b0a;border:1px solid #292620;font-size:12px}
+.gal-grid{flex:1 1 0;min-height:0;overflow-y:auto;padding:28px 32px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));grid-auto-rows:max-content;gap:24px;align-content:start;align-items:start}
+.gal-card{background:#11100e;border:1px solid #24211d;border-radius:0;overflow:hidden;display:flex;flex-direction:column;align-self:start;transition:border-color .15s ease}
+.gal-card:hover{border-color:#594d38}
+.gal-media{position:relative;flex:none;width:100%;aspect-ratio:4/3;background:#080807;cursor:pointer;overflow:hidden}
+.gal-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.gal-media-empty{width:100%;height:100%;display:grid;place-items:center;color:#6c665c;font-size:11px;letter-spacing:.1em;text-transform:uppercase;background:#0e0d0b}
+.gal-heart{position:absolute;top:0;right:0;z-index:2;width:34px;height:34px;border-radius:0;border:0;border-left:1px solid #24211d;border-bottom:1px solid #24211d;background:rgba(11,11,10,.86);color:#d8d2c7;cursor:pointer;display:grid;place-items:center;font-size:14px;transition:color .15s,background .15s}
+.gal-heart:hover{color:var(--gold);background:#161410}
+.gal-heart.is-fav{color:#e06c75;background:#1a1112}
+.gal-cnt{position:absolute;bottom:0;left:0;z-index:2;padding:4px 9px;border-radius:0;background:rgba(11,11,10,.88);border-top:1px solid #24211d;border-right:1px solid #24211d;font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#d8d2c7}
+.gal-thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#24211d;border-top:1px solid #24211d}
+.gal-thumb{position:relative;aspect-ratio:1/1;border-radius:0;overflow:hidden;border:0;background:#0a0908;cursor:pointer;padding:0}
+.gal-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .15s}
+.gal-thumb:hover img{opacity:.78}
+.gal-thumb-more{position:absolute;inset:0;background:rgba(11,11,10,.76);color:#f2ede4;font-size:11px;font-weight:600;letter-spacing:.06em;display:grid;place-items:center}
+.gal-body{padding:14px 16px 16px;display:grid;gap:5px;border-top:1px solid #24211d}
+.gal-cat{display:inline-flex;align-items:center;gap:7px;font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);font-weight:600}
+.gal-cat-dot{width:6px;height:6px;border-radius:0;flex:none}
+.gal-name{font-size:14px;font-weight:500;color:#f2ede4;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal-sub{font-size:11.5px;color:#8a8378;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal-actions{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #1f1d19}
+.gal-actions .btn{border-radius:0;height:30px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
 
 /* Lightbox */
 .lb-wrap{position:fixed;inset:0;z-index:960;background:rgba(5,5,4,.96);display:flex;flex-direction:column}
@@ -395,7 +395,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .cat-eye-btn:hover{border-color:var(--gold);color:var(--tx)}
 .cat-eye-btn.is-vis{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.12)}
 .cat-filter-row{display:flex;gap:6px;flex-wrap:wrap}
-.cat-pill{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--mu);border-radius:999px;padding:3px 9px;font-size:10.5px;cursor:pointer}
+.cat-pill{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--mu);border-radius:0;padding:4px 10px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .cat-pill.is-active{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.12)}
 </style>
 </head>
@@ -872,11 +872,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       <div class="gal-title-wrap">
         <h2 id="galHeading">Visual Gallery</h2>
         <span class="gal-subtitle" id="galSubtitle"></span>
-        <span class="gal-lock-pill" id="galLockPill" hidden>🔒 Guest Mode Locked</span>
+        <span class="gal-lock-pill" id="galLockPill" hidden>Guest Mode Locked</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn is-sm" id="galGuestBtn" aria-pressed="false" title="Lock Guest Mode (requires password to exit)">🔒 Lock Guest Mode</button>
-        <button type="button" class="btn is-sm is-gold" id="galCloseBtn">× Close</button>
+        <button type="button" class="btn is-sm" id="galGuestBtn" aria-pressed="false" title="Lock Guest Mode (requires password to exit)">Guest Mode</button>
+        <button type="button" class="btn is-sm is-gold" id="galCloseBtn">Close</button>
       </div>
     </div>
     <div class="gal-bar">
@@ -1089,6 +1089,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=3"></script>
-<script src="suppliers.js?v=33"></script>
+<script src="suppliers.js?v=34"></script>
 </body>
 </html>
