@@ -62,10 +62,12 @@
   let userLocMarker = null;
 
   let galFavOnly = false;
+  let galGuestView = false;
   let lbItems = [];
   let lbIdx = 0;
   let lbZoom = 1;
   let ppSupplierId = null;
+  let ppMode = 'trip';
   let ppSelected = new Set();
   let authDialogMode = 'login';
 
@@ -488,6 +490,13 @@
     if (!s || !Array.isArray(s.photos) || !s.photos.length) return [];
     if (Array.isArray(featPhotoMap[s.id])) {
       return featPhotoMap[s.id].filter((u) => s.photos.includes(u)).slice(0, 4);
+    }
+    return s.photos.slice(0, 4);
+  }
+  function getGalleryPhotos(s) {
+    if (!s || !Array.isArray(s.photos) || !s.photos.length) return [];
+    if (Array.isArray(featPhotoMap[s.id])) {
+      return featPhotoMap[s.id].filter((u) => s.photos.includes(u));
     }
     return s.photos.slice(0, 4);
   }
@@ -1974,17 +1983,44 @@
     $('#galleryOverlay').hidden = false;
   }
 
+  function syncGalGuestBtn() {
+    const btn = $('#galGuestBtn');
+    if (!btn) return;
+    const isGuest = galGuestView || guestMode;
+    btn.classList.toggle('is-gold', isGuest);
+    btn.setAttribute('aria-pressed', isGuest ? 'true' : 'false');
+    btn.textContent = isGuest ? '👁 Guest View: ON' : '👁 Guest View';
+  }
+
+  function openGalleryPhotoPicker(supId) {
+    const s = suppliers.find((x) => x.id === supId);
+    if (!s || !s.photos.length) return;
+    ppMode = 'gallery';
+    ppSupplierId = supId;
+    ppSelected = new Set(getGalleryPhotos(s));
+    $('#ppTitle').textContent = `Guest View Photos · ${s.code || s.name}`;
+    if ($('#ppDesc')) $('#ppDesc').textContent = 'Select 1 or more photos to display in Visual Gallery & Guest View. Unselect all (0) to hide photos in Guest View.';
+    renderPhotoPickerGrid(s);
+    $('#photoPickDialog').hidden = false;
+  }
+
   function renderGalleryGrid() {
     const grid = $('#galGrid');
     if (!grid) return;
+    syncGalGuestBtn();
+    const isGuest = galGuestView || guestMode;
     const q = ($('#galSearch').value || '').trim().toLowerCase();
     const cat = $('#galCatSel').value || 'all';
 
     const list = visibleSuppliers().filter((s) => {
+      if (isGuest && s.hidden) return false;
       if (cat !== 'all' && s.category !== cat) return false;
       if (galFavOnly && !favSet.has(s.id)) return false;
       if (!q) return true;
-      return [displayName(s), s.code, s.products, s.address].join(' ').toLowerCase().includes(q);
+      const hay = isGuest
+        ? [s.code, (CATEGORIES[s.category] || {}).full, (CATEGORIES[s.category] || {}).label, s.products].join(' ').toLowerCase()
+        : [displayName(s), s.code, s.products, s.address].join(' ').toLowerCase();
+      return hay.includes(q);
     });
 
     if (!list.length) {
@@ -1994,22 +2030,32 @@
 
     grid.innerHTML = list.map((s) => {
       const c = CATEGORIES[s.category] || CATEGORIES.marble;
-      const thumb = s.photos[0];
+      const chosenPhotos = getGalleryPhotos(s);
+      const thumb = chosenPhotos[0] || '';
       const isFav = favSet.has(s.id);
+      const titleText = isGuest ? (s.code || `${c.code}`) : displayName(s);
+      const subText = isGuest ? c.full : displaySub(s);
+      const thumbsHtml = chosenPhotos.length > 1
+        ? `<div class="gal-thumbs">${chosenPhotos.slice(0, 8).map((u, idx) => `<button type="button" class="gal-thumb" data-gal-open="${esc(s.id)}" data-gal-idx="${idx}" title="View photo ${idx + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
+        : '';
       return `
         <div class="gal-card">
-          <div class="gal-media" data-gal-open="${esc(s.id)}">
-            ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="gal-media-empty">No photo yet</div>`}
+          <div class="gal-media" data-gal-open="${esc(s.id)}" data-gal-idx="0">
+            ${thumb
+              ? `<img src="${esc(thumb)}" alt="" loading="lazy">`
+              : `<div class="gal-media-empty">${s.photos.length ? (isGuest ? 'No photo selected' : `0/${s.photos.length} selected`) : 'No photo yet'}</div>`}
             <button type="button" class="gal-heart${isFav ? ' is-fav' : ''}" data-gal-fav="${esc(s.id)}">${isFav ? '♥' : '♡'}</button>
-            ${s.photos.length ? `<span class="gal-cnt">${s.photos.length} photo${s.photos.length > 1 ? 's' : ''}</span>` : ''}
+            ${chosenPhotos.length ? `<span class="gal-cnt">${chosenPhotos.length} photo${chosenPhotos.length > 1 ? 's' : ''}</span>` : ''}
           </div>
+          ${thumbsHtml}
           <div class="gal-body">
-            <div class="gal-cat">${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
-            <div class="gal-name">${esc(displayName(s))}</div>
-            <div class="gal-sub">${esc(displaySub(s))}</div>
+            <div class="gal-cat" style="color:${c.color}">${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
+            <div class="gal-name">${esc(titleText)}</div>
+            <div class="gal-sub">${esc(subText)}</div>
             <div class="f-actions" style="margin-top:4px">
-              <button type="button" class="btn is-sm is-full" data-gal-map="${esc(s.id)}">View on Map</button>
-              <button type="button" class="btn is-sm" data-gal-trip="${esc(s.id)}">+ Trip</button>
+              ${!isGuest && s.photos.length ? `<button type="button" class="btn is-sm" data-gal-pick="${esc(s.id)}" title="Choose which photos show in Gallery &amp; Guest View">★ Photos</button>` : ''}
+              ${!isGuest ? `<button type="button" class="btn is-sm is-full" data-gal-map="${esc(s.id)}">View on Map</button>` : ''}
+              <button type="button" class="btn is-sm${isGuest ? ' is-full' : ''}" data-gal-trip="${esc(s.id)}">+ Trip</button>
             </div>
           </div>
         </div>`;
@@ -2018,13 +2064,19 @@
     grid.querySelectorAll('[data-gal-fav]').forEach((b) => {
       b.addEventListener('click', (e) => { e.stopPropagation(); toggleFav(b.dataset.galFav); renderGalleryGrid(); });
     });
+    grid.querySelectorAll('[data-gal-pick]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); openGalleryPhotoPicker(b.dataset.galPick); });
+    });
     grid.querySelectorAll('[data-gal-open]').forEach((m) => {
       m.addEventListener('click', () => {
         const s = suppliers.find((x) => x.id === m.dataset.galOpen);
         if (!s) return;
-        if (s.photos.length) {
-          openLightbox(s.photos.map((u) => ({ type: 'image', url: u, supId: s.id, caption: displayName(s) })), 0);
-        } else {
+        const chosen = getGalleryPhotos(s);
+        const startIdx = Number(m.dataset.galIdx) || 0;
+        const cap = isGuest ? (s.code || (CATEGORIES[s.category] || CATEGORIES.marble).code) : displayName(s);
+        if (chosen.length) {
+          openLightbox(chosen.map((u) => ({ type: 'image', url: u, supId: s.id, caption: cap })), startIdx);
+        } else if (!isGuest) {
           $('#galleryOverlay').hidden = true;
           openSupplierDetail(s.id);
         }
@@ -2039,6 +2091,10 @@
   }
 
   $('#openGalleryBtn')?.addEventListener('click', openGalleryOverlay);
+  $('#galGuestBtn')?.addEventListener('click', () => {
+    galGuestView = !galGuestView;
+    renderGalleryGrid();
+  });
   $('#galCloseBtn')?.addEventListener('click', () => { $('#galleryOverlay').hidden = true; });
   $('#galSearch')?.addEventListener('input', renderGalleryGrid);
   $('#galCatSel')?.addEventListener('change', renderGalleryGrid);
@@ -2221,9 +2277,11 @@
     const st = trip.stops.find((x) => x.id === supId);
     if (!s || !st) return;
     if (!s.photos.length) { toast('This supplier has no photos yet.'); return; }
+    ppMode = 'trip';
     ppSupplierId = supId;
     ppSelected = new Set(Array.isArray(st.chosenPhotos) ? st.chosenPhotos : s.photos);
     $('#ppTitle').textContent = `Photos for ${displayName(s)}`;
+    if ($('#ppDesc')) $('#ppDesc').textContent = "Select which photos to include on this supplier's PowerPoint & PDF slide.";
     renderPhotoPickerGrid(s);
     $('#photoPickDialog').hidden = false;
   }
@@ -2250,10 +2308,27 @@
     ppSelected = new Set(s.photos);
     renderPhotoPickerGrid(s);
   });
+  $('#ppNoneBtn')?.addEventListener('click', () => {
+    const s = suppliers.find((x) => x.id === ppSupplierId);
+    if (!s) return;
+    ppSelected = new Set();
+    renderPhotoPickerGrid(s);
+  });
   $('#ppCancelBtn')?.addEventListener('click', () => { $('#photoPickDialog').hidden = true; });
   $('#ppDoneBtn')?.addEventListener('click', () => {
-    const st = trip.stops.find((x) => x.id === ppSupplierId);
-    if (st) { st.chosenPhotos = [...ppSelected]; saveTrip(); renderTripView(); }
+    if (ppMode === 'gallery') {
+      const s = suppliers.find((x) => x.id === ppSupplierId);
+      if (s) {
+        featPhotoMap[s.id] = s.photos.filter((u) => ppSelected.has(u));
+        saveFeatMap();
+        renderAll();
+        renderGalleryGrid();
+        toast(`Selected ${featPhotoMap[s.id].length} photo(s) for Gallery & Guest View.`);
+      }
+    } else {
+      const st = trip.stops.find((x) => x.id === ppSupplierId);
+      if (st) { st.chosenPhotos = [...ppSelected]; saveTrip(); renderTripView(); }
+    }
     $('#photoPickDialog').hidden = true;
   });
 
