@@ -2963,12 +2963,67 @@
     return `SM-${maxNum + 1}`;
   }
 
+  function findSupplierByInput(val) {
+    const q = String(val || '').trim().toLowerCase();
+    if (!q) return null;
+    return suppliers.find((s) =>
+      String(s.name || '').trim().toLowerCase() === q ||
+      String(s.code || '').trim().toLowerCase() === q
+    ) || null;
+  }
+
+  function nextCodeForFactory(factoryCode, excludeId) {
+    const prefix = String(factoryCode || '').trim().toUpperCase();
+    if (!prefix) return nextCatalogueCode();
+    const re = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-(\\d+)$', 'i');
+    let maxSeq = 0;
+    getMergedCatalogue().forEach((it) => {
+      if (excludeId && it.id === excludeId) return;
+      const m = re.exec(String(it.code || '').trim());
+      if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+    });
+    return `${prefix}-${String(maxSeq + 1).padStart(2, '0')}`;
+  }
+
   function syncCatSupplierList() {
     const dl = $('#catSupplierList');
     if (!dl) return;
-    const names = [...new Set(suppliers.map((s) => s.name).filter(Boolean))].sort();
-    dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
+    const seen = new Set();
+    const opts = [];
+    suppliers.forEach((s) => {
+      if (!s.name || seen.has(s.name)) return;
+      seen.add(s.name);
+      opts.push({ name: s.name, code: s.code || '' });
+    });
+    opts.sort((a, b) => a.name.localeCompare(b.name));
+    dl.innerHTML = opts.map((o) => `<option value="${esc(o.name)}">${esc(o.code)}</option>`).join('');
   }
+
+  function syncCatCodeFromSupplier() {
+    const supVal = ($('#catSupplier')?.value || '').trim();
+    const hint = $('#catCodeHint');
+    const matched = findSupplierByInput(supVal);
+    if (matched && matched.code) {
+      const editId = $('#catEditId')?.value || '';
+      const curCode = ($('#catCode')?.value || '').trim().toUpperCase();
+      const prefix = matched.code.trim().toUpperCase();
+      if (!curCode.startsWith(prefix + '-')) {
+        $('#catCode').value = nextCodeForFactory(prefix, editId);
+      }
+      if (hint) hint.textContent = `Auto-aligned to factory code ${prefix} (${matched.name}).`;
+    } else if (!supVal) {
+      if (!$('#catEditId')?.value) $('#catCode').value = nextCatalogueCode();
+      if (hint) hint.textContent = 'Pick a factory to auto-align Product Code (e.g. SL03-0001-01).';
+    } else {
+      if (hint) hint.textContent = 'Custom factory name (no supplier code on map yet).';
+    }
+  }
+
+  $('#catSupplier')?.addEventListener('change', syncCatCodeFromSupplier);
+  $('#catSupplier')?.addEventListener('input', () => {
+    const matched = findSupplierByInput($('#catSupplier')?.value);
+    if (matched && matched.code) syncCatCodeFromSupplier();
+  });
 
   function syncCatSupplierVisUI(isVis) {
     const btn = $('#catSupplierVisBtn');
@@ -3098,6 +3153,7 @@
     if ($('#catH')) $('#catH').value = '180';
     if ($('#catAvail')) $('#catAvail').value = 'true';
     if ($('#catSupplier')) $('#catSupplier').value = '';
+    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Pick a factory to auto-align Product Code (e.g. SL03-0001-01).';
     syncCatSupplierVisUI(false);
     syncCatSupplierList();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
