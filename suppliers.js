@@ -2846,8 +2846,14 @@
 
   function resolveCatImg(u) {
     if (!u) return '';
-    if (/^(https?:|data:|\/)/i.test(u)) return u;
-    return '/' + u.replace(/^\.?\//, '');
+    if (/^(https?:|data:)/i.test(u)) return u;
+    return u.replace(/^\.?\//, '');
+  }
+
+  function catImgFallbackAttr(u) {
+    const clean = String(u || '').replace(/^\.?\//, '');
+    if (!clean || /^(https?:|data:)/i.test(clean)) return '';
+    return ` onerror="if(!this.dataset.r){this.dataset.r='1';this.src='https://slabmatch.online/${esc(clean)}';}"`;
   }
 
   function normCatalogueRow(r) {
@@ -2986,7 +2992,7 @@
     box.hidden = false;
     box.innerHTML = pendingCatPhotos.map((u, idx) => `
       <div class="det-photo-tile${idx === 0 ? ' is-feat' : ''}" draggable="true" data-cat-pidx="${idx}">
-        <img src="${esc(resolveCatImg(u))}" alt="">
+        <img src="${esc(resolveCatImg(u))}"${catImgFallbackAttr(u)} alt="">
         <span class="det-photo-idx">${idx === 0 ? 'Cover' : idx + 1}</span>
         <div class="det-photo-ops">
           <span></span>
@@ -3095,11 +3101,42 @@
     syncCatSupplierVisUI(false);
     syncCatSupplierList();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
-    if ($('#catCancelBtn')) $('#catCancelBtn').hidden = true;
-    if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Catalogue Admin';
+    if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Add Catalogue Product';
     pendingCatPhotos = [];
     renderCatAdminPhotos();
   }
+
+  function openCatalogueOverlay() {
+    if (guestMode) { toast('Catalogue Manager is for team members only.'); return; }
+    syncCatSupplierList();
+    renderCatAdminList();
+    $('#catalogueOverlay').hidden = false;
+  }
+
+  function closeCatalogueOverlay() {
+    $('#catalogueOverlay').hidden = true;
+  }
+
+  function openCatEditDialog(isEdit) {
+    if (!isEdit) resetCatAdminForm();
+    $('#catEditDialog').hidden = false;
+  }
+
+  function closeCatEditDialog() {
+    $('#catEditDialog').hidden = true;
+  }
+
+  $('#openCatAdminBtn')?.addEventListener('click', openCatalogueOverlay);
+  $('#mobCatAdminTile')?.addEventListener('click', () => {
+    $('#studioShell')?.classList.add('is-pane-collapsed');
+    openCatalogueOverlay();
+  });
+  $('#catCloseBtn')?.addEventListener('click', closeCatalogueOverlay);
+  $('#catNewProductBtn')?.addEventListener('click', () => openCatEditDialog(false));
+  $('#catDialogCloseBtn')?.addEventListener('click', closeCatEditDialog);
+  $('#catEditDialog')?.addEventListener('click', (e) => {
+    if (e.target === $('#catEditDialog')) closeCatEditDialog();
+  });
 
   function openEditCatItem(codeOrId) {
     const it = getMergedCatalogue().find((x) => x.id === codeOrId || x.code === codeOrId);
@@ -3121,8 +3158,7 @@
     renderCatAdminPhotos();
     $('#catAdminTitle').textContent = `Edit ${it.code}`;
     $('#catSaveBtn').textContent = 'Save Changes';
-    $('#catCancelBtn').hidden = false;
-    $('#catAdminForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    openCatEditDialog(true);
   }
 
   async function upsertCatalogueItem(item, msg) {
@@ -3140,25 +3176,35 @@
     const countEl = $('#catAdminCount');
     const all = getMergedCatalogue();
     const q = ($('#catAdminSearch')?.value || '').trim().toLowerCase();
+    const typeVal = ($('#catTypeFilter')?.value || 'all');
     const filtered = all.filter((it) => {
+      if (typeVal !== 'all' && it.k !== typeVal) return false;
       if (catAdminFilter === 'custom' && !it.isOverridden) return false;
       if (catAdminFilter === 'has_sup' && !it.supplier) return false;
       if (q && ![it.code, it.name, it.k, it.tone, it.supplier].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
-    if (countEl) countEl.textContent = `${filtered.length} / ${all.length}`;
+    if (countEl) countEl.textContent = `${filtered.length} of ${all.length} products`;
     if (!list) return;
     if (!filtered.length) {
-      list.innerHTML = '<p class="f-note">No matching catalogue products.</p>';
+      list.innerHTML = '<p class="f-note" style="grid-column:1/-1">No matching catalogue products.</p>';
       return;
     }
-    list.innerHTML = filtered.map((it) => `
-      <div class="cat-admin-card${it.hidden ? ' is-hidden' : ''}">
-        <img class="cat-admin-thumb" src="${esc(resolveCatImg(it.photos[0] || ''))}" alt="" loading="lazy">
-        <div class="cat-admin-info">
-          <div class="cat-admin-code">${esc(it.code)}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn ? ' · NEW' : '')}${it.hidden ? ' · HIDDEN' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
-          <div class="cat-admin-name">${esc(it.name)}</div>
-          <div class="cat-admin-meta">${esc(it.k)} · ${esc(it.tone)} · ${it.w}×${it.h} cm · ${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</div>
+    list.innerHTML = filtered.map((it) => {
+      const cover = it.photos[0] || '';
+      const coverSrc = resolveCatImg(cover);
+      return `
+      <div class="gal-card${it.hidden ? ' is-hidden' : ''}" style="${it.hidden ? 'opacity:.55' : ''}">
+        <div class="gal-media" data-cat-lb="${esc(it.id)}" title="Click to view all ${it.photos.length} photo(s)">
+          ${coverSrc
+            ? `<img src="${esc(coverSrc)}"${catImgFallbackAttr(cover)} alt="${esc(it.name)}" loading="lazy">`
+            : '<div class="gal-media-empty">No photo</div>'}
+          <span class="gal-cnt">${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="gal-body">
+          <div class="gal-cat">${esc(it.code)}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn ? ' · NEW' : '')}${it.hidden ? ' · HIDDEN' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
+          <div class="gal-name" title="${esc(it.name)}">${esc(it.name)}</div>
+          <div class="gal-sub">${esc(it.k)} · ${esc(it.tone)} · ${it.w}×${it.h} cm</div>
           <div class="cat-admin-sup">
             <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Click to hide factory name' : 'Click to reveal factory name'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
             <span>Factory: ${it.supplierVisible ? (it.supplier ? esc(it.supplier) : '<em>Not set</em>') : '<em>Hidden</em>'}</span>
@@ -3171,7 +3217,19 @@
               : (it.isOverridden ? `<button type="button" class="btn is-sm" data-cat-reset="${esc(it.id)}" title="Revert edits to default">Reset</button>` : '')}
           </div>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-cat-lb]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const it = getMergedCatalogue().find((x) => x.id === el.dataset.catLb);
+        if (!it || !it.photos.length) return;
+        openLightbox(
+          it.photos.map((u, i) => ({ type: 'image', url: resolveCatImg(u), supId: it.id, caption: `${it.code} · ${it.name} (${i + 1}/${it.photos.length})` })),
+          0
+        );
+      });
+    });
 
     list.querySelectorAll('[data-cat-edit]').forEach((b) => {
       b.addEventListener('click', () => openEditCatItem(b.dataset.catEdit));
@@ -3218,6 +3276,7 @@
   }
 
   $('#catAdminSearch')?.addEventListener('input', renderCatAdminList);
+  $('#catTypeFilter')?.addEventListener('change', renderCatAdminList);
   $('#catFilterRow')?.querySelectorAll('[data-cat-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       catAdminFilter = btn.dataset.catFilter;
@@ -3239,7 +3298,7 @@
     renderCatAdminPhotos();
   });
 
-  $('#catCancelBtn')?.addEventListener('click', () => resetCatAdminForm());
+  $('#catCancelBtn')?.addEventListener('click', () => { resetCatAdminForm(); closeCatEditDialog(); });
 
   $('#catAdminForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -3267,6 +3326,7 @@
     });
 
     resetCatAdminForm();
+    closeCatEditDialog();
     await upsertCatalogueItem(item, editId ? 'Updated & live on slabmatch.online!' : 'Added & live on slabmatch.online!');
   });
 

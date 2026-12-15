@@ -453,7 +453,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
     </div>
 
     <div class="rail-group is-secondary">
-      <button type="button" class="rail-btn rail-desk-only staff-only" data-rail-view="catalogue" id="openCatAdminBtn" title="Catalogue Admin (Add Products)">
+      <button type="button" class="rail-btn rail-desk-only staff-only" id="openCatAdminBtn" title="Catalogue Manager (Add &amp; Edit Products)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><line x1="17.5" y1="14" x2="17.5" y2="21"/><line x1="14" y1="17.5" x2="21" y2="17.5"/></svg>
         <span class="rail-label">Catalogue</span>
       </button>
@@ -805,130 +805,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       </div>
       <div class="pane-form">
         <div class="tools-grid">
-          <button type="button" class="tool-tile staff-only" data-open-tool="catalogue"><strong>Catalogue Admin</strong><span>Add stone slabs to website</span></button>
+          <button type="button" class="tool-tile staff-only" id="mobCatAdminTile"><strong>Catalogue</strong><span>Add &amp; edit website slabs</span></button>
           <button type="button" class="tool-tile staff-only" data-open-tool="quick"><strong>Quick Import</strong><span>WeChat, Gaode, Excel</span></button>
           <button type="button" class="tool-tile" data-open-tool="route"><strong>Directions</strong><span>Route &amp; Nearest GPS</span></button>
           <button type="button" class="tool-tile staff-only" data-open-tool="data"><strong>Export &amp; Backup</strong><span>Excel, CSV, ZIP, Restore</span></button>
           <button type="button" class="tool-tile" id="mobSyncTile"><strong>Sync Cloud</strong><span>Reload latest database</span></button>
           <button type="button" class="tool-tile" data-open-tool="apikey"><strong>Settings</strong><span>API Key &amp; Account</span></button>
-        </div>
-      </div>
-    </div>
-    <!-- VIEW 10: CATALOGUE ADMIN (ADD PRODUCTS TO PUBLIC WEBSITE) -->
-    <div class="pane-view" data-pane-view="catalogue" hidden>
-      <div class="pane-head">
-        <h2 id="catAdminTitle">Catalogue Admin</h2>
-        <button type="button" class="pane-back" data-back-list>← List</button>
-      </div>
-      <div class="pane-form">
-        <p class="f-note">Add new stone slabs directly to <a href="/stone-slabs/" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">slabmatch.online/stone-slabs/ ↗</a>. First photo is the cover image (drag to reorder).</p>
-
-        <form id="catAdminForm" style="display:grid;gap:12px">
-          <input type="hidden" id="catEditId">
-
-          <div class="f-row-2">
-            <div class="f-group">
-              <label class="f-label" for="catCode">Product Code *</label>
-              <input type="text" id="catCode" class="f-in" value="SM-163" maxlength="16" required>
-            </div>
-            <div class="f-group">
-              <label class="f-label" for="catAvail">Status</label>
-              <select id="catAvail" class="f-sel">
-                <option value="true">Available</option>
-                <option value="false">Unavailable</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="f-group">
-            <label class="f-label" for="catNameEn">English Name *</label>
-            <input type="text" id="catNameEn" class="f-in" placeholder="e.g. Calacatta Viola" required>
-          </div>
-
-          <div class="f-group">
-            <label class="f-label" for="catNameZh">Chinese Name (Optional)</label>
-            <input type="text" id="catNameZh" class="f-in" placeholder="e.g. 宝格丽紫">
-          </div>
-
-          <div class="f-group">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <label class="f-label" for="catSupplier">Supplier / Factory (Internal Only)</label>
-              <button type="button" class="cat-eye-btn" id="catSupplierVisBtn" aria-pressed="false" title="Show or hide factory name in Catalogue Admin">
-                <svg id="catSupplierEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                <span id="catSupplierVisLabel">Hidden</span>
-              </button>
-            </div>
-            <input type="text" id="catSupplier" class="f-in" list="catSupplierList" placeholder="Pick or type factory / supplier name…">
-            <datalist id="catSupplierList"></datalist>
-            <input type="hidden" id="catSupplierVis" value="0">
-          </div>
-
-          <div class="f-row-2">
-            <div class="f-group">
-              <label class="f-label" for="catKind">Stone Type</label>
-              <select id="catKind" class="f-sel">
-                <option value="Marble">Marble</option>
-                <option value="Travertine">Travertine</option>
-                <option value="Quartzite">Quartzite</option>
-                <option value="Granite">Granite</option>
-                <option value="Onyx">Onyx</option>
-                <option value="Limestone">Limestone</option>
-              </select>
-            </div>
-            <div class="f-group">
-              <label class="f-label" for="catTone">Color Tone</label>
-              <select id="catTone" class="f-sel">
-                <option value="White">White</option>
-                <option value="Warm">Warm</option>
-                <option value="Dark">Dark</option>
-                <option value="Green">Green</option>
-                <option value="Grey">Grey</option>
-                <option value="Pink">Pink</option>
-                <option value="Blue">Blue</option>
-                <option value="Gold">Gold</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="f-row-2">
-            <div class="f-group">
-              <label class="f-label" for="catW">Width (cm)</label>
-              <input type="number" id="catW" class="f-in" value="300" min="10" max="600">
-            </div>
-            <div class="f-group">
-              <label class="f-label" for="catH">Height (cm)</label>
-              <input type="number" id="catH" class="f-in" value="180" min="10" max="400">
-            </div>
-          </div>
-
-          <div class="f-group">
-            <div style="display:flex;align-items:center;justify-content:space-between">
-              <label class="f-label">Slab Photos *</label>
-              <button type="button" class="f-link" id="catAddPhotosBtn">+ Upload Photos</button>
-            </div>
-            <input type="file" id="catPhotoInput" accept="image/*" multiple hidden>
-            <div id="catPhotoPreview" class="det-photo-grid" hidden></div>
-          </div>
-
-          <div class="f-actions">
-            <button type="submit" class="btn is-gold is-full" id="catSaveBtn">Save to Catalogue</button>
-            <button type="button" class="btn" id="catCancelBtn" hidden>Cancel</button>
-          </div>
-        </form>
-
-        <div class="f-divider"></div>
-
-        <div class="f-group">
-          <div style="display:flex;align-items:center;justify-content:space-between">
-            <span class="f-label">Website Catalogue (<span id="catAdminCount">0</span>)</span>
-          </div>
-          <input type="search" id="catAdminSearch" class="f-in" placeholder="Search code (SM-01), stone name, or factory…">
-          <div class="cat-filter-row" id="catFilterRow">
-            <button type="button" class="cat-pill is-active" data-cat-filter="all">All</button>
-            <button type="button" class="cat-pill" data-cat-filter="custom">Added / Edited</button>
-            <button type="button" class="cat-pill" data-cat-filter="has_sup">Has Factory</button>
-          </div>
-          <div id="catAdminList" class="cat-admin-list"></div>
         </div>
       </div>
     </div>
@@ -982,6 +864,143 @@ button,input,select,textarea{font-family:inherit;color:inherit}
     </div>
   </div>
   <div class="gal-grid" id="galGrid"></div>
+</div>
+
+<!-- FULL-SCREEN CATALOGUE MANAGER OVERLAY -->
+<div class="sm-overlay" id="catalogueOverlay" hidden>
+  <div class="gal-head">
+    <div class="gal-top">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2>Catalogue Manager</h2>
+        <span class="f-note" id="catAdminCount">0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn is-sm is-gold" id="catNewProductBtn">+ Add Product</button>
+        <a href="/stone-slabs/" target="_blank" rel="noopener" class="btn is-sm">View Website ↗</a>
+        <button type="button" class="btn is-sm" id="catCloseBtn">× Close</button>
+      </div>
+    </div>
+    <div class="gal-bar">
+      <input type="search" id="catAdminSearch" class="f-in" placeholder="Search code (SM-01), stone name, or factory…">
+      <select id="catTypeFilter" class="f-sel">
+        <option value="all">All Stone Types</option>
+        <option value="Marble">Marble</option>
+        <option value="Travertine">Travertine</option>
+        <option value="Quartzite">Quartzite</option>
+        <option value="Granite">Granite</option>
+        <option value="Onyx">Onyx</option>
+        <option value="Limestone">Limestone</option>
+      </select>
+      <div class="cat-filter-row" id="catFilterRow">
+        <button type="button" class="cat-pill is-active" data-cat-filter="all">All</button>
+        <button type="button" class="cat-pill" data-cat-filter="custom">Added / Edited</button>
+        <button type="button" class="cat-pill" data-cat-filter="has_sup">Has Factory</button>
+      </div>
+    </div>
+  </div>
+  <div class="gal-grid" id="catAdminList"></div>
+</div>
+
+<!-- ADD / EDIT CATALOGUE PRODUCT MODAL -->
+<div class="sm-dialog-bg" id="catEditDialog" hidden>
+  <div class="sm-dialog" style="max-width:480px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <h3 id="catAdminTitle">Add Catalogue Product</h3>
+      <button type="button" class="btn is-sm" id="catDialogCloseBtn">×</button>
+    </div>
+    <form id="catAdminForm" style="display:grid;gap:11px">
+      <input type="hidden" id="catEditId">
+
+      <div class="f-row-2">
+        <div class="f-group">
+          <label class="f-label" for="catCode">Product Code *</label>
+          <input type="text" id="catCode" class="f-in" value="SM-163" maxlength="16" required>
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="catAvail">Status</label>
+          <select id="catAvail" class="f-sel">
+            <option value="true">Available</option>
+            <option value="false">Unavailable</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="catNameEn">English Name *</label>
+        <input type="text" id="catNameEn" class="f-in" placeholder="e.g. Calacatta Viola" required>
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="catNameZh">Chinese Name (Optional)</label>
+        <input type="text" id="catNameZh" class="f-in" placeholder="e.g. 宝格丽紫">
+      </div>
+
+      <div class="f-group">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <label class="f-label" for="catSupplier">Supplier / Factory (Internal Only)</label>
+          <button type="button" class="cat-eye-btn" id="catSupplierVisBtn" aria-pressed="false" title="Show or hide factory name in Catalogue Manager">
+            <svg id="catSupplierEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            <span id="catSupplierVisLabel">Hidden</span>
+          </button>
+        </div>
+        <input type="text" id="catSupplier" class="f-in" list="catSupplierList" placeholder="Pick or type factory / supplier name…">
+        <datalist id="catSupplierList"></datalist>
+        <input type="hidden" id="catSupplierVis" value="0">
+      </div>
+
+      <div class="f-row-2">
+        <div class="f-group">
+          <label class="f-label" for="catKind">Stone Type</label>
+          <select id="catKind" class="f-sel">
+            <option value="Marble">Marble</option>
+            <option value="Travertine">Travertine</option>
+            <option value="Quartzite">Quartzite</option>
+            <option value="Granite">Granite</option>
+            <option value="Onyx">Onyx</option>
+            <option value="Limestone">Limestone</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="catTone">Color Tone</label>
+          <select id="catTone" class="f-sel">
+            <option value="White">White</option>
+            <option value="Warm">Warm</option>
+            <option value="Dark">Dark</option>
+            <option value="Green">Green</option>
+            <option value="Grey">Grey</option>
+            <option value="Pink">Pink</option>
+            <option value="Blue">Blue</option>
+            <option value="Gold">Gold</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="f-row-2">
+        <div class="f-group">
+          <label class="f-label" for="catW">Width (cm)</label>
+          <input type="number" id="catW" class="f-in" value="300" min="10" max="600">
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="catH">Height (cm)</label>
+          <input type="number" id="catH" class="f-in" value="180" min="10" max="400">
+        </div>
+      </div>
+
+      <div class="f-group">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <label class="f-label">Slab Photos * (First = Cover, drag to reorder)</label>
+          <button type="button" class="f-link" id="catAddPhotosBtn">+ Upload Photos</button>
+        </div>
+        <input type="file" id="catPhotoInput" accept="image/*" multiple hidden>
+        <div id="catPhotoPreview" class="det-photo-grid" hidden></div>
+      </div>
+
+      <div class="f-actions">
+        <button type="submit" class="btn is-gold is-full" id="catSaveBtn">Save to Catalogue</button>
+        <button type="button" class="btn" id="catCancelBtn">Cancel</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <!-- PHOTO & VIDEO LIGHTBOX -->
@@ -1047,6 +1066,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=3"></script>
-<script src="suppliers.js?v=28"></script>
+<script src="suppliers.js?v=29"></script>
 </body>
 </html>
