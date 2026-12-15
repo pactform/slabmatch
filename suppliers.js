@@ -2705,6 +2705,13 @@
     authDialogMode = mode;
     $('#authErr').hidden = true;
     $('#authPass').value = '';
+    $('#authPass').type = 'password';
+    if ($('#authPassToggle')) {
+      $('#authPassToggle').innerHTML = EYE_OFF_SVG;
+      const svg = $('#authPassToggle svg');
+      if (svg) { svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); }
+      $('#authPassToggle').setAttribute('aria-label', 'Show password');
+    }
     if (mode === 'gal_guest_unlock') {
       $('#authDialogTitle').textContent = 'Unlock Guest Mode';
       $('#authDialogDesc').textContent = 'Enter the staff password to unlock Guest Mode and return to full team view.';
@@ -2753,6 +2760,18 @@
   });
 
   $('#authCancelBtn')?.addEventListener('click', () => { $('#authDialog').hidden = true; });
+  $('#authPassToggle')?.addEventListener('click', () => {
+    const inp = $('#authPass');
+    const btn = $('#authPassToggle');
+    if (!inp || !btn) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.innerHTML = show ? EYE_ON_SVG : EYE_OFF_SVG;
+    const svg = btn.querySelector('svg');
+    if (svg) { svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); }
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    inp.focus();
+  });
   $('#authPass')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('#authSubmitBtn')?.click(); }
   });
