@@ -373,7 +373,16 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .cat-admin-code{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:600}
 .cat-admin-name{font-size:12.5px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cat-admin-meta{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-admin-sup{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;color:var(--mu)}
+.cat-admin-sup span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cat-admin-ops{display:flex;gap:5px;margin-top:4px;flex-wrap:wrap}
+.cat-eye-btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--mu);border-radius:var(--r-sm);padding:2px 7px;font-size:10.5px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:4px;flex:none;transition:border-color .15s,color .15s,background .15s}
+.cat-eye-btn svg{width:13px;height:13px;flex:none}
+.cat-eye-btn:hover{border-color:var(--gold);color:var(--tx)}
+.cat-eye-btn.is-vis{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.12)}
+.cat-filter-row{display:flex;gap:6px;flex-wrap:wrap}
+.cat-pill{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--mu);border-radius:999px;padding:3px 9px;font-size:10.5px;cursor:pointer}
+.cat-pill.is-active{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.12)}
 </style>
 </head>
 <body>
@@ -841,6 +850,19 @@ button,input,select,textarea{font-family:inherit;color:inherit}
             <input type="text" id="catNameZh" class="f-in" placeholder="e.g. 宝格丽紫">
           </div>
 
+          <div class="f-group">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <label class="f-label" for="catSupplier">Supplier / Factory (Optional)</label>
+              <button type="button" class="cat-eye-btn" id="catSupplierVisBtn" aria-pressed="false" title="Show or hide factory name on public website">
+                <svg id="catSupplierEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span id="catSupplierVisLabel">Hidden</span>
+              </button>
+            </div>
+            <input type="text" id="catSupplier" class="f-in" list="catSupplierList" placeholder="Pick or type factory / supplier name…">
+            <datalist id="catSupplierList"></datalist>
+            <input type="hidden" id="catSupplierVis" value="0">
+          </div>
+
           <div class="f-row-2">
             <div class="f-group">
               <label class="f-label" for="catKind">Stone Type</label>
@@ -898,7 +920,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 
         <div class="f-group">
           <div style="display:flex;align-items:center;justify-content:space-between">
-            <span class="f-label">Added Catalogue Products (<span id="catAdminCount">0</span>)</span>
+            <span class="f-label">Website Catalogue (<span id="catAdminCount">0</span>)</span>
+          </div>
+          <input type="search" id="catAdminSearch" class="f-in" placeholder="Search code (SM-01), stone name, or factory…">
+          <div class="cat-filter-row" id="catFilterRow">
+            <button type="button" class="cat-pill is-active" data-cat-filter="all">All</button>
+            <button type="button" class="cat-pill" data-cat-filter="custom">Added / Edited</button>
+            <button type="button" class="cat-pill" data-cat-filter="has_sup">Has Factory</button>
           </div>
           <div id="catAdminList" class="cat-admin-list"></div>
         </div>
@@ -1018,6 +1046,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=26"></script>
+<script src="/catalogue-data.js?v=3"></script>
+<script src="suppliers.js?v=27"></script>
 </body>
 </html>

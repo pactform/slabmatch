@@ -95,35 +95,47 @@ const allProducts=[...extraCatalogue];
     if(!res.ok)return;
     const data=await res.json();
     if(!data||!data.ok||!Array.isArray(data.suppliers))return;
-    let added=0;
-    const existingCodes=new Set(allProducts.map(p=>p.c));
+    let changed=0;
     data.suppliers.forEach(r=>{
-      if(!r||r.category!=='__catalogue__'||r.hidden)return;
-      const photos=Array.isArray(r.photos)?r.photos.filter(Boolean):[];
-      if(!photos.length)return;
+      if(!r||r.category!=='__catalogue__')return;
       let meta={};
       if(typeof r.products==='string'&&r.products.trim().startsWith('{')){
         try{meta=JSON.parse(r.products);}catch{}
       }
-      const code=String(r.code||'').trim()||('SM-'+String(allProducts.length+1));
-      if(existingCodes.has(code))return;
-      existingCodes.add(code);
+      const code=String(r.code||'').trim();
+      const idxAll=code?allProducts.findIndex(p=>p.c===code):-1;
+      const idxExtra=code?extraCatalogue.findIndex(p=>p.c===code):-1;
+      if(r.hidden){
+        if(idxAll!==-1){allProducts.splice(idxAll,1);changed++;}
+        if(idxExtra!==-1)extraCatalogue.splice(idxExtra,1);
+        return;
+      }
+      const photos=Array.isArray(r.photos)?r.photos.filter(Boolean).map(assetUrl):[];
+      if(!photos.length&&idxAll===-1)return;
       const item={
-        c:code,
+        c:code||('SM-'+String(allProducts.length+1)),
         n:String(r.name||code).trim(),
         k:String(meta.k||'Marble'),
         tone:String(meta.tone||'White'),
         w:Number(meta.w)||300,
         h:Number(meta.h)||180,
         available:meta.available!==false,
-        img:photos[0],
-        imgs:photos
+        supplier:String(meta.supplier||'').trim(),
+        supplierVisible:Boolean(meta.supplierVisible===true),
+        img:photos[0]||(idxAll!==-1?allProducts[idxAll].img:''),
+        imgs:photos.length?photos:(idxAll!==-1?allProducts[idxAll].imgs:[])
       };
-      extraCatalogue.unshift(item);
-      allProducts.unshift(item);
-      added++;
+      if(idxAll!==-1){
+        allProducts[idxAll]={...allProducts[idxAll],...item};
+        if(idxExtra!==-1)extraCatalogue[idxExtra]={...extraCatalogue[idxExtra],...item};
+        changed++;
+      }else{
+        extraCatalogue.unshift(item);
+        allProducts.unshift(item);
+        changed++;
+      }
     });
-    if(added&&typeof renderInv==='function'&&document.querySelector('#invGrid'))renderInv();
+    if(changed&&typeof renderInv==='function'&&document.querySelector('#invGrid'))renderInv();
   }catch{}
 })();
 const stoneBgClass=x=>(x&&x.t)?x.t:'';
@@ -1109,6 +1121,7 @@ function openMaterialModal(s){
     if(mCnt){mCnt.hidden=!hasMulti;if(hasMulti)mCnt.textContent=`${v.variantIdx} / ${v.variantTotal}`;}
     const rows=[['Stone Type',base.k],['Slab dimensions',`${base.w} × ${base.h} cm`],['Thickness','20 mm']];
     if(hasMulti)rows.unshift(['Selected piece',`#${v.variantIdx} of ${v.variantTotal} (${v.c})`]);
+    if(base.supplier&&base.supplierVisible===true)rows.push(['Supplier / Factory',esc(base.supplier)]);
     if(base.price)rows.push(['Price',base.price]);
     $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
     if(mGal&&hasMulti){
