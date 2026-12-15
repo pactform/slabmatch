@@ -113,6 +113,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .f-sel option{background:#171613;color:var(--tx)}
 .f-ta{height:auto;min-height:84px;padding:9px 11px;resize:vertical;line-height:1.45}
 .f-in:focus,.f-sel:focus,.f-ta:focus{border-color:var(--gold)}
+.f-in[readonly]{opacity:.78;cursor:not-allowed;background:rgba(255,255,255,.03);color:var(--gold);font-weight:600}
 .f-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .f-row-code{display:grid;grid-template-columns:72px 1fr;gap:8px}
 .f-row-addr{display:grid;grid-template-columns:1fr auto;gap:8px}
@@ -207,10 +208,17 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .sm-pop-name{font-size:14px;font-weight:600;color:var(--tx);margin:0 0 8px}
 .sm-pop-meta{font-size:11.5px;color:var(--mu);line-height:1.5;margin:0 0 10px;display:grid;gap:3px}
 .sm-pop-meta strong{color:var(--tx);font-weight:500}
-.sm-pop-photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 11px}
-.sm-pop-ph{aspect-ratio:1/1;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--line);background:var(--elev);cursor:pointer;padding:0}
+.sm-pop-photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 6px}
+.sm-pop-ph{position:relative;aspect-ratio:1/1;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--line);background:var(--elev);cursor:grab;padding:0;transition:transform .14s ease,opacity .14s ease,border-color .14s ease;user-select:none;-webkit-user-select:none}
+.sm-pop-ph:active{cursor:grabbing}
 .sm-pop-ph:hover{border-color:var(--gold)}
-.sm-pop-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.sm-pop-ph.is-dragging{opacity:.35;transform:scale(.92)}
+.sm-pop-ph.is-drop-target{border-color:var(--gold-hi);box-shadow:0 0 0 2px var(--gold-hi);transform:scale(1.04)}
+.sm-pop-ph img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.sm-pop-ph-idx{position:absolute;top:2px;left:2px;min-width:14px;height:14px;padding:0 3px;border-radius:3px;background:rgba(12,11,9,.78);color:#fff;font-size:9px;font-weight:600;display:grid;place-items:center;pointer-events:none}
+.sm-pop-ph-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 10px;font-size:10px;color:var(--mu)}
+.sm-pop-ph-pick{appearance:none;border:0;background:none;color:var(--gold);font-size:10.5px;font-weight:600;cursor:pointer;padding:0}
+.sm-pop-ph-pick:hover{text-decoration:underline}
 .sm-pop-actions{display:flex;gap:6px;flex-wrap:wrap}
 .sm-pop-btn{appearance:none;border:1px solid var(--line);background:var(--elev);color:var(--tx);padding:5px 9px;border-radius:var(--r-sm);font-size:11px;font-weight:500;cursor:pointer;text-decoration:none}
 .sm-pop-btn:hover{border-color:var(--gold);color:var(--gold)}
@@ -510,7 +518,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
           <div class="f-group">
             <label class="f-label">Code (Optional)</label>
             <div class="f-row-code">
-              <input type="text" id="supCatCode" class="f-in" value="SL01" maxlength="6" aria-label="Category code">
+              <input type="text" id="supCatCode" class="f-in" value="SL01" maxlength="6" readonly tabindex="-1" title="Auto-synced with Stone Category" aria-label="Category code (auto)">
               <input type="text" id="supSeqCode" class="f-in" value="0001" maxlength="6" aria-label="Sequence number">
             </div>
           </div>
@@ -895,6 +903,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="suppliers.js?v=21"></script>
+<script src="suppliers.js?v=22"></script>
 </body>
 </html>

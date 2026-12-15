@@ -45,6 +45,7 @@
   let selectedId = null;
   let pendingQuickItems = [];
   let pendingFormPhotos = [];
+  let pendingFormStars = [];
   let loadedWorkbook = null;
   let tempDropPin = null;
   let pickLocationMode = false;
@@ -513,8 +514,9 @@
     const inTrip = trip.stops.some((st) => st.id === s.id);
     const amapUrl = `https://uri.amap.com/navigation?to=${s.lng},${s.lat},${encodeURIComponent(displayName(s))}&mode=car&coordinate=amap&callnative=1`;
     const featPhotos = getStarredPhotos(s);
+    const canEditPhotos = !guestMode && s.photos.length > 0;
     const photosStrip = featPhotos.length
-      ? `<div class="sm-pop-photos">${featPhotos.map((u, i) => `<button type="button" class="sm-pop-ph" data-pop-photo="${esc(s.id)}" data-pop-pidx="${i}" title="View photo"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`
+      ? `<div class="sm-pop-photos" data-pop-sup="${esc(s.id)}">${featPhotos.map((u, i) => `<button type="button" class="sm-pop-ph" ${!guestMode && featPhotos.length > 1 ? 'draggable="true"' : ''} data-pop-photo="${esc(s.id)}" data-pop-pidx="${i}" title="${!guestMode ? 'Click to view · Drag to reorder' : 'View photo'}"><img src="${esc(u)}" alt="" loading="lazy">${!guestMode ? `<span class="sm-pop-ph-idx">${i + 1}</span>` : ''}</button>`).join('')}</div>${canEditPhotos ? `<div class="sm-pop-ph-bar"><span>${featPhotos.length > 1 ? 'Drag to reorder' : 'Map photo'}</span><button type="button" class="sm-pop-ph-pick" data-pop-pick="${esc(s.id)}">★ Pick Photos (${featPhotos.length}/${Math.min(4, s.photos.length)})</button></div>` : ''}`
       : '';
     return `
       <div class="sm-pop-cat">${esc(cat.full)}${s.code ? ' · ' + esc(s.code) : ''}</div>
@@ -957,9 +959,141 @@
   });
 
   /* ==== MAP POPUP DELEGATION & CLICK-TO-PIN ==== */
+  function bindPopupPhotoDrag(popup) {
+    if (guestMode || !popup) return;
+    const root = popup.getElement();
+    if (!root) return;
+    const strip = root.querySelector('.sm-pop-photos[data-pop-sup]');
+    if (!strip) return;
+    const supId = strip.dataset.popSup;
+    const s = suppliers.find((x) => x.id === supId);
+    if (!s) return;
+    const tiles = [...strip.querySelectorAll('.sm-pop-ph')];
+    if (tiles.length < 2) return;
+
+    let dragFrom = -1;
+    let dropTo = -1;
+    let touchHoldTimer = null;
+    let touchDragging = false;
+
+    function applyPopupReorder(from, to) {
+      const curList = getStarredPhotos(s);
+      if (from < 0 || to < 0 || from === to || from >= curList.length || to >= curList.length) return;
+      const next = [...curList];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      featPhotoMap[s.id] = next;
+      saveFeatMap();
+      const rest = s.photos.filter((u) => !next.includes(u));
+      s.photos = [...next, ...rest];
+      saveSuppliers();
+      renderList(getFilteredSuppliers());
+      if (selectedId === s.id && $('#paneViewDetail') && !$('#paneViewDetail').hidden) {
+        renderDetailView(s.id);
+      }
+      popup.setContent(popupHtml(s));
+      bindPopupPhotoDrag(popup);
+      toast(`Moved map photo #${from + 1} to #${to + 1}.`);
+      cloudPost({ action: 'upsert', supplier: s });
+    }
+
+    tiles.forEach((tile) => {
+      tile.addEventListener('dragstart', (e) => {
+        dragFrom = Number(tile.dataset.popPidx);
+        tile.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(dragFrom));
+        }
+      });
+      tile.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const idx = Number(tile.dataset.popPidx);
+        if (idx !== dragFrom) {
+          strip.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+          tile.classList.add('is-drop-target');
+          dropTo = idx;
+        }
+      });
+      tile.addEventListener('dragleave', () => tile.classList.remove('is-drop-target'));
+      tile.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const toIdx = Number(tile.dataset.popPidx);
+        tile.classList.remove('is-drop-target');
+        applyPopupReorder(dragFrom, toIdx);
+        dragFrom = -1; dropTo = -1;
+      });
+      tile.addEventListener('dragend', () => {
+        tile.classList.remove('is-dragging');
+        strip.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+        dragFrom = -1; dropTo = -1;
+      });
+
+      /* Mobile touch hold & drag inside popup */
+      tile.addEventListener('touchstart', (e) => {
+        const idx = Number(tile.dataset.popPidx);
+        touchHoldTimer = setTimeout(() => {
+          touchDragging = true;
+          dragFrom = idx;
+          dropTo = idx;
+          tile.classList.add('is-dragging');
+          tile.dataset.justDragged = '1';
+          if (map.dragging) map.dragging.disable();
+          if (navigator.vibrate) navigator.vibrate(15);
+        }, 180);
+      }, { passive: true });
+
+      tile.addEventListener('touchmove', (e) => {
+        if (!touchDragging) {
+          clearTimeout(touchHoldTimer);
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.sm-pop-ph');
+        strip.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+        if (el && strip.contains(el)) {
+          const idx = Number(el.dataset.popPidx);
+          if (idx !== dragFrom) {
+            el.classList.add('is-drop-target');
+            dropTo = idx;
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = () => {
+        clearTimeout(touchHoldTimer);
+        if (!touchDragging) return;
+        touchDragging = false;
+        if (map.dragging) map.dragging.enable();
+        tile.classList.remove('is-dragging');
+        strip.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+        const from = dragFrom, to = dropTo;
+        dragFrom = -1; dropTo = -1;
+        setTimeout(() => { delete tile.dataset.justDragged; }, 80);
+        applyPopupReorder(from, to);
+      };
+      tile.addEventListener('touchend', endTouch);
+      tile.addEventListener('touchcancel', endTouch);
+    });
+  }
+
+  map.on('popupopen', (e) => bindPopupPhotoDrag(e.popup));
+
   document.addEventListener('click', (e) => {
+    const pk = e.target.closest('[data-pop-pick]');
+    if (pk) {
+      openSupplierDetail(pk.dataset.popPick);
+      if (window.innerWidth <= 1024) $('#studioShell')?.classList.remove('is-pane-collapsed');
+      setTimeout(() => {
+        const g = $('#detPhotoGrid');
+        if (g) g.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+      return;
+    }
     const pph = e.target.closest('[data-pop-photo]');
     if (pph) {
+      if (pph.dataset.justDragged === '1') return;
       const s = suppliers.find((x) => x.id === pph.dataset.popPhoto);
       if (s) {
         const list = getStarredPhotos(s);
@@ -1036,31 +1170,153 @@
   }
 
   function syncNextCodeInputs() {
-    if ($('#editId').value) return;
     const { catCode, seqCode } = nextSeqForCategory($('#supCategory').value);
     $('#supCatCode').value = catCode;
-    $('#supSeqCode').value = seqCode;
+    if (!$('#editId').value) {
+      $('#supSeqCode').value = seqCode;
+    }
   }
 
   function renderFormPhotoPreview() {
     const box = $('#formPhotoPreview');
     if (!box) return;
     if (!pendingFormPhotos.length) { box.hidden = true; box.innerHTML = ''; return; }
+    pendingFormStars = pendingFormStars.filter((u) => pendingFormPhotos.includes(u)).slice(0, 4);
     box.hidden = false;
-    box.innerHTML = pendingFormPhotos.map((u, idx) => `
-      <div class="det-photo-tile">
+    box.innerHTML = pendingFormPhotos.map((u, idx) => {
+      const starred = pendingFormStars.length ? pendingFormStars.includes(u) : idx < 4;
+      return `
+      <div class="det-photo-tile${starred ? ' is-feat' : ''}" draggable="true" data-form-pidx="${idx}">
         <img src="${esc(u)}" alt="">
+        <span class="det-photo-idx">${idx + 1}</span>
         <div class="det-photo-ops">
-          <span></span>
-          <button type="button" class="det-photo-op is-del" data-rm-form-ph="${idx}">×</button>
+          <button type="button" class="det-photo-op${starred ? ' is-on' : ''}" data-star-form-ph="${idx}" title="${starred ? 'Unstar favorite' : 'Star favorite (max 4 on map popup)'}">★</button>
+          <button type="button" class="det-photo-op is-del" data-rm-form-ph="${idx}" title="Remove photo">×</button>
         </div>
-      </div>`).join('');
-    box.querySelectorAll('[data-rm-form-ph]').forEach((b) => {
-      b.addEventListener('click', () => {
-        pendingFormPhotos.splice(Number(b.dataset.rmFormPh), 1);
+      </div>`;
+    }).join('');
+
+    box.querySelectorAll('[data-star-form-ph]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(b.dataset.starFormPh);
+        const url = pendingFormPhotos[idx];
+        if (!url) return;
+        let list = pendingFormStars.length
+          ? pendingFormStars.filter((u) => pendingFormPhotos.includes(u))
+          : pendingFormPhotos.slice(0, Math.min(4, pendingFormPhotos.length));
+        const pos = list.indexOf(url);
+        if (pos !== -1) {
+          list.splice(pos, 1);
+          pendingFormStars = list;
+        } else {
+          if (list.length >= 4) { toast('Max 4 favorite photos (unstar one first).'); return; }
+          list.push(url);
+          pendingFormStars = list;
+          const rest = pendingFormPhotos.filter((u) => !list.includes(u));
+          pendingFormPhotos = [...list, ...rest];
+        }
         renderFormPhotoPreview();
       });
     });
+
+    box.querySelectorAll('[data-rm-form-ph]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const [removed] = pendingFormPhotos.splice(Number(b.dataset.rmFormPh), 1);
+        pendingFormStars = pendingFormStars.filter((u) => u !== removed);
+        renderFormPhotoPreview();
+      });
+    });
+
+    /* Drag-and-drop photo reordering in Add/Edit form (Desktop + Mobile Touch) */
+    if (pendingFormPhotos.length > 1) {
+      let dragFrom = -1;
+      let dropTo = -1;
+      let touchHoldTimer = null;
+      let touchDragging = false;
+
+      function applyFormReorder(from, to) {
+        if (from < 0 || to < 0 || from === to || from >= pendingFormPhotos.length || to >= pendingFormPhotos.length) return;
+        const [moved] = pendingFormPhotos.splice(from, 1);
+        pendingFormPhotos.splice(to, 0, moved);
+        if (pendingFormStars.length) {
+          const starSet = new Set(pendingFormStars);
+          pendingFormStars = pendingFormPhotos.filter((u) => starSet.has(u)).slice(0, 4);
+        }
+        renderFormPhotoPreview();
+      }
+
+      box.querySelectorAll('.det-photo-tile').forEach((tile) => {
+        tile.addEventListener('dragstart', (e) => {
+          dragFrom = Number(tile.dataset.formPidx);
+          tile.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(dragFrom));
+          }
+        });
+        tile.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          const idx = Number(tile.dataset.formPidx);
+          if (idx !== dragFrom) {
+            box.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+            tile.classList.add('is-drop-target');
+            dropTo = idx;
+          }
+        });
+        tile.addEventListener('dragleave', () => tile.classList.remove('is-drop-target'));
+        tile.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const toIdx = Number(tile.dataset.formPidx);
+          tile.classList.remove('is-drop-target');
+          applyFormReorder(dragFrom, toIdx);
+          dragFrom = -1; dropTo = -1;
+        });
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('is-dragging');
+          box.querySelectorAll('.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+          dragFrom = -1; dropTo = -1;
+        });
+
+        tile.addEventListener('touchstart', (e) => {
+          if (e.target.closest('button')) return;
+          const idx = Number(tile.dataset.formPidx);
+          touchHoldTimer = setTimeout(() => {
+            touchDragging = true;
+            dragFrom = idx;
+            dropTo = idx;
+            tile.classList.add('is-dragging');
+            if (navigator.vibrate) navigator.vibrate(15);
+          }, 180);
+        }, { passive: true });
+
+        tile.addEventListener('touchmove', (e) => {
+          if (!touchDragging) { clearTimeout(touchHoldTimer); return; }
+          if (e.cancelable) e.preventDefault();
+          const t = e.touches[0];
+          const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.det-photo-tile');
+          box.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          if (el && box.contains(el)) {
+            const idx = Number(el.dataset.formPidx);
+            if (idx !== dragFrom) { el.classList.add('is-drop-target'); dropTo = idx; }
+          }
+        }, { passive: false });
+
+        const endTouch = () => {
+          clearTimeout(touchHoldTimer);
+          if (!touchDragging) return;
+          touchDragging = false;
+          tile.classList.remove('is-dragging');
+          box.querySelectorAll('.is-drop-target').forEach((n) => n.classList.remove('is-drop-target'));
+          const from = dragFrom, to = dropTo;
+          dragFrom = -1; dropTo = -1;
+          applyFormReorder(from, to);
+        };
+        tile.addEventListener('touchend', endTouch);
+        tile.addEventListener('touchcancel', endTouch);
+      });
+    }
   }
 
   function resetManualForm() {
@@ -1069,6 +1325,7 @@
     $('#saveSupBtn').textContent = 'Save Supplier';
     $('#cancelEditBtn').hidden = true;
     pendingFormPhotos = [];
+    pendingFormStars = [];
     renderFormPhotoPreview();
     if (tempDropPin) { map.removeLayer(tempDropPin); tempDropPin = null; }
     syncNextCodeInputs();
@@ -1081,8 +1338,8 @@
     $('#supName').value = s.name;
     $('#supCategory').value = s.category;
     const parts = (s.code || '').split('-');
-    $('#supCatCode').value = parts[0] || (CATEGORIES[s.category] || CATEGORIES.marble).code;
-    $('#supSeqCode').value = parts[1] || '0001';
+    $('#supCatCode').value = (CATEGORIES[s.category] || CATEGORIES.marble).code;
+    $('#supSeqCode').value = parts[1] || (parts[0] && /^\d+$/.test(parts[0]) ? parts[0] : '0001');
     $('#supContact').value = s.contact || '';
     $('#supProducts').value = s.products || '';
     $('#supNotes').value = s.notes || '';
@@ -1090,6 +1347,7 @@
     $('#supLat').value = s.lat;
     $('#supLng').value = s.lng;
     pendingFormPhotos = [...(s.photos || [])];
+    pendingFormStars = getStarredPhotos(s);
     renderFormPhotoPreview();
     $('#addModalTitle').textContent = 'Edit Stone Supplier';
     $('#saveSupBtn').textContent = 'Save Changes';
@@ -1131,7 +1389,7 @@
     const editId = $('#editId').value;
     const existing = editId ? suppliers.find((x) => x.id === editId) : null;
     const cat = $('#supCategory').value;
-    const c1 = ($('#supCatCode').value || (CATEGORIES[cat] || CATEGORIES.marble).code).trim();
+    const c1 = (CATEGORIES[cat] || CATEGORIES.marble).code;
     const c2 = ($('#supSeqCode').value || '0001').trim();
     const lat = parseFloat($('#supLat').value);
     const lng = parseFloat($('#supLng').value);
@@ -1160,6 +1418,14 @@
       if (idx !== -1) suppliers[idx] = item;
     } else {
       suppliers.unshift(item);
+    }
+
+    if (pendingFormStars.length) {
+      featPhotoMap[item.id] = pendingFormStars.filter((u) => item.photos.includes(u)).slice(0, 4);
+      saveFeatMap();
+    } else if (featPhotoMap[item.id]) {
+      featPhotoMap[item.id] = featPhotoMap[item.id].filter((u) => item.photos.includes(u)).slice(0, 4);
+      saveFeatMap();
     }
 
     saveSuppliers();
@@ -1442,6 +1708,7 @@
         resetManualForm();
         $('#supName').value = it.name;
         $('#supCategory').value = it.category;
+        syncNextCodeInputs();
         $('#supAddress').value = it.address;
         $('#addModalTitle').textContent = 'Pick Location on Map';
         setPaneView('manual');
