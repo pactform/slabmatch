@@ -1121,7 +1121,6 @@ function openMaterialModal(s){
     if(mCnt){mCnt.hidden=!hasMulti;if(hasMulti)mCnt.textContent=`${v.variantIdx} / ${v.variantTotal}`;}
     const rows=[['Stone Type',base.k],['Slab dimensions',`${base.w} × ${base.h} cm`],['Thickness','20 mm']];
     if(hasMulti)rows.unshift(['Selected piece',`#${v.variantIdx} of ${v.variantTotal} (${v.c})`]);
-    if(base.supplier&&base.supplierVisible===true)rows.push(['Supplier / Factory',esc(base.supplier)]);
     if(base.price)rows.push(['Price',base.price]);
     $('#mSpec').innerHTML=rows.map(r=>`<div class="kv"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
     if(mGal&&hasMulti){

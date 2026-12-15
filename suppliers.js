@@ -3160,8 +3160,8 @@
           <div class="cat-admin-name">${esc(it.name)}</div>
           <div class="cat-admin-meta">${esc(it.k)} · ${esc(it.tone)} · ${it.w}×${it.h} cm · ${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</div>
           <div class="cat-admin-sup">
-            <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Factory visible on website (click to hide)' : 'Factory hidden on website (click to show)'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
-            <span>Factory: ${it.supplier ? esc(it.supplier) : '<em>Not set (hidden)</em>'}</span>
+            <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Click to hide factory name' : 'Click to reveal factory name'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
+            <span>Factory: ${it.supplierVisible ? (it.supplier ? esc(it.supplier) : '<em>Not set</em>') : '<em>Hidden</em>'}</span>
           </div>
           <div class="cat-admin-ops">
             <button type="button" class="btn is-sm" data-cat-edit="${esc(it.id)}">Edit</button>
@@ -3181,12 +3181,8 @@
         const it = getMergedCatalogue().find((x) => x.id === b.dataset.catEye);
         if (!it) return;
         const nextVis = !it.supplierVisible;
-        if (nextVis && !it.supplier) {
-          toast('Fill in a Factory name first (click Edit).');
-          return;
-        }
         const updated = normCatalogueRow({ ...it, supplierVisible: nextVis });
-        await upsertCatalogueItem(updated, nextVis ? 'Factory name now visible on website.' : 'Factory name hidden on website.');
+        await upsertCatalogueItem(updated, nextVis ? 'Factory name shown (internal only).' : 'Factory name hidden.');
       });
     });
     list.querySelectorAll('[data-cat-hide]').forEach((b) => {
