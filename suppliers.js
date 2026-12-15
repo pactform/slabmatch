@@ -2051,25 +2051,27 @@
       const titleText = isGuest ? (s.code || `${c.code}`) : displayName(s);
       const subText = isGuest ? c.full : displaySub(s);
       const extraCount = chosenPhotos.length > 4 ? chosenPhotos.length - 4 : 0;
-      const thumbsHtml = chosenPhotos.length > 1
-        ? `<div class="gal-thumbs">${chosenPhotos.slice(0, 4).map((u, idx) => `
-            <button type="button" class="gal-thumb" data-gal-open="${esc(s.id)}" data-gal-idx="${idx}" title="View photo ${idx + 1}">
-              <img src="${esc(u)}" alt="" loading="lazy">
-              ${idx === 3 && extraCount > 0 ? `<span class="gal-thumb-more">+${extraCount}</span>` : ''}
-            </button>`).join('')}</div>`
-        : '';
+      let mediaInner = `<div class="gal-media-empty">${s.photos.length ? (isGuest ? 'No photo selected' : `0/${s.photos.length} selected`) : 'No photo yet'}</div>`;
+      if (chosenPhotos.length === 1) {
+        mediaInner = `<img src="${esc(chosenPhotos[0])}" alt="" loading="lazy">`;
+      } else if (chosenPhotos.length > 1) {
+        const shown = chosenPhotos.slice(0, 4);
+        const cls = shown.length === 2 ? 'is-2' : (shown.length === 3 ? 'is-3' : 'is-4');
+        mediaInner = `<div class="gal-collage ${cls}">${shown.map((u, idx) => `
+          <button type="button" class="gal-c-tile" data-gal-open="${esc(s.id)}" data-gal-idx="${idx}" title="View photo ${idx + 1}">
+            <img src="${esc(u)}" alt="" loading="lazy">
+            ${idx === 3 && extraCount > 0 ? `<span class="gal-thumb-more">+${extraCount}</span>` : ''}
+          </button>`).join('')}</div>`;
+      }
       return `
         <div class="gal-card">
-          <div class="gal-media" data-gal-open="${esc(s.id)}" data-gal-idx="0">
-            ${thumb
-              ? `<img src="${esc(thumb)}" alt="" loading="lazy">`
-              : `<div class="gal-media-empty">${s.photos.length ? (isGuest ? 'No photo selected' : `0/${s.photos.length} selected`) : 'No photo yet'}</div>`}
+          <div class="gal-media"${chosenPhotos.length <= 1 ? ` data-gal-open="${esc(s.id)}" data-gal-idx="0"` : ''}>
+            ${mediaInner}
             <button type="button" class="gal-heart${isFav ? ' is-fav' : ''}" data-gal-fav="${esc(s.id)}" aria-label="Favorite">${isFav ? '♥' : '♡'}</button>
             ${chosenPhotos.length ? `<span class="gal-cnt">${chosenPhotos.length} photo${chosenPhotos.length > 1 ? 's' : ''}</span>` : ''}
           </div>
-          ${thumbsHtml}
           <div class="gal-body">
-            <div class="gal-cat" style="color:${c.color}"><span class="gal-cat-dot" style="background:${c.color}"></span>${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
+            <div class="gal-cat" style="color:${c.color}">${esc(c.label)}${s.code ? ' · ' + esc(s.code) : ''}</div>
             <div class="gal-name" title="${esc(titleText)}">${esc(titleText)}</div>
             <div class="gal-sub" title="${esc(subText)}">${esc(subText)}</div>
             <div class="gal-actions">
