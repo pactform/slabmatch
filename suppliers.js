@@ -85,11 +85,19 @@
   }
 
   function normSupplier(s) {
+    const catKey = CATEGORIES[s.category] ? s.category : 'marble';
+    const catPrefix = CATEGORIES[catKey].code;
+    let code = String(s.code || '').trim();
+    if (code) {
+      const parts = code.split('-');
+      const seq = parts.length > 1 ? parts[parts.length - 1].trim() : code;
+      code = `${catPrefix}-${seq}`;
+    }
     return {
       id: String(s.id || ('sm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
       name: String(s.name || 'Unnamed Supplier').trim(),
-      category: CATEGORIES[s.category] ? s.category : 'marble',
-      code: String(s.code || '').trim(),
+      category: catKey,
+      code,
       contact: String(s.contact || '').trim(),
       notes: String(s.notes || '').trim(),
       products: String(s.products || '').trim(),
