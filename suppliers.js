@@ -26,7 +26,8 @@
     quartzite:   { label: 'Quartzite',  full: 'Quartzite & Onyx',       code: 'SL04', color: '#3e9f82' },
     fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: 'SL05', color: '#d96387' },
     mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: 'SL06', color: '#9872d6' },
-    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#528cd9' }
+    quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#528cd9' },
+    discounted:  { label: 'Discounted', full: 'Discounted Stone Slabs', code: 'SL08', color: '#e06c75' }
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -1636,6 +1637,7 @@
     if (/cnc|fabricat|waterjet|加工|雕刻/.test(t)) return 'fabrication';
     if (/mosaic|inlay|拼花|马赛克/.test(t)) return 'mosaic';
     if (/quarry|block|矿|荒料/.test(t)) return 'quarry';
+    if (/discount|clearance|promo|sale|特价|清仓|处理|折扣/.test(t)) return 'discounted';
     return 'marble';
   }
 
