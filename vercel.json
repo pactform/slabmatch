@@ -2,8 +2,8 @@
   "regions": ["hkg1"],
   "functions": {
     "api/match.js": {
-      "includeFiles": "cpanel-api/slab-embeddings.json",
-      "maxDuration": 15
+      "includeFiles": "{cpanel-api/slab-embeddings.json,catalogue-data.js}",
+      "maxDuration": 25
     }
   }
 }

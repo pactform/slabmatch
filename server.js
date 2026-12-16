@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import matchApiHandler from './api/match.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,41 +29,84 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(express.text({ type: 'text/plain', limit: '15mb' }));
 app.use(express.json({ limit: '15mb' }));
 
-app.post('/api/match', async (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const { imageDataUrl, catalog } = req.body || {};
+app.all('/api/match', async (req, res) => {
+  if (process.env.JINA_API_KEY) {
+    return matchApiHandler(req, res);
+  }
+  if (req.method === 'GET') {
+    return res.json({
+      ok: Boolean(process.env.GEMINI_API_KEY),
+      engine: 'slabmatch-4stage-gemini',
+      pipeline: ['locate-stone', 'recognize-type', 'match-inventory', 'check-availability'],
+    });
+  }
+  if (req.method !== 'POST') {
+    return res.status(405).json({ engine: 'client-fallback', error: 'Method not allowed' });
+  }
+
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = null;
+    }
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const { imageDataUrl, catalog } = body || {};
   if (!apiKey || !imageDataUrl || !Array.isArray(catalog) || !catalog.length) {
     return res.json({ engine: 'client-fallback' });
   }
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(imageDataUrl);
+  const match = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i.exec(imageDataUrl);
   if (!match) {
     return res.json({ engine: 'client-fallback' });
   }
-  const [, mimeType, base64Data] = match;
+  const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+  const base64Data = match[2];
   const catalogList = catalog
-    .map((s) => `- ${s.c}: ${s.n} (type: ${s.k}, tone: ${s.tone || 'natural'}, origin: ${s.origin || 'Direct stock'})`)
+    .map((s) => `- ${s.c}: ${s.n} (type: ${s.k}, tone: ${s.tone || 'natural'}, available: ${s.available === false ? 'no' : 'yes'})`)
     .join('\n');
 
-  const prompt = `You are a natural stone slab matching specialist for SlabMatch.
-Analyze the uploaded reference photo of stone/marble/travertine/granite and rank the top 4 closest matching slabs from our library below.
+  const prompt = `You are a senior natural stone geologist & SlabMatch architectural specialist.
+Follow this strict 4-stage workflow — NEVER blindly match room furniture, cabinets, wood floors, or people:
+STAGE 1: Study the photo and locate WHERE the natural stone surface is. If there is no genuine natural stone surface visible, set hasStone to false.
+STAGE 2: Analyze ONLY the isolated natural stone surface to identify its geological/trade type, stone variety/style, color tone family, veining style, and finish.
+STAGE 3: Match ONLY against the SlabMatch inventory list below based on recognized stone type, variety, tone family, and veining similarity.
+STAGE 4: Respect availability status from the list (prefer available slabs, and note if a close visual match is unavailable).
 
-Library of slabs:
+SlabMatch Inventory:
 ${catalogList}
 
 Return ONLY valid JSON with this exact schema:
 {
-  "surface": "short 2-4 word description of what is shown, e.g. White marble countertop",
-  "tones": ["tone1", "tone2", "tone3"],
+  "stage1": {
+    "hasStone": true,
+    "confidence": 0.92,
+    "box": [0.15, 0.20, 0.85, 0.80],
+    "surfaceContext": "Kitchen island countertop",
+    "reason": "Isolated the marble island countertop surface"
+  },
+  "stage2": {
+    "stoneType": "Natural Marble",
+    "recognizedVariety": "Calacatta Gold",
+    "toneFamily": "White",
+    "veiningStyle": "Bold dramatic veining",
+    "finish": "Polished",
+    "dominantTones": ["warm white", "gold", "silver grey"],
+    "summary": "Natural Marble (Calacatta Gold style) · White tone · bold dramatic veining"
+  },
   "matches": [
-    { "code": "EXACT_CODE_FROM_LIBRARY", "score": 95, "reason": "short 3-6 word visual match reason" }
+    { "code": "EXACT_CODE_FROM_LIBRARY", "score": 95, "reason": "short 4-7 word match reason" }
   ]
 }
 Rules:
-- Pick up to 4 unique codes strictly from the library list above, ordered from closest match to least.
-- Scores must be integers between 60 and 98 reflecting genuine visual similarity in base color, veining pattern, and contrast.
-- Tones must be 3 lowercase color words describing the stone in the photo.`;
+- If stage1.hasStone is false, return an empty matches array [] and explain why in stage1.reason.
+- Pick up to 8 unique codes strictly from the inventory list above, ordered from closest match to least.
+- stage2.toneFamily must be one of: White, Warm, Green, Dark.`;
 
   try {
     const response = await fetch(
@@ -81,7 +125,7 @@ Rules:
           ],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.2,
+            temperature: 0.15,
           },
         }),
       }
@@ -95,25 +139,86 @@ Rules:
       return res.json({ engine: 'client-fallback' });
     }
     const parsed = JSON.parse(rawText);
-    const validCodes = new Set(catalog.map((s) => s.c));
-    const seen = new Set();
-    const matches = (Array.isArray(parsed.matches) ? parsed.matches : [])
-      .filter((m) => m && validCodes.has(m.code) && !seen.has(m.code) && seen.add(m.code))
-      .slice(0, 4)
-      .map((m) => ({
-        code: m.code,
-        score: Math.max(55, Math.min(99, Math.round(Number(m.score) || 80))),
-        reason: typeof m.reason === 'string' ? m.reason.slice(0, 60) : '',
-      }));
+    const stage1Raw = parsed.stage1 || {};
+    const hasStone = stage1Raw.hasStone !== false;
+    const stage1 = {
+      hasStone,
+      confidence: Number(stage1Raw.confidence) || (hasStone ? 0.85 : 0.2),
+      box: Array.isArray(stage1Raw.box) && stage1Raw.box.length === 4 ? stage1Raw.box : [0.08, 0.08, 0.92, 0.92],
+      regionLabel: 'AI-located stone surface',
+      surfaceContext: String(stage1Raw.surfaceContext || 'Natural stone surface'),
+      candidatesEvaluated: 1,
+      reason: String(stage1Raw.reason || (hasStone ? 'Natural stone surface isolated' : 'No natural stone surface detected in this photo.')),
+    };
 
-    if (!matches.length) {
+    if (!hasStone) {
+      return res.json({
+        engine: 'slabmatch-4stage-gemini',
+        stage1,
+        stage2: null,
+        stage3: { scannedPhotos: catalog.length, scannedAlbums: catalog.length, candidateCount: 0 },
+        stage4: { checkedLive: false, totalMatched: 0, availableCount: 0, unavailableCount: 0, summary: 'No natural stone detected' },
+        matches: [],
+      });
+    }
+
+    const catMap = new Map(catalog.map((s) => [s.c, s]));
+    const seen = new Set();
+    const rawMatches = (Array.isArray(parsed.matches) ? parsed.matches : [])
+      .filter((m) => m && catMap.has(m.code) && !seen.has(m.code) && seen.add(m.code))
+      .slice(0, 8)
+      .map((m) => {
+        const item = catMap.get(m.code);
+        const available = item.available !== false;
+        return {
+          code: m.code,
+          score: Math.max(55, Math.min(99, Math.round(Number(m.score) || 80))),
+          reason: typeof m.reason === 'string' ? m.reason.slice(0, 80) : '',
+          available,
+          availabilityStatus: available ? 'available' : 'unavailable',
+          availabilityLabel: available ? 'Available in stock' : 'Currently unavailable',
+        };
+      });
+
+    // Stage 4: prioritize available lots first
+    const ordered = [
+      ...rawMatches.filter((m) => m.available),
+      ...rawMatches.filter((m) => !m.available),
+    ];
+
+    if (!ordered.length) {
       return res.json({ engine: 'client-fallback' });
     }
+    const availCount = ordered.filter((m) => m.available).length;
+    const unavailCount = ordered.length - availCount;
+
     return res.json({
-      engine: 'gemini-vision',
-      surface: typeof parsed.surface === 'string' && parsed.surface.trim() ? parsed.surface.trim() : 'Reference stone',
-      tones: Array.isArray(parsed.tones) ? parsed.tones.slice(0, 3).map(String) : [],
-      matches,
+      engine: 'slabmatch-4stage-gemini',
+      stage1,
+      stage2: parsed.stage2 || {
+        stoneType: 'Natural Stone',
+        recognizedVariety: 'Natural Marble',
+        toneFamily: 'Warm',
+        veiningStyle: 'Natural veining',
+        finish: 'Polished',
+        dominantTones: ['ivory', 'sand', 'taupe'],
+      },
+      stage3: {
+        scannedPhotos: catalog.length,
+        scannedAlbums: catalog.length,
+        candidateCount: ordered.length,
+        summary: `Matched ${ordered.length} closest lots across ${catalog.length} inventory items`,
+      },
+      stage4: {
+        checkedLive: false,
+        totalMatched: ordered.length,
+        availableCount: availCount,
+        unavailableCount: unavailCount,
+        summary: availCount > 0
+          ? `${availCount} of ${ordered.length} matched lots available in stock`
+          : 'Closest matches currently unavailable — sourcing on request',
+      },
+      matches: ordered,
     });
   } catch {
     return res.json({ engine: 'client-fallback' });
