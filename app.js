@@ -1561,7 +1561,7 @@ function renderRes(){
   }
 
   grid.innerHTML=visibleItems.map((item)=>{
-    const {slab:s,reason,available,score}=item;
+    const {slab:s,reason,available}=item;
     const on=isSelected(s);
     const isAvail=available!==false&&s.available!==false;
     const st=isAvail?'Available':'Unavailable · On request';
@@ -1569,10 +1569,9 @@ function renderRes(){
     const childIdx=item.matchedIndex||s.variantIdx||1;
     const childTotal=item.matchedTotal||s.variantTotal||(Array.isArray(s.imgs)?s.imgs.length:1);
     const locLabel=`Album ${albumCode} · Slab #${childIdx}/${childTotal}`;
-    const scoreBadge=score>=60?`<span class="res-loc-score">${score}%</span>`:'';
     const topMeta=`${s.c} · Album ${albumCode} · Slab #${childIdx} of ${childTotal} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
     const subMeta=`${s.k} · ${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${locLabel})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="res-loc-badge" title="Matched ${esc(locLabel)}"><span>${esc(locLabel)}</span>${scoreBadge}</div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${locLabel})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="res-loc-badge" title="Matched ${esc(locLabel)}"><span>${esc(locLabel)}</span></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;
