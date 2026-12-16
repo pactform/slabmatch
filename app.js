@@ -800,10 +800,12 @@ function compactLabStats(sig){
 
 function classifyStoneFromSig(sig){
   let toneFamily='Warm';
-  if(sig.greenRatio>0.22||(sig.meanA<-5.5&&sig.greenRatio>0.12))toneFamily='Green';
-  else if(sig.darkRatio>0.60||sig.meanL<34)toneFamily='Dark';
-  else if(sig.brightWhiteRatio>0.34&&sig.warmRatio<0.26&&sig.pinkRatio<0.15&&sig.meanL>70)toneFamily='White';
-  else if(sig.meanL>68&&Math.abs(sig.meanA)<5&&sig.meanB<7)toneFamily='White';
+  if(sig.greenRatio>0.18||(sig.meanA<-4.5&&sig.greenRatio>0.10))toneFamily='Green';
+  else if(sig.darkRatio>0.42||(sig.meanL<48&&sig.warmRatio<0.15&&sig.pinkRatio<0.10&&sig.meanB<5.5))toneFamily='Dark';
+  else if(sig.brightWhiteRatio>0.32&&sig.warmRatio<0.24&&sig.pinkRatio<0.14&&sig.meanL>64)toneFamily='White';
+  else if(sig.warmRatio>0.18||sig.pinkRatio>0.14||sig.meanB>6.5)toneFamily='Warm';
+  else if(sig.meanL>=66&&Math.abs(sig.meanA)<5&&sig.meanB<6.5)toneFamily='White';
+  else if(sig.meanL<55&&sig.meanB<5.5)toneFamily='Dark';
 
   let stoneType='Natural Marble';
   let stoneSubType='white-marble';

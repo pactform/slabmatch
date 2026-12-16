@@ -202,11 +202,12 @@ function inferToneFromLab(lab) {
   const pinkRatio = Number(lab.pinkRatio) || 0;
   if (!Number.isFinite(meanL)) return null;
 
-  if (greenRatio > 0.20 || (meanA < -5.2 && greenRatio > 0.12)) return 'Green';
-  if (darkRatio > 0.58 || meanL < 34) return 'Dark';
-  if (brightWhiteRatio > 0.34 && warmRatio < 0.28 && pinkRatio < 0.15 && meanL > 62) return 'White';
-  if (warmRatio > 0.22 || pinkRatio > 0.16 || meanB > 7.5) return 'Warm';
-  if (meanL > 62 && Math.abs(meanA) < 5 && meanB < 7) return 'White';
+  if (greenRatio > 0.18 || (meanA < -4.5 && greenRatio > 0.10)) return 'Green';
+  if (darkRatio > 0.42 || (meanL < 48 && warmRatio < 0.15 && pinkRatio < 0.10 && meanB < 5.5)) return 'Dark';
+  if (brightWhiteRatio > 0.32 && warmRatio < 0.24 && pinkRatio < 0.14 && meanL > 64) return 'White';
+  if (warmRatio > 0.18 || pinkRatio > 0.14 || meanB > 6.5) return 'Warm';
+  if (meanL >= 66 && Math.abs(meanA) < 5 && meanB < 6.5) return 'White';
+  if (meanL < 55 && meanB < 5.5) return 'Dark';
   return 'Warm';
 }
 
