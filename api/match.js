@@ -733,23 +733,41 @@ export default async function handler(req, res) {
       const avgNeg = negSims.reduce((a, b) => a + b, 0) / negSims.length;
       const margin = (maxPos - maxNeg) * 0.70 + (avgPos - avgNeg) * 0.30;
 
-      // Prefer focused stone crops over noisy wide room frames when stone signal is strong
-      const boxArea = (cand.box[2] - cand.box[0]) * (cand.box[3] - cand.box[1]);
-      const focusBonus = !userCropped && boxArea < 0.80 ? 0.018 : 0;
-      const texBonus = (cand.textureScore - 0.5) * 0.025;
-      const selectionScore = margin + maxPos * 0.40 + focusBonus + texBonus;
+      // Check direct catalogue visual match strength for this candidate (fast: ~1ms)
+      let maxCatalogSim = 0;
+      for (const slab of embData.slabs) {
+        if (!slab || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
+        const s = dotVec(vec, slab.v, dims);
+        if (s > maxCatalogSim) maxCatalogSim = s;
+      }
 
-      return { idx, cand, vec, maxPos, maxNeg, margin, selectionScore };
+      // Prefer focused stone crops for wide room photos, but never penalize full/large frames
+      // when they directly match a real slab in our catalogue
+      const boxArea = (cand.box[2] - cand.box[0]) * (cand.box[3] - cand.box[1]);
+      const focusBonus = !userCropped && boxArea < 0.80 && maxCatalogSim < 0.88 ? 0.015 : 0;
+      const texBonus = (cand.textureScore - 0.5) * 0.020;
+      const catalogBonus = maxCatalogSim >= 0.88 ? (maxCatalogSim - 0.85) * 1.4 : 0;
+      const selectionScore = margin + maxPos * 0.40 + focusBonus + texBonus + catalogBonus;
+
+      return { idx, cand, vec, maxPos, maxNeg, margin, maxCatalogSim, selectionScore };
     });
 
     let bestEval = evals[0];
-    if (visionRes?.data?.hasStone && Array.isArray(visionRes.data.box) && evals.length > 1 && !userCropped) {
-      const vBox = clampBox(visionRes.data.box);
-      bestEval = evals
+    if (!userCropped && evals.length > 1) {
+      // If any candidate (e.g. full slab photo) has a near-exact direct catalogue match (>= 0.91), prefer it
+      const directHit = evals
         .slice()
-        .sort((a, b) => (b.selectionScore + boxIoU(b.cand.box, vBox) * 0.16) - (a.selectionScore + boxIoU(a.cand.box, vBox) * 0.16))[0];
-    } else if (!userCropped && evals.length > 1) {
-      bestEval = evals.slice().sort((a, b) => b.selectionScore - a.selectionScore)[0];
+        .sort((a, b) => b.maxCatalogSim - a.maxCatalogSim)[0];
+      if (directHit && directHit.maxCatalogSim >= 0.91 && directHit.maxPos >= 0.22) {
+        bestEval = directHit;
+      } else if (visionRes?.data?.hasStone && Array.isArray(visionRes.data.box)) {
+        const vBox = clampBox(visionRes.data.box);
+        bestEval = evals
+          .slice()
+          .sort((a, b) => (b.selectionScore + boxIoU(b.cand.box, vBox) * 0.16) - (a.selectionScore + boxIoU(a.cand.box, vBox) * 0.16))[0];
+      } else {
+        bestEval = evals.slice().sort((a, b) => b.selectionScore - a.selectionScore)[0];
+      }
     }
 
     const stoneVec = bestEval.vec;
@@ -891,21 +909,25 @@ export default async function handler(req, res) {
       // 2. Real pixel CIELAB comparison (when client sent isolated crop Lab + slab-sigs.js exists)
       const labCmp = compareLabSigs(activeLab, slabSig);
 
-      // 3. Gentle geological subtype & finish alignment (never destructive enough to kill a 0.99 visual match!)
+      // 3. Subtle geological subtype & finish tie-breakers (kept small so heuristics NEVER override true visual matches!)
       const subTypeMatch = tax.subType === recognizedSubType;
-      const subTypeBonus = subTypeMatch ? 0.035 : 0;
-      const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.025 : (isQueryRawSlab && tax.isRough ? 0.015 : 0);
+      const subTypeBonus = subTypeMatch ? 0.012 : 0;
+      const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.008 : (isQueryRawSlab && tax.isRough ? 0.005 : 0);
 
       let combined;
-      if (labCmp) {
-        // Real visual embedding (78%) + real perceptual CIELAB color/veining (22%) + gentle bonuses - hard Lab mismatch guardrails
-        combined = visualSim * 0.78 + labCmp.score * 0.22 + subTypeBonus + finishBonus - labCmp.penalty;
+      if (visualSim >= 0.92) {
+        // Near-exact / exact slab photo match: let real CLIP visual similarity dominate cleanly
+        const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.4) : 0;
+        combined = visualSim * 0.95 + labTie;
+      } else if (labCmp) {
+        // Visual embedding (86%) + per-photo perceptual CIELAB (14%) + gentle tiebreakers - Lab guardrails
+        combined = visualSim * 0.86 + labCmp.score * 0.14 + subTypeBonus + finishBonus - labCmp.penalty;
       } else {
-        // When no clientLab sent (direct API curl): visual embedding dominates (92%) with gentle tone tiebreaker (8%)
+        // Direct API call without clientLab: visual embedding dominates (97%) with gentle tone tiebreaker
         const toneTiebreak = effTone === recognizedTone
-          ? 0.06
-          : ((recognizedTone === 'White' && effTone === 'Warm') || (recognizedTone === 'Warm' && effTone === 'White') ? 0.03 : 0);
-        combined = visualSim * 0.92 + toneTiebreak + subTypeBonus + finishBonus;
+          ? 0.015
+          : ((recognizedTone === 'White' && effTone === 'Warm') || (recognizedTone === 'Warm' && effTone === 'White') ? 0.008 : 0);
+        combined = visualSim * 0.97 + toneTiebreak + subTypeBonus + finishBonus;
       }
 
       const prev = bestByCode.get(code);
@@ -973,13 +995,14 @@ export default async function handler(req, res) {
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
 
-    // Pick diverse top 12 lots across stone families (max 2 lots per family)
+    // Keep top 4 strictly by visual rank (never drop an exact album match!), then diversify remaining slots
     const familyCounts = new Map();
     const shortlisted = [];
     for (const item of rankedLots) {
       const fk = item.tax.familyKey || item.code;
       const cnt = familyCounts.get(fk) || 0;
-      if (cnt >= 2) continue;
+      const maxPerFamily = shortlisted.length < 4 ? 4 : 3;
+      if (cnt >= maxPerFamily) continue;
       familyCounts.set(fk, cnt + 1);
       shortlisted.push(item);
       if (shortlisted.length >= 12) break;

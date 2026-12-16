@@ -1350,13 +1350,13 @@ async function runAutoMatch(){
       const tax=inferClientSlabTaxonomy(slab);
       let adj=cmp.raw;
 
-      // Stone-type & tone family alignment from Stage 2
-      if(tax.tone===stage2.toneFamily)adj+=0.12;
-      else if((stage2.toneFamily==='White'&&tax.tone==='Warm')||(stage2.toneFamily==='Warm'&&tax.tone==='White'))adj+=0.02;
-      else adj-=0.18;
-
-      if(tax.subType===stage2.stoneSubType)adj+=0.09;
-      if(tax.isRough)adj-=0.04;
+      // Keep tone/subtype adjustments gentle so near-exact visual matches are never overridden
+      if(cmp.raw<0.86){
+        if(tax.tone===stage2.toneFamily)adj+=0.05;
+        else if((stage2.toneFamily==='White'&&tax.tone==='Warm')||(stage2.toneFamily==='Warm'&&tax.tone==='White'))adj+=0.01;
+        else adj-=0.10;
+        if(tax.subType===stage2.stoneSubType)adj+=0.03;
+      }
 
       const toneL=tax.tone.toLowerCase(),grpL=tax.tradeGroup.toLowerCase();
       const grpPhrase=grpL.includes(toneL)?grpL:`${toneL} ${grpL}`;
@@ -1373,7 +1373,8 @@ async function runAutoMatch(){
     for(const item of scored){
       const fk=inferClientSlabTaxonomy(item.slab).familyKey||item.slab.c;
       const cnt=famCounts.get(fk)||0;
-      if(cnt>=2)continue;
+      const maxPerFamily=shortlisted.length<4?4:3;
+      if(cnt>=maxPerFamily)continue;
       famCounts.set(fk,cnt+1);
       shortlisted.push(item);
       if(shortlisted.length>=12)break;
