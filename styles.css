@@ -772,8 +772,8 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .res-change-btn{flex:none;min-height:40px}
 
 /* 4-Stage Recognition Summary Strip */
-.res-pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:#0b0b0b;margin-bottom:20px}
-.res-pipe-step{padding:14px 16px;border-right:1px solid var(--line);display:grid;gap:4px;align-content:start;min-width:0}
+.res-pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:4px 0 20px;margin-bottom:22px}
+.res-pipe-step{padding:0;border-right:0;display:grid;gap:4px;align-content:start;min-width:0}
 .res-pipe-step:last-child{border-right:0}
 .res-pipe-head{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:2px}
 .res-pipe-head span{color:#5a5751;font-weight:600;font-variant-numeric:tabular-nums}
@@ -786,13 +786,13 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .res-pipe-sub{font-size:11.5px !important;color:var(--mu) !important;line-height:1.4 !important}
 
 /* Stage 4 Live Availability Filter Bar */
-.res-avail-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 0 16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.res-avail-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:6px 0 14px;margin-bottom:12px;border-bottom:1px solid var(--line)}
 .res-avail-summary{font-size:12px;color:var(--mu)}
-.res-avail-tabs{display:inline-flex;border:1px solid var(--line)}
-.res-avail-tab{background:transparent;border:0;border-right:1px solid var(--line);padding:7px 12px;font:inherit;font-size:11.5px;font-weight:500;color:var(--mu);cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.res-avail-tabs{display:inline-flex;gap:18px;border:0}
+.res-avail-tab{background:transparent;border:0;border-bottom:1.5px solid transparent;padding:4px 0;font:inherit;font-size:12px;font-weight:500;color:var(--mu);cursor:pointer;transition:color .15s ease,border-color .15s ease}
 .res-avail-tab:last-child{border-right:0}
 .res-avail-tab:hover{color:var(--tx)}
-.res-avail-tab.is-on{background:var(--tx);color:#090908;font-weight:600}
+.res-avail-tab.is-on{background:transparent;color:var(--tx);border-bottom-color:var(--gold);font-weight:600}
 
 .res-st.is-ok{color:var(--gold);font-weight:600}
 .res-st.is-out{color:#c97b63;font-weight:500}
@@ -807,7 +807,6 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 
 .res-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .res-grid .cat-card.is-picked{border-color:var(--gold)}
-.res-loc-badge{position:absolute;top:14px;left:14px;z-index:3;display:inline-flex;align-items:center;gap:8px;min-height:36px;max-width:calc(100% - 134px);padding:6px 11px;background:rgba(5,5,5,.64);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.20);border-radius:var(--r);color:#fff;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .res-pick-btn{position:absolute;top:14px;right:14px;z-index:3;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 13px;background:rgba(5,5,5,.50);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);border-radius:var(--r);color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
 .res-pick-btn:hover{background:rgba(5,5,5,.72);border-color:var(--gold);color:#f3dcab}
 .res-pick-btn.is-on{background:var(--gold);border-color:var(--gold);color:#111;-webkit-backdrop-filter:none;backdrop-filter:none}
