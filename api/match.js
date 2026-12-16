@@ -6,11 +6,12 @@ const LIVE_CACHE_TTL_MS = 60_000;
 
 let cachedEmb = null;
 let cachedCatalogMap = null;
+let cachedSlabSigs = null;
 let cachedTextBank = null; // { model, dims, bank }
 let cachedLiveStatus = { ts: 0, map: null, ok: false };
 
 /* -------------------------------------------------------------------------- */
-/*  Data loaders (embeddings, static catalog metadata, live availability)     */
+/*  Data loaders (embeddings, catalog metadata, CIELAB sigs, live stock)      */
 /* -------------------------------------------------------------------------- */
 
 function loadEmbeddings() {
@@ -40,9 +41,33 @@ function loadStaticCatalogMap() {
       }
     }
   } catch {
-    // Non-fatal: fall back to inferred metadata from slab-embeddings.json
+    // Non-fatal fallback
   }
   cachedCatalogMap = map;
+  return map;
+}
+
+function loadSlabVisualSigs() {
+  if (cachedSlabSigs) return cachedSlabSigs;
+  const map = new Map();
+  try {
+    const sigPath = path.join(process.cwd(), 'slab-sigs.js');
+    if (fs.existsSync(sigPath)) {
+      const raw = fs.readFileSync(sigPath, 'utf8');
+      const idx = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      if (idx !== -1 && end > idx) {
+        const parsed = JSON.parse(raw.slice(idx, end + 1));
+        for (const [imgKey, sig] of Object.entries(parsed)) {
+          const norm = String(imgKey).replace(/^\/+/, '');
+          map.set(norm, sig);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+  cachedSlabSigs = map;
   return map;
 }
 
@@ -97,30 +122,33 @@ async function fetchLiveAvailabilityMap() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Stone taxonomy & catalog enrichment                                       */
+/*  Stone taxonomy & perceptual CIELAB comparison                             */
 /* -------------------------------------------------------------------------- */
 
-function inferSlabTaxonomy(code, name, staticItem) {
+function inferSlabTaxonomy(code, name, staticItem, slabSig) {
   const enName = String(name || '').split('|')[0].trim();
   const lower = enName.toLowerCase();
-  const familyKey = enName
+  const familyName = enName
     .replace(/\s*[-–]\s*(unfinished|rough|narrow|small|joined).*$/i, '')
     .replace(/\s*\((rough|unfinished|leathered|joined)[^)]*\)/gi, '')
     .replace(/\s+\d+\s*$/, '')
-    .trim()
-    .toLowerCase();
+    .trim();
+  const familyKey = familyName.toLowerCase();
 
   const isRough = /\b(unfinished|rough)\b/i.test(lower);
   const isLeathered = /\bleathered\b/i.test(lower);
-  const isNarrow = /\b(narrow|strip)\b/i.test(lower);
-  const isSmall = /\bsmall\b/i.test(lower);
 
-  let tone = staticItem?.tone || '';
+  // Prefer actual perceptual CIELAB tone from slab-sigs.js over rough metadata tags
+  let tone = '';
+  if (slabSig) {
+    tone = inferToneFromLab(slabSig) || '';
+  }
   if (!tone) {
     if (/\b(black|versace|nero|dark)\b/.test(lower)) tone = 'Dark';
     else if (/\b(green|jade|jadeite|emerald|aquamarine|peacock|amazon|avocado|prada|blue|mica)\b/.test(lower)) tone = 'Green';
+    else if (/\b(venice brown|brown)\b/.test(lower)) tone = 'Warm';
     else if (/\b(white|calacatta|arabescato|panda|ice age|snow on|flying fox)\b/.test(lower)) tone = 'White';
-    else tone = 'Warm';
+    else tone = staticItem?.tone || 'Warm';
   }
 
   let subType = 'marble';
@@ -133,13 +161,13 @@ function inferSlabTaxonomy(code, name, staticItem) {
     tradeGroup = 'Jadeite & Emerald Stone';
   } else if (/\b(travertine)\b/.test(lower)) {
     subType = 'travertine';
-    tradeGroup = 'Travertine';
+    tradeGroup = 'Natural Travertine';
   } else if (/\b(bulgari|fendi pink|rouge pink|monet|picasso|brescia|patek|venice brown)\b/.test(lower)) {
     subType = 'accent-marble';
-    tradeGroup = 'Luxury Accent Marble';
+    tradeGroup = 'Exotic Accent Marble';
   } else if (/\b(versace black|black)\b/.test(lower)) {
     subType = 'dark-marble';
-    tradeGroup = 'Dark Marble';
+    tradeGroup = 'Dark Natural Marble';
   } else if (/\b(calacatta|arabescato|fendi white|panda white|ice age|snow|carrara)\b/.test(lower)) {
     subType = 'white-marble';
     tradeGroup = 'White Marble';
@@ -148,14 +176,13 @@ function inferSlabTaxonomy(code, name, staticItem) {
   return {
     code,
     enName,
+    familyName: familyName || enName,
     familyKey,
     tone,
     subType,
     tradeGroup,
     isRough,
     isLeathered,
-    isNarrow,
-    isSmall,
     w: Number(staticItem?.w) || 300,
     h: Number(staticItem?.h) || 180,
     k: staticItem?.k || 'Marble',
@@ -163,33 +190,99 @@ function inferSlabTaxonomy(code, name, staticItem) {
   };
 }
 
+function inferToneFromLab(lab) {
+  if (!lab || typeof lab !== 'object') return null;
+  const meanL = Number(lab.meanL);
+  const meanA = Number(lab.meanA);
+  const meanB = Number(lab.meanB);
+  const greenRatio = Number(lab.greenRatio) || 0;
+  const darkRatio = Number(lab.darkRatio) || 0;
+  const brightWhiteRatio = Number(lab.brightWhiteRatio) || 0;
+  const warmRatio = Number(lab.warmRatio) || 0;
+  const pinkRatio = Number(lab.pinkRatio) || 0;
+  if (!Number.isFinite(meanL)) return null;
+
+  if (greenRatio > 0.20 || (meanA < -5.2 && greenRatio > 0.12)) return 'Green';
+  if (darkRatio > 0.58 || meanL < 34) return 'Dark';
+  if (brightWhiteRatio > 0.34 && warmRatio < 0.28 && pinkRatio < 0.15 && meanL > 62) return 'White';
+  if (warmRatio > 0.22 || pinkRatio > 0.16 || meanB > 7.5) return 'Warm';
+  if (meanL > 62 && Math.abs(meanA) < 5 && meanB < 7) return 'White';
+  return 'Warm';
+}
+
+function compareLabSigs(q, s) {
+  if (!q || !s || !Number.isFinite(Number(q.meanL)) || !Number.isFinite(Number(s.meanL))) {
+    return null;
+  }
+  const dL = Math.abs(Number(q.meanL) - Number(s.meanL));
+  const dA = Math.abs(Number(q.meanA) - Number(s.meanA));
+  const dB = Math.abs(Number(q.meanB) - Number(s.meanB));
+  const dE = Math.hypot(dL * 0.85, dA * 2.4, dB * 1.9);
+  const colorProx = Math.exp(-dE / 26);
+
+  const qGreen = Number(q.greenRatio) || 0;
+  const sGreen = Number(s.greenRatio) || 0;
+  const qDark = Number(q.darkRatio) || 0;
+  const sDark = Number(s.darkRatio) || 0;
+  const qWhite = Number(q.brightWhiteRatio) || 0;
+  const sWhite = Number(s.brightWhiteRatio) || 0;
+  const qPink = Number(q.pinkRatio) || 0;
+  const sPink = Number(s.pinkRatio) || 0;
+  const qWarm = Number(q.warmRatio) || 0;
+  const sWarm = Number(s.warmRatio) || 0;
+
+  const ratioDiff =
+    Math.abs(qGreen - sGreen) * 0.32 +
+    Math.abs(qDark - sDark) * 0.24 +
+    Math.abs(qWhite - sWhite) * 0.22 +
+    Math.abs(qPink - sPink) * 0.16 +
+    Math.abs(qWarm - sWarm) * 0.16;
+  const ratioProx = Math.max(0, 1 - ratioDiff);
+
+  const lSpreadProx = (Number.isFinite(Number(q.lSpread)) && Number.isFinite(Number(s.lSpread)))
+    ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 48)
+    : 0.7;
+
+  let score = colorProx * 0.48 + ratioProx * 0.37 + lSpreadProx * 0.15;
+
+  // Hard perceptual guardrails ONLY when pixel evidence is unmistakable
+  let penalty = 0;
+  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.14;
+  if (qGreen < 0.04 && sGreen > 0.35 && Number(q.neutralRatio || 0) > 0.55) penalty += 0.12;
+  if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.65) penalty += 0.16;
+  if (qDark > 0.65 && qWhite < 0.10 && sWhite > 0.55) penalty += 0.16;
+  if (dL > 42) penalty += 0.08;
+
+  return { score, penalty, dE };
+}
+
 /* -------------------------------------------------------------------------- */
-/*  Stage 1 & Stage 2 Multimodal Taxonomy Prompts (Jina CLIP v2)              */
+/*  Compact High-Signal CLIP Prompt Bank (24 prompts -> fast & reliable)      */
 /* -------------------------------------------------------------------------- */
 
 const STAGE1_STONE_PROMPTS = [
-  'close-up texture of natural marble stone slab with mineral veining',
-  'natural quartzite, pandora luxury stone, or onyx slab surface with crystals and veins',
-  'polished or honed natural stone kitchen countertop, feature wall, or vanity surface',
+  'close-up surface of natural marble slab with mineral veining',
+  'natural quartzite, pandora luxury stone, or onyx slab texture',
+  'polished or honed natural stone countertop, feature wall, or tabletop surface',
   'natural travertine, granite, or limestone rock slab surface',
 ];
 
 const STAGE1_NON_STONE_PROMPTS = [
-  'wooden furniture, oak wood flooring, wooden table, or wood grain cabinets',
-  'fabric sofa, bed, curtains, clothing, carpet, or upholstered furniture',
-  'human face, person, portrait, selfie, hands, or people',
-  'cars, animals, pets, food, plants, sky, trees, or outdoor street scene',
-  'computer screen, mobile app screenshot, text document, logo, or cartoon illustration',
-  'plain solid painted drywall, white plaster ceiling, or metal kitchen appliances',
+  'wooden furniture, oak wood flooring, wooden cabinets, or timber',
+  'fabric sofa, bed, curtains, clothing, or upholstered cushions',
+  'human face, person, portrait, selfie, or people standing',
+  'wide view of a factory hall or warehouse with people walking and distant racks',
+  'cars, animals, pets, food, plants, sky, or outdoor street',
+  'computer screen, mobile app screenshot, document text, or logo',
+  'plain solid painted drywall, white plaster ceiling, or stainless steel appliances',
 ];
 
 const STAGE1_CONTEXT_PROMPTS = [
-  { id: 'raw-slab', label: 'Stone slab in showroom or warehouse', prompt: 'full natural stone slab standing on a warehouse or showroom rack' },
-  { id: 'countertop', label: 'Kitchen countertop or island', prompt: 'natural marble or quartzite kitchen island countertop surface' },
-  { id: 'feature-wall', label: 'Feature wall or cladding', prompt: 'bookmatched natural marble feature wall or interior stone wall cladding' },
-  { id: 'vanity', label: 'Bathroom vanity or wall', prompt: 'natural stone bathroom vanity countertop or marble shower wall' },
-  { id: 'tabletop', label: 'Stone dining or coffee tabletop', prompt: 'natural marble dining table top or stone coffee table surface' },
-  { id: 'closeup', label: 'Close-up stone surface sample', prompt: 'macro close-up photo filling the frame with natural stone veining and texture' },
+  { id: 'raw-slab', label: 'Showroom stone slab', prompt: 'full natural stone slab standing upright in a stone showroom' },
+  { id: 'countertop', label: 'Kitchen countertop or island', prompt: 'natural marble or travertine kitchen island countertop' },
+  { id: 'feature-wall', label: 'Feature wall or backsplash', prompt: 'bookmatched natural stone feature wall or kitchen backsplash' },
+  { id: 'tabletop', label: 'Stone tabletop or vanity', prompt: 'natural marble dining table, coffee table, or bathroom vanity' },
+  { id: 'closeup', label: 'Close-up stone surface', prompt: 'macro close-up photo filling the frame with natural stone texture' },
 ];
 
 const STAGE2_STONE_TYPE_PROMPTS = [
@@ -197,92 +290,55 @@ const STAGE2_STONE_TYPE_PROMPTS = [
     id: 'white-marble',
     stoneType: 'Natural Marble',
     category: 'White & Veined Marble',
-    prompt: 'white or light grey natural marble stone slab with grey, gold, or black veining like Calacatta, Arabescato, Carrara, or Panda White',
+    prompt: 'white or light grey natural marble stone with grey, gold, or black veining',
   },
   {
     id: 'pandora-crystalline',
     stoneType: 'Luxury Crystalline Stone',
     category: 'Quartzite / Pandora Brecciated Stone',
-    prompt: 'luxury crystalline brecciated stone slab with large translucent quartz crystals, amber gold, cream, pink, or dark mineral fragments like Patagonia or Pandora stone',
+    prompt: 'luxury crystalline brecciated quartzite stone with large translucent quartz crystals and contrasting mineral chunks',
   },
   {
     id: 'jadeite-emerald',
     stoneType: 'Jadeite & Emerald Stone',
-    category: 'Green / Aqua Luxury Marble & Quartzite',
-    prompt: 'emerald green, jade green, turquoise blue-green, or deep forest green luxury marble or jadeite stone slab with white and mineral veining',
+    category: 'Green / Aqua Luxury Marble & Jadeite',
+    prompt: 'emerald green, jade green, turquoise, or glacial blue natural luxury stone with mineral veining',
   },
   {
     id: 'accent-marble',
     stoneType: 'Exotic Accent Marble',
     category: 'Warm / Pink / Violet Luxury Marble',
-    prompt: 'warm beige, rose pink, blush, caramel, or violet purple veined natural luxury marble slab like Bulgari Purple, Fendi Pink, or Monet marble',
+    prompt: 'warm beige, rose pink, blush, caramel, or violet purple veined natural marble',
   },
   {
     id: 'dark-marble',
     stoneType: 'Dark Natural Marble',
     category: 'Black & Charcoal Marble',
-    prompt: 'black, dark charcoal, obsidian, or dark brown natural marble slab with white or gold lightning veins like Nero Marquina, Versace Black, or Emperador',
+    prompt: 'jet black, obsidian, or dark charcoal natural marble with white or gold veins',
   },
   {
     id: 'travertine',
     stoneType: 'Natural Travertine',
     category: 'Limestone & Travertine',
-    prompt: 'warm beige, ivory, or sand colored natural travertine limestone with horizontal linear banding and porous honed texture',
+    prompt: 'warm beige, ivory, or sand natural travertine limestone with horizontal linear stripes and matte porous texture',
   },
   {
     id: 'granite',
     stoneType: 'Natural Granite',
     category: 'Speckled Granular Stone',
-    prompt: 'speckled coarse-grained natural granite slab with uniform mineral crystals and minimal long veining',
+    prompt: 'speckled coarse-grained natural granite rock slab with uniform crystals',
   },
 ];
 
 const STAGE2_TONE_PROMPTS = [
-  { tone: 'White', prompt: 'bright white, alabaster, pearl white, or cool light silver white natural stone background' },
-  { tone: 'Warm', prompt: 'warm cream, ivory, beige, sand, gold, amber, rose pink, brown, or violet warm-toned natural stone' },
-  { tone: 'Green', prompt: 'emerald green, sage green, dark forest green, jade, teal, turquoise, or ocean blue-green natural stone' },
-  { tone: 'Dark', prompt: 'black, obsidian, dark charcoal, deep espresso, or very dark grey natural stone background' },
-];
-
-const STAGE2_VEINING_PROMPTS = [
-  { id: 'crystalline', label: 'Crystalline brecciated fragments', prompt: 'large interlocking translucent quartz crystals and brecciated rock fragments' },
-  { id: 'bold-vein', label: 'Bold dramatic veining', prompt: 'bold dramatic thick high-contrast diagonal veins sweeping across stone slab' },
-  { id: 'fine-vein', label: 'Fine delicate veining', prompt: 'soft feathery fine delicate light veins on smooth stone background' },
-  { id: 'jade-cloud', label: 'Organic mineral waves & clouds', prompt: 'swirling translucent jade mineral clouds and flowing organic color bands' },
-  { id: 'linear-band', label: 'Linear layered banding', prompt: 'horizontal parallel linear sedimentary stripes and porous travertine layers' },
-  { id: 'high-contrast-ink', label: 'High-contrast ink veining', prompt: 'stark bright white stone with bold dramatic black ink-brush veins' },
-];
-
-const STAGE2_FINISH_PROMPTS = [
-  { id: 'polished', label: 'Polished', prompt: 'glossy mirror-polished finished natural stone surface' },
-  { id: 'honed', label: 'Honed / Matte', prompt: 'matte smooth non-glossy honed natural stone surface' },
-  { id: 'leathered', label: 'Leathered / Textured', prompt: 'textured matte leathered antique brushed stone surface' },
-  { id: 'rough', label: 'Rough / Unfinished', prompt: 'raw rough unfinished unpolished natural stone slab in quarry factory' },
-];
-
-const STAGE2_VARIETY_PROMPTS = [
-  { id: 'calacatta-gold', label: 'Calacatta Gold', subType: 'white-marble', tone: 'White', matchTerms: ['calacatta gold'], prompt: 'Calacatta Gold white Italian marble slab with warm golden beige and soft grey bold veining' },
-  { id: 'arabescato', label: 'Arabescato Marble', subType: 'white-marble', tone: 'White', matchTerms: ['arabescato'], prompt: 'Arabescato white marble slab with intricate dark grey reticulated brecciated veining' },
-  { id: 'fendi-white', label: 'Fendi White', subType: 'white-marble', tone: 'White', matchTerms: ['fendi white'], prompt: 'Fendi White luminous luxury white marble slab with soft crystal sheen and gentle golden grey clouds' },
-  { id: 'panda-white', label: 'Panda White', subType: 'white-marble', tone: 'White', matchTerms: ['panda white'], prompt: 'Panda White pure white marble slab with dramatic thick black ink brush veins' },
-  { id: 'snow-mountain-fox', label: 'Snow Mountain Flying Fox', subType: 'white-marble', tone: 'White', matchTerms: ['snow mountain flying fox', 'snow on the cold river', 'ice age'], prompt: 'icy white luxury quartzite marble slab with crisp silver grey and delicate crystal frost veining' },
-  { id: 'pandora-classic', label: 'Pandora / Patagonia', subType: 'pandora-crystalline', tone: 'Warm', matchTerms: ['pandora', 'crystal pandora', 'premium pandora'], prompt: 'Pandora Patagonia luxury crystalline stone slab with translucent white quartz crystals, warm gold, cream, and black brecciated patches' },
-  { id: 'pink-diamond-pandora', label: 'Pink Diamond Pandora', subType: 'pandora-crystalline', tone: 'Warm', matchTerms: ['pink diamond pandora'], prompt: 'Pink Diamond Pandora luxury crystalline stone slab with rose pink crystal clusters, blush, gold, and white quartz fragments' },
-  { id: 'black-diamond-pandora', label: 'Black Diamond Pandora', subType: 'pandora-crystalline', tone: 'Dark', matchTerms: ['black diamond pandora'], prompt: 'Black Diamond Pandora dark black luxury stone slab with large sparkling translucent white and gold mineral crystals' },
-  { id: 'green-diamond-pandora', label: 'Green Diamond Pandora', subType: 'pandora-crystalline', tone: 'Green', matchTerms: ['green diamond pandora'], prompt: 'Green Diamond Pandora luxury crystalline stone slab with emerald green mineral patches, gold, and translucent quartz crystals' },
-  { id: 'prada-green', label: 'Prada Green', subType: 'jadeite-emerald', tone: 'Green', matchTerms: ['prada green', 'emerald green', 'green emerald island'], prompt: 'Prada Green deep dark emerald forest green marble slab with striking white and pale green veining' },
-  { id: 'blue-jade', label: 'Blue Jade / Baida Jadeite', subType: 'jadeite-emerald', tone: 'Green', matchTerms: ['blue jade', 'baida jadeite', 'blue jadeite', 'aquamarine'], prompt: 'Blue Jade and Baida Jadeite translucent celadon aqua blue-green jade marble slab with soft misty veining' },
-  { id: 'peacock-emerald', label: 'Peacock / Emerald Valley', subType: 'jadeite-emerald', tone: 'Green', matchTerms: ['peacock', 'emerald valley', 'amazon', 'mica green', 'avocado'], prompt: 'Peacock green and sapphire luxury stone slab with vibrant emerald, teal, gold, and sweeping feather-like mineral veins' },
-  { id: 'blue-crystal', label: 'Blue Crystal / Snow Mountain Blue', subType: 'jadeite-emerald', tone: 'Green', matchTerms: ['blue crystal', 'snow mountain blue', 'blue goldstone'], prompt: 'cool icy blue-grey crystalline luxury quartzite slab with glacial blue and white mineral bands' },
-  { id: 'bulgari-purple', label: 'Bulgari Purple', subType: 'accent-marble', tone: 'Warm', matchTerms: ['bulgari purple'], prompt: 'Calacatta Viola Bulgari Purple white marble slab with dramatic deep burgundy violet purple brecciated veins' },
-  { id: 'fendi-pink', label: 'Fendi Pink / Rouge Pink', subType: 'accent-marble', tone: 'Warm', matchTerms: ['fendi pink', 'rouge pink'], prompt: 'soft pastel blush rose pink marble slab with delicate creamy white and pale rose veining' },
-  { id: 'bulgari-monet', label: 'Bulgari Monet / Monet Garden', subType: 'accent-marble', tone: 'Warm', matchTerms: ['bulgari monet', 'monet', 'picasso', 'patek philippe', 'brescia'], prompt: 'artistic multicolor luxury marble slab with flowing warm gold, rose, violet, sage, and cream painterly veining' },
-  { id: 'versace-black', label: 'Versace Black / Nero Marquina', subType: 'dark-marble', tone: 'Dark', matchTerms: ['versace black', 'nero'], prompt: 'deep jet black marble slab with sharp dramatic white and gold geometric veins' },
-  { id: 'ivory-travertine', label: 'Ivory Travertine', subType: 'travertine', tone: 'Warm', matchTerms: ['travertine', 'venice brown', 'brescia'], prompt: 'warm ivory beige Roman travertine natural limestone with linear horizontal veins and matte porous texture' },
+  { tone: 'White', prompt: 'bright white or pale light-grey natural stone surface' },
+  { tone: 'Warm', prompt: 'warm cream, ivory, beige, gold, amber, pink, brown, or violet natural stone' },
+  { tone: 'Green', prompt: 'emerald green, sage green, forest green, jade, teal, or blue-green natural stone' },
+  { tone: 'Dark', prompt: 'black, obsidian, or very dark charcoal natural stone surface' },
 ];
 
 /* -------------------------------------------------------------------------- */
-/*  Math & Jina CLIP v2 helpers                                               */
+/*  Math & Resilient Jina CLIP v2 Helper (with 429/5xx retry)                 */
 /* -------------------------------------------------------------------------- */
 
 function l2Normalize(raw, dims) {
@@ -304,33 +360,57 @@ function dotVec(a, b, dims) {
   return s;
 }
 
+async function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchJinaEmbeddings(apiKey, model, dims, inputs) {
-  const resp = await fetch('https://api.jina.ai/v1/embeddings', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      dimensions: dims,
-      normalized: true,
-      embedding_type: 'float',
-      input: inputs,
-    }),
-  });
-  if (!resp.ok) {
-    const detail = await resp.text().catch(() => '');
-    const err = new Error(`Jina HTTP ${resp.status}: ${detail.slice(0, 160)}`);
-    err.status = resp.status;
-    throw err;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(450 * attempt);
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 11_000) : null;
+    try {
+      const resp = await fetch('https://api.jina.ai/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          model,
+          dimensions: dims,
+          normalized: true,
+          embedding_type: 'float',
+          input: inputs,
+        }),
+      });
+      if (resp.status === 429 || resp.status >= 500) {
+        const detail = await resp.text().catch(() => '');
+        lastErr = new Error(`Jina HTTP ${resp.status}: ${detail.slice(0, 120)}`);
+        lastErr.status = resp.status;
+        continue;
+      }
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => '');
+        const err = new Error(`Jina HTTP ${resp.status}: ${detail.slice(0, 140)}`);
+        err.status = resp.status;
+        throw err;
+      }
+      const json = await resp.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      if (rows.length !== inputs.length) {
+        throw new Error(`Expected ${inputs.length} embeddings, got ${rows.length}`);
+      }
+      return rows.map((row) => l2Normalize(row.embedding || [], dims));
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
-  const json = await resp.json();
-  const rows = Array.isArray(json?.data) ? json.data : [];
-  if (rows.length !== inputs.length) {
-    throw new Error(`Expected ${inputs.length} embeddings, got ${rows.length}`);
-  }
-  return rows.map((row) => l2Normalize(row.embedding || [], dims));
+  throw lastErr || new Error('Jina embeddings request failed');
 }
 
 async function getTextPromptBank(apiKey, model, dims) {
@@ -343,9 +423,6 @@ async function getTextPromptBank(apiKey, model, dims) {
     ...STAGE1_CONTEXT_PROMPTS.map((x) => x.prompt),
     ...STAGE2_STONE_TYPE_PROMPTS.map((x) => x.prompt),
     ...STAGE2_TONE_PROMPTS.map((x) => x.prompt),
-    ...STAGE2_VEINING_PROMPTS.map((x) => x.prompt),
-    ...STAGE2_FINISH_PROMPTS.map((x) => x.prompt),
-    ...STAGE2_VARIETY_PROMPTS.map((x) => x.prompt),
   ];
   const vecs = await fetchJinaEmbeddings(
     apiKey,
@@ -367,9 +444,6 @@ async function getTextPromptBank(apiKey, model, dims) {
     context: take(STAGE1_CONTEXT_PROMPTS.length),
     stoneType: take(STAGE2_STONE_TYPE_PROMPTS.length),
     tone: take(STAGE2_TONE_PROMPTS.length),
-    veining: take(STAGE2_VEINING_PROMPTS.length),
-    finish: take(STAGE2_FINISH_PROMPTS.length),
-    variety: take(STAGE2_VARIETY_PROMPTS.length),
   };
 
   cachedTextBank = { model, dims, bank };
@@ -377,7 +451,7 @@ async function getTextPromptBank(apiKey, model, dims) {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Optional Vision LLM Stage 1 + Stage 2 Analyzer (Gemini / OpenAI-compat)   */
+/*  Optional Vision LLM Stage 1 + Stage 2 Analyzer (Gemini / OpenAI / Qwen)   */
 /* -------------------------------------------------------------------------- */
 
 async function runVisionLLMStage12(imageDataUrl) {
@@ -391,9 +465,9 @@ async function runVisionLLMStage12(imageDataUrl) {
   const base64Data = dataMatch[2];
 
   const prompt = `You are a senior natural stone geologist & SlabMatch architectural specialist.
-Follow these two steps carefully before any matching:
-STAGE 1 — Study the image to identify WHERE the natural stone surface is (marble, quartzite, luxury crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). Exclude people, wood floors, cabinets, fabric sofas, plants, steel racks, and unrelated background. If there is NO genuine natural stone surface visible (for example: only a person, car, food, wood, fabric, screenshot, or plain painted wall), set hasStone to false.
-STAGE 2 — Analyze ONLY that isolated natural stone surface to recognize its stone type, trade variety/style, color tone family, veining pattern, and finish.
+Follow these two steps carefully before any inventory matching:
+STAGE 1 — Study the image to identify WHERE the primary natural stone surface is (marble, quartzite, luxury crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). Exclude people, wood floors, wooden cabinets, fabric sofas, plants, steel racks, and unrelated background. If there is NO clear foreground natural stone surface visible (e.g., portrait, car, food, wood, fabric, screenshot, plain painted wall, or wide warehouse view with people), set hasStone to false.
+STAGE 2 — Analyze ONLY that isolated natural stone surface to recognize its geological stone type, trade variety/style, color tone family, veining pattern, and finish.
 
 Return ONLY valid JSON with this exact schema:
 {
@@ -413,8 +487,7 @@ Return ONLY valid JSON with this exact schema:
 }
 Rules:
 - box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing the natural stone surface.
-- toneFamily MUST be one of: White, Warm, Green, Dark.
-- Be honest about hasStone: set false if no natural stone is clearly present.`;
+- toneFamily MUST be one of: White, Warm, Green, Dark.`;
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 7500) : null;
@@ -490,28 +563,8 @@ Rules:
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Stage 2 Client CIELAB Tone Fusion & Verification                          */
+/*  Geometry & Veining Helpers                                                */
 /* -------------------------------------------------------------------------- */
-
-function inferToneFromClientLab(lab) {
-  if (!lab || typeof lab !== 'object') return null;
-  const meanL = Number(lab.meanL);
-  const meanA = Number(lab.meanA);
-  const meanB = Number(lab.meanB);
-  const greenRatio = Number(lab.greenRatio) || 0;
-  const darkRatio = Number(lab.darkRatio) || 0;
-  const brightWhiteRatio = Number(lab.brightWhiteRatio) || 0;
-  const warmRatio = Number(lab.warmRatio) || 0;
-  const pinkRatio = Number(lab.pinkRatio) || 0;
-  if (!Number.isFinite(meanL)) return null;
-
-  if (greenRatio > 0.24 || (meanA < -5.5 && greenRatio > 0.14)) return 'Green';
-  if (darkRatio > 0.62 || meanL < 34) return 'Dark';
-  if (brightWhiteRatio > 0.34 && warmRatio < 0.28 && pinkRatio < 0.15 && meanL > 70) return 'White';
-  if (warmRatio > 0.25 || pinkRatio > 0.18 || meanB > 7.5) return 'Warm';
-  if (meanL > 68 && Math.abs(meanA) < 5 && meanB < 7) return 'White';
-  return 'Warm';
-}
 
 function clampBox(box) {
   if (!Array.isArray(box) || box.length !== 4) return [0.08, 0.08, 0.92, 0.92];
@@ -537,6 +590,22 @@ function boxIoU(a, b) {
   const areaA = Math.max(1e-6, (a[2] - a[0]) * (a[3] - a[1]));
   const areaB = Math.max(1e-6, (b[2] - b[0]) * (b[3] - b[1]));
   return inter / (areaA + areaB - inter);
+}
+
+function describeVeiningFromLab(lab, subType) {
+  if (subType === 'travertine') return 'Linear layered banding';
+  if (subType === 'pandora-crystalline') return 'Crystalline brecciated structure';
+  if (subType === 'jadeite-emerald') return 'Organic mineral veining & waves';
+  if (lab) {
+    const lSpread = Number(lab.lSpread) || 0;
+    const horiz = Number(lab.horizRatio) || 0.5;
+    const edgeMean = Number(lab.edgeMean) || 0;
+    if (horiz > 0.58 && lSpread < 30) return 'Linear layered banding';
+    if (lSpread > 42 && edgeMean > 0.09) return 'Bold high-contrast veining';
+    if (lSpread > 28) return 'Natural dramatic veining';
+    return 'Fine delicate veining';
+  }
+  return 'Natural mineral veining';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -573,6 +642,7 @@ export default async function handler(req, res) {
       hasApiKey: Boolean(apiKey),
       hasVisionLLM,
       embeddingsLoaded: count,
+      slabSigsLoaded: loadSlabVisualSigs().size,
     });
   }
 
@@ -600,7 +670,6 @@ export default async function handler(req, res) {
   const userCropped = Boolean(body && body.userCropped);
   const rawCandidates = Array.isArray(body?.candidates) ? body.candidates : [];
 
-  // Normalize Stage 1 region candidates (up to 6 regions)
   const candidates = [];
   for (const c of rawCandidates.slice(0, 6)) {
     if (!c || typeof c.imageDataUrl !== 'string') continue;
@@ -633,11 +702,12 @@ export default async function handler(req, res) {
   const dims = Number(embData.dimensions) || 512;
   const model = embData.model || 'jina-clip-v2';
   const staticCatalog = loadStaticCatalogMap();
+  const slabSigs = loadSlabVisualSigs();
 
   try {
-    // Run text prompt bank, candidate image embeddings, optional Vision LLM, and live availability in parallel!
-    const [textBank, candVecs, visionRes, liveAvail] = await Promise.all([
-      getTextPromptBank(apiKey, model, dims),
+    // Load text bank first if cold (avoids firing two simultaneous Jina bursts on cold start -> prevents 429)
+    const textBank = await getTextPromptBank(apiKey, model, dims);
+    const [candVecs, visionRes, liveAvail] = await Promise.all([
       fetchJinaEmbeddings(
         apiKey,
         model,
@@ -661,35 +731,23 @@ export default async function handler(req, res) {
       const avgPos = posSims.reduce((a, b) => a + b, 0) / posSims.length;
       const maxNeg = Math.max(...negSims);
       const avgNeg = negSims.reduce((a, b) => a + b, 0) / negSims.length;
-      const margin = (maxPos - maxNeg) * 0.65 + (avgPos - avgNeg) * 0.35;
-      // Slight preference for tighter isolated stone regions over noisy full-room shots when stone margin is comparable
-      const boxArea = (cand.box[2] - cand.box[0]) * (cand.box[3] - cand.box[1]);
-      const focusBonus = !userCropped && boxArea < 0.85 ? 0.014 : 0;
-      const texBonus = (cand.textureScore - 0.5) * 0.03;
-      const selectionScore = margin + maxPos * 0.35 + focusBonus + texBonus;
+      const margin = (maxPos - maxNeg) * 0.70 + (avgPos - avgNeg) * 0.30;
 
-      return {
-        idx,
-        cand,
-        vec,
-        maxPos,
-        maxNeg,
-        margin,
-        selectionScore,
-      };
+      // Prefer focused stone crops over noisy wide room frames when stone signal is strong
+      const boxArea = (cand.box[2] - cand.box[0]) * (cand.box[3] - cand.box[1]);
+      const focusBonus = !userCropped && boxArea < 0.80 ? 0.018 : 0;
+      const texBonus = (cand.textureScore - 0.5) * 0.025;
+      const selectionScore = margin + maxPos * 0.40 + focusBonus + texBonus;
+
+      return { idx, cand, vec, maxPos, maxNeg, margin, selectionScore };
     });
 
     let bestEval = evals[0];
     if (visionRes?.data?.hasStone && Array.isArray(visionRes.data.box) && evals.length > 1 && !userCropped) {
       const vBox = clampBox(visionRes.data.box);
-      // Prefer the candidate crop that aligns best with Vision LLM's stone bounding box + high CLIP stone score
       bestEval = evals
         .slice()
-        .sort((a, b) => {
-          const sa = a.selectionScore + boxIoU(a.cand.box, vBox) * 0.14;
-          const sb = b.selectionScore + boxIoU(b.cand.box, vBox) * 0.14;
-          return sb - sa;
-        })[0];
+        .sort((a, b) => (b.selectionScore + boxIoU(b.cand.box, vBox) * 0.16) - (a.selectionScore + boxIoU(a.cand.box, vBox) * 0.16))[0];
     } else if (!userCropped && evals.length > 1) {
       bestEval = evals.slice().sort((a, b) => b.selectionScore - a.selectionScore)[0];
     }
@@ -703,11 +761,15 @@ export default async function handler(req, res) {
       sim: dotVec(stoneVec, textBank.context[i], dims),
     })).sort((a, b) => b.sim - a.sim);
 
-    // Non-stone gate: reject clearly non-stone images instead of blindly matching random slabs
-    const clipHasStone = bestEval.maxPos >= 0.215 && bestEval.margin >= -0.025;
+    // Calibrated Stage 1 non-stone gate:
+    // - Real foreground stone crops score maxPos >= 0.255 and positive stone-vs-nonStone margin
+    // - Wide warehouse/people scenes (e.g. team.jpg ~0.217) or pure non-stone objects are cleanly rejected
+    const minPosGate = userCropped ? 0.225 : 0.252;
+    const minMarginGate = userCropped ? -0.02 : 0.005;
+    const clipHasStone = bestEval.maxPos >= minPosGate && bestEval.margin >= minMarginGate;
     const visionHasStone = visionRes?.data ? Boolean(visionRes.data.hasStone) : null;
     const hasStone = visionHasStone !== null
-      ? (visionHasStone || (bestEval.maxPos >= 0.28 && bestEval.margin >= 0.04))
+      ? (visionHasStone || (bestEval.maxPos >= 0.30 && bestEval.margin >= 0.05))
       : clipHasStone;
 
     const stoneConfidence = Math.max(
@@ -716,7 +778,7 @@ export default async function handler(req, res) {
         0.99,
         visionRes?.data?.stoneConfidence != null
           ? Number(visionRes.data.stoneConfidence)
-          : 0.5 + bestEval.margin * 3.2 + (bestEval.maxPos - 0.22) * 1.4
+          : 0.45 + bestEval.margin * 3.0 + (bestEval.maxPos - 0.24) * 1.6
       )
     );
 
@@ -742,7 +804,7 @@ export default async function handler(req, res) {
         ? (userCropped
             ? `Isolated your selected stone area (${surfaceContext.toLowerCase()})`
             : `Detected natural stone in ${bestEval.cand.label.toLowerCase()} (${surfaceContext.toLowerCase()})`)
-        : (visionRes?.data?.notStoneReason || 'No clear natural stone surface detected in this photo. Frame the stone closer or upload a clearer photo of the marble/stone surface.'),
+        : (visionRes?.data?.notStoneReason || 'No clear foreground natural stone surface detected in this photo. Drag the frame onto the stone surface or upload a closer photo of the marble/stone.'),
     };
 
     if (!hasStone) {
@@ -763,7 +825,7 @@ export default async function handler(req, res) {
     }
 
     /* ---------------------------------------------------------------------- */
-    /*  STAGE 2: Recognize Natural Stone Type, Variety, Tone, Veining, Finish */
+    /*  STAGE 2: Recognize Geological Stone Type & Perceptual Color Profile   */
     /* ---------------------------------------------------------------------- */
     const typeScores = STAGE2_STONE_TYPE_PROMPTS.map((item, i) => ({
       ...item,
@@ -775,83 +837,36 @@ export default async function handler(req, res) {
       sim: dotVec(stoneVec, textBank.tone[i], dims),
     })).sort((a, b) => b.sim - a.sim);
 
-    const veiningScores = STAGE2_VEINING_PROMPTS.map((item, i) => ({
-      ...item,
-      sim: dotVec(stoneVec, textBank.veining[i], dims),
-    })).sort((a, b) => b.sim - a.sim);
-
-    const finishScores = STAGE2_FINISH_PROMPTS.map((item, i) => ({
-      ...item,
-      sim: dotVec(stoneVec, textBank.finish[i], dims),
-    })).sort((a, b) => b.sim - a.sim);
-
-    const varietyScores = STAGE2_VARIETY_PROMPTS.map((item, i) => ({
-      ...item,
-      sim: dotVec(stoneVec, textBank.variety[i], dims),
-    })).sort((a, b) => b.sim - a.sim);
-
-    // Fuse CLIP tone + client CIELAB perceptual color + optional Vision LLM tone
-    const labTone = inferToneFromClientLab(activeLab);
-    const clipToneTop = toneScores[0];
-    const clipToneMargin = toneScores.length > 1 ? clipToneTop.sim - toneScores[1].sim : 0.05;
-
-    let recognizedTone = clipToneTop.tone;
+    // Stage 2 Tone: prioritize real pixel CIELAB of the isolated stone crop over noisy CLIP text
+    const labTone = inferToneFromLab(activeLab);
+    let recognizedTone = labTone || toneScores[0].tone;
     if (visionRes?.data?.toneFamily && ['White', 'Warm', 'Green', 'Dark'].includes(visionRes.data.toneFamily)) {
       recognizedTone = visionRes.data.toneFamily;
-    } else if (labTone) {
-      // Strong perceptual color cues from isolated stone crop override ambiguous CLIP lighting
-      if (labTone === 'Green' && Number(activeLab?.greenRatio) > 0.25) recognizedTone = 'Green';
-      else if (labTone === 'Dark' && Number(activeLab?.darkRatio) > 0.65) recognizedTone = 'Dark';
-      else if (labTone === 'White' && Number(activeLab?.brightWhiteRatio) > 0.42 && Number(activeLab?.warmRatio) < 0.20) recognizedTone = 'White';
-      else if (clipToneMargin < 0.025) recognizedTone = labTone;
     }
 
-    const topType = typeScores[0];
-    const topVariety = varietyScores[0];
-    const secondVariety = varietyScores[1];
-    const topVeining = veiningScores[0];
-    const topFinish = finishScores[0];
+    const topGeo = typeScores[0];
+    let recognizedStoneType = (visionRes?.data?.stoneType && String(visionRes.data.stoneType).trim()) || topGeo.stoneType;
+    let recognizedSubType = (visionRes?.data?.stoneSubType && String(visionRes.data.stoneSubType).trim()) || topGeo.id;
 
-    // If Vision LLM gave explicit stone type/variety, use it as primary and keep CLIP top varieties as reinforcement
-    const recognizedStoneType = (visionRes?.data?.stoneType && String(visionRes.data.stoneType).trim())
-      || topType.stoneType;
-    const recognizedSubType = (visionRes?.data?.stoneSubType && String(visionRes.data.stoneSubType).trim())
-      || topType.id;
-    const recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim())
-      || topVariety.label;
-    const recognizedVeining = (visionRes?.data?.veiningStyle && String(visionRes.data.veiningStyle).trim())
-      || topVeining.label;
-    const recognizedFinish = (visionRes?.data?.finish && String(visionRes.data.finish).trim())
-      || topFinish.label;
-
-    const dominantTones = Array.isArray(visionRes?.data?.dominantTones) && visionRes.data.dominantTones.length
-      ? visionRes.data.dominantTones.slice(0, 3).map(String)
-      : (Array.isArray(activeLab?.tones) && activeLab.tones.length
-          ? activeLab.tones.slice(0, 3).map(String)
-          : [recognizedTone.toLowerCase(), 'natural stone']);
-
-    const stage2 = {
-      stoneType: recognizedStoneType,
-      stoneCategory: topType.category,
-      stoneSubType: recognizedSubType,
-      recognizedVariety,
-      secondaryVariety: secondVariety ? secondVariety.label : null,
-      toneFamily: recognizedTone,
-      veiningStyle: recognizedVeining,
-      finish: recognizedFinish,
-      dominantTones,
-      summary: (visionRes?.data?.summary && String(visionRes.data.summary).trim())
-        || `${recognizedStoneType} (${recognizedVariety} style) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
-    };
+    // Cross-check geological type against strong Lab cues so e.g. emerald green stone isn't labeled white marble
+    if (!visionRes?.data?.stoneSubType && activeLab) {
+      if (Number(activeLab.greenRatio) > 0.25) {
+        recognizedStoneType = 'Jadeite & Emerald Stone';
+        recognizedSubType = 'jadeite-emerald';
+      } else if (Number(activeLab.darkRatio) > 0.65 && recognizedSubType === 'white-marble') {
+        recognizedStoneType = 'Dark Natural Marble';
+        recognizedSubType = 'dark-marble';
+      } else if (Number(activeLab.brightWhiteRatio) > 0.45 && recognizedSubType === 'dark-marble') {
+        recognizedStoneType = 'Natural Marble';
+        recognizedSubType = 'white-marble';
+      }
+    }
 
     /* ---------------------------------------------------------------------- */
-    /*  STAGE 3: Match Against SlabMatch Inventory (Structured Fusion)        */
+    /*  STAGE 3: Precision Match Against SlabMatch Inventory                  */
+    /*  Primary: Isolated Stone Visual Embedding + Real Pixel CIELAB Match    */
     /* ---------------------------------------------------------------------- */
-    const topVarietyList = varietyScores.slice(0, 3);
-    const recognizedVarietyLower = recognizedVariety.toLowerCase();
-    const isQueryRough = /rough|unfinished/i.test(recognizedFinish) || ctxScores[0]?.id === 'raw-slab';
-
-    // Track best matching photo per slab code (SM-xx)
+    const isQueryRawSlab = ctxScores[0]?.id === 'raw-slab';
     const bestByCode = new Map();
     let scannedPhotos = 0;
 
@@ -861,78 +876,36 @@ export default async function handler(req, res) {
 
       const code = String(slab.c);
       const liveOverride = liveAvail.map.get(code);
-      if (liveOverride?.hidden) continue; // Respect live hidden status
+      if (liveOverride?.hidden) continue;
 
       const staticItem = staticCatalog.get(code);
-      const tax = inferSlabTaxonomy(code, slab.n, staticItem);
+      const primaryImgNorm = String(staticItem?.img || slab.img || '').replace(/^\/+/, '');
+      const slabSig = slabSigs.get(primaryImgNorm) || null;
+      const tax = inferSlabTaxonomy(code, slab.n, staticItem, slabSig);
       const effTone = liveOverride?.tone || tax.tone;
 
-      // 1. Visual similarity against the Stage 1 ISOLATED stone crop
+      // 1. Visual cosine similarity between Stage 1 ISOLATED stone crop & slab photo
       const visualSim = dotVec(stoneVec, slab.v, dims);
 
-      // 2. Stage 2 variety & stone-type alignment
-      let varietyBoost = 0;
-      let matchedVarietyName = false;
-      const slabNameLower = tax.enName.toLowerCase();
+      // 2. Real pixel CIELAB comparison (when client sent isolated crop Lab + slab-sigs.js exists)
+      const labCmp = compareLabSigs(activeLab, slabSig);
 
-      if (recognizedVarietyLower && slabNameLower.includes(recognizedVarietyLower.split('/')[0].trim())) {
-        varietyBoost = 0.95;
-        matchedVarietyName = true;
-      } else {
-        for (let vi = 0; vi < topVarietyList.length; vi++) {
-          const vItem = topVarietyList[vi];
-          const weight = vi === 0 ? 1.0 : vi === 1 ? 0.65 : 0.4;
-          if (vItem.matchTerms.some((term) => slabNameLower.includes(term))) {
-            varietyBoost = Math.max(varietyBoost, weight * Math.min(1, Math.max(0.45, vItem.sim * 2.4)));
-            if (vi === 0) matchedVarietyName = true;
-          }
-        }
-      }
-
+      // 3. Gentle geological subtype & finish alignment (never destructive enough to kill a 0.99 visual match!)
       const subTypeMatch = tax.subType === recognizedSubType;
-      const varietyScore = Math.max(varietyBoost, subTypeMatch ? 0.62 : 0.25);
+      const subTypeBonus = subTypeMatch ? 0.035 : 0;
+      const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.025 : (isQueryRawSlab && tax.isRough ? 0.015 : 0);
 
-      // 3. Tone alignment + strict mismatch guardrails (no Green slab for White marble, no Black slab for White marble!)
-      let toneScore = 0.55;
-      let tonePenalty = 0;
-      if (effTone === recognizedTone) {
-        toneScore = 1.0;
-      } else if (
-        (recognizedTone === 'White' && effTone === 'Warm') ||
-        (recognizedTone === 'Warm' && effTone === 'White')
-      ) {
-        toneScore = 0.62; // Ivory/cream & warm white can legitimately overlap (e.g. Calacatta Gold vs Pandora)
-      } else if (
-        (recognizedTone === 'Green' && effTone === 'Dark') ||
-        (recognizedTone === 'Dark' && effTone === 'Green')
-      ) {
-        toneScore = 0.38;
-        tonePenalty = 0.06;
+      let combined;
+      if (labCmp) {
+        // Real visual embedding (78%) + real perceptual CIELAB color/veining (22%) + gentle bonuses - hard Lab mismatch guardrails
+        combined = visualSim * 0.78 + labCmp.score * 0.22 + subTypeBonus + finishBonus - labCmp.penalty;
       } else {
-        // Opposite tone families (e.g. White vs Dark, White vs Green, Warm vs Green, Dark vs White)
-        toneScore = 0.12;
-        tonePenalty = 0.16;
+        // When no clientLab sent (direct API curl): visual embedding dominates (92%) with gentle tone tiebreaker (8%)
+        const toneTiebreak = effTone === recognizedTone
+          ? 0.06
+          : ((recognizedTone === 'White' && effTone === 'Warm') || (recognizedTone === 'Warm' && effTone === 'White') ? 0.03 : 0);
+        combined = visualSim * 0.92 + toneTiebreak + subTypeBonus + finishBonus;
       }
-
-      // Extra perceptual guardrails using client Lab stats of isolated crop
-      if (activeLab) {
-        if (Number(activeLab.brightWhiteRatio) > 0.35 && effTone === 'Dark') tonePenalty += 0.14;
-        if (Number(activeLab.greenRatio) < 0.06 && Number(activeLab.neutralRatio) > 0.55 && effTone === 'Green') tonePenalty += 0.12;
-        if (Number(activeLab.darkRatio) > 0.65 && effTone === 'White') tonePenalty += 0.14;
-      }
-
-      // 4. Finish alignment (avoid pushing rough/unfinished quarry blocks over finished slabs when user uploads an interior)
-      let finishScore = 0.75;
-      if (!isQueryRough && tax.isRough) finishScore = 0.42;
-      else if (isQueryRough && tax.isRough) finishScore = 0.95;
-      else if (!isQueryRough && !tax.isRough) finishScore = 0.92;
-
-      const combined =
-        visualSim * 0.62 +
-        varietyScore * 0.16 +
-        toneScore * 0.16 +
-        finishScore * 0.06 -
-        tonePenalty;
 
       const prev = bestByCode.get(code);
       if (!prev || combined > prev.combined) {
@@ -942,9 +915,9 @@ export default async function handler(req, res) {
           img: String(slab.img || ''),
           visualSim,
           combined,
+          labScore: labCmp ? labCmp.score : null,
           toneMatch: effTone === recognizedTone,
           subTypeMatch,
-          matchedVarietyName,
           tax,
           effTone,
           liveOverride,
@@ -954,7 +927,52 @@ export default async function handler(req, res) {
 
     const rankedLots = Array.from(bestByCode.values()).sort((a, b) => b.combined - a.combined);
 
-    // Pick diverse top 12 lots across families (max 2 lots per named family so results aren't 8 duplicates of one lot)
+    // Refine Stage 2 recognized variety using Visual Prototype Confirmation from the top real slab match!
+    // If top match has strong visual similarity (>= 0.80), report that real visually confirmed stone family;
+    // otherwise report the honest geological type (e.g. Natural Travertine) without fabricating a wrong factory name.
+    const topVisualMatch = rankedLots[0] || null;
+    let recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim()) || '';
+    if (!recognizedVariety) {
+      if (recognizedSubType === 'travertine' && (!topVisualMatch || topVisualMatch.visualSim < 0.84)) {
+        recognizedVariety = 'Ivory / Roman Travertine';
+      } else if (topVisualMatch && topVisualMatch.visualSim >= 0.80) {
+        recognizedVariety = topVisualMatch.tax.familyName;
+        // Also refine tone/type if visual match is near-exact (>= 0.88) and no Lab was sent
+        if (!activeLab && topVisualMatch.visualSim >= 0.88) {
+          recognizedTone = topVisualMatch.effTone;
+          if (!visionRes?.data?.stoneType) {
+            recognizedStoneType = topVisualMatch.tax.tradeGroup;
+          }
+        }
+      } else {
+        recognizedVariety = topGeo.category;
+      }
+    }
+
+    const recognizedVeining = (visionRes?.data?.veiningStyle && String(visionRes.data.veiningStyle).trim())
+      || describeVeiningFromLab(activeLab, recognizedSubType);
+    const recognizedFinish = (visionRes?.data?.finish && String(visionRes.data.finish).trim())
+      || (isQueryRawSlab && topVisualMatch?.tax.isRough ? 'Rough / Unfinished' : 'Polished');
+    const dominantTones = Array.isArray(visionRes?.data?.dominantTones) && visionRes.data.dominantTones.length
+      ? visionRes.data.dominantTones.slice(0, 3).map(String)
+      : (Array.isArray(activeLab?.tones) && activeLab.tones.length
+          ? activeLab.tones.slice(0, 3).map(String)
+          : [recognizedTone.toLowerCase(), 'natural stone']);
+
+    const stage2 = {
+      stoneType: recognizedStoneType,
+      stoneCategory: topGeo.category,
+      stoneSubType: recognizedSubType,
+      recognizedVariety,
+      toneFamily: recognizedTone,
+      veiningStyle: recognizedVeining,
+      finish: recognizedFinish,
+      dominantTones,
+      summary: (visionRes?.data?.summary && String(visionRes.data.summary).trim())
+        || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
+    };
+
+    // Pick diverse top 12 lots across stone families (max 2 lots per family)
     const familyCounts = new Map();
     const shortlisted = [];
     for (const item of rankedLots) {
@@ -976,20 +994,20 @@ export default async function handler(req, res) {
       const h = ov?.h || item.tax.h || 180;
       const photoCount = ov?.photoCount || item.tax.photoCount || 1;
 
-      const score = Math.round(Math.max(60, Math.min(99, 55 + item.combined * 48)));
+      const score = Math.round(Math.max(60, Math.min(99, 55 + item.combined * 46)));
       const toneLower = item.effTone.toLowerCase();
       const groupLower = item.tax.tradeGroup.toLowerCase();
       const groupPhrase = groupLower.includes(toneLower) ? groupLower : `${toneLower} ${groupLower}`;
 
       let reason = 'Matching tone & stone character';
-      if (item.matchedVarietyName && item.visualSim >= 0.72) {
-        reason = `Exact ${recognizedVariety} family & veining match`;
-      } else if (item.matchedVarietyName) {
-        reason = `Same stone family (${item.tax.tradeGroup})`;
-      } else if (item.subTypeMatch && item.toneMatch && item.visualSim >= 0.68) {
-        reason = `Matching ${groupPhrase} & veining`;
-      } else if (item.toneMatch && item.visualSim >= 0.64) {
-        reason = `Strong visual veining & ${toneLower} palette match`;
+      if (item.visualSim >= 0.88) {
+        reason = `Exact visual & veining match (${item.tax.familyName})`;
+      } else if (item.visualSim >= 0.78 && item.toneMatch) {
+        reason = `Close ${groupPhrase} veining & tone match`;
+      } else if (item.visualSim >= 0.72) {
+        reason = `Strong visual pattern & ${toneLower} palette match`;
+      } else if (recognizedSubType === 'travertine') {
+        reason = `Closest available ${toneLower}-tone slab alternative`;
       } else if (item.toneMatch) {
         reason = `Similar ${toneLower} stone character`;
       }
@@ -1011,13 +1029,11 @@ export default async function handler(req, res) {
       };
     });
 
-    // Prioritize Available (In Stock) slabs first, while keeping any top-3 closest unavailable match
-    // visible after available options so the user sees both stock alternatives and out-of-stock status
+    // Prioritize Available (In Stock) slabs first, while keeping any top-3 closest unavailable match visible
     const topUnavail = withAvailability.slice(0, 3).filter((m) => !m.available);
     const availableMatches = withAvailability.filter((m) => m.available);
     const reserveUnavail = Math.min(2, topUnavail.length);
-    const availCap = Math.max(0, 8 - reserveUnavail);
-    const pickedAvail = availableMatches.slice(0, availCap);
+    const pickedAvail = availableMatches.slice(0, Math.max(0, 8 - reserveUnavail));
     const remainingSlots = 8 - pickedAvail.length;
     const pickedUnavail = topUnavail.length
       ? topUnavail.slice(0, remainingSlots)

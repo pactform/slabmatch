@@ -762,13 +762,14 @@ function scoreStoneRegionQuality(sig,bonus){
 
 function detectStoneCandidates(img){
   const defs=[
-    {id:'center-slab',label:'Center stone surface',box:[0.14,0.16,0.86,0.84],bonus:0.10},
-    {id:'upper-wall',label:'Upper wall / backsplash',box:[0.18,0.06,0.82,0.56],bonus:0.08},
-    {id:'lower-counter',label:'Countertop / tabletop area',box:[0.12,0.44,0.88,0.90],bonus:0.06},
-    {id:'center-tight',label:'Central slab close-up',box:[0.24,0.24,0.76,0.76],bonus:0.05},
-    {id:'left-panel',label:'Left stone panel',box:[0.06,0.14,0.54,0.78],bonus:0.00},
-    {id:'right-panel',label:'Right stone panel',box:[0.46,0.14,0.94,0.78],bonus:0.00},
-    {id:'full',label:'Full frame',box:[0.03,0.03,0.97,0.97],bonus:-0.02}
+    {id:'center-slab',label:'Center stone slab',box:[0.12,0.12,0.88,0.80],bonus:0.10},
+    {id:'lower-island',label:'Countertop / island / tabletop',box:[0.14,0.50,0.88,0.94],bonus:0.08},
+    {id:'upper-wall',label:'Upper wall / backsplash',box:[0.16,0.04,0.84,0.52],bonus:0.08},
+    {id:'mid-band',label:'Horizontal countertop band',box:[0.06,0.38,0.94,0.72],bonus:0.05},
+    {id:'center-tight',label:'Central slab close-up',box:[0.24,0.24,0.76,0.76],bonus:0.06},
+    {id:'left-panel',label:'Left stone panel',box:[0.04,0.16,0.52,0.82],bonus:0.00},
+    {id:'right-panel',label:'Right stone panel',box:[0.48,0.16,0.96,0.82],bonus:0.00},
+    {id:'full',label:'Full frame',box:[0.02,0.02,0.98,0.98],bonus:-0.02}
   ];
   return defs.map(d=>{
     const sig=extractRegionSig(img,d.box[0],d.box[1],d.box[2],d.box[3],true);
@@ -985,11 +986,17 @@ function buildApiCandidates(img,candList){
       lab:compactLabStats(sig)
     }]:[];
   }
-  // Pick top 5 distinct candidate regions + full frame for Stage 1 AI localization
-  const picked=candList.slice(0,5);
-  if(!picked.some(c=>c.id==='full')){
-    const fullItem=candList.find(c=>c.id==='full');
-    if(fullItem)picked.push(fullItem);
+  // Ensure spatially diverse zones (center slab, lower island/tabletop, upper wall, tight center, full + top extra)
+  const mustIds=['center-slab','lower-island','upper-wall','center-tight','full'];
+  const picked=[];
+  const seenIds=new Set();
+  for(const id of mustIds){
+    const found=candList.find(c=>c.id===id);
+    if(found&&!seenIds.has(found.id)){picked.push(found);seenIds.add(found.id);}
+  }
+  for(const c of candList){
+    if(picked.length>=6)break;
+    if(!seenIds.has(c.id)){picked.push(c);seenIds.add(c.id);}
   }
   return picked.map(c=>{
     const cropObj={x0:c.box[0],y0:c.box[1],x1:c.box[2],y1:c.box[3]};
