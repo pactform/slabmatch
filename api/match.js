@@ -990,10 +990,24 @@ export default async function handler(req, res) {
     /* ---------------------------------------------------------------------- */
     const withAvailability = shortlisted.map((item) => {
       const ov = item.liveOverride;
+      const staticItem = staticCatalog.get(item.code);
       const available = ov ? ov.available !== false : true;
       const w = ov?.w || item.tax.w || 300;
       const h = ov?.h || item.tax.h || 180;
-      const photoCount = ov?.photoCount || item.tax.photoCount || 1;
+      const staticImgs = Array.isArray(staticItem?.imgs) ? staticItem.imgs : (staticItem?.img ? [staticItem.img] : []);
+      const photoCount = Math.max(staticImgs.length, ov?.photoCount || item.tax.photoCount || 1);
+
+      // Resolve exact 1-based child slab index within the album
+      const normImg = String(item.img || '').replace(/^\/+/, '');
+      let matchedIndex = staticImgs.findIndex((u) => String(u).replace(/^\/+/, '') === normImg) + 1;
+      if (matchedIndex <= 0) {
+        const numMatch = /(\d+)\.[a-z0-9]+$/i.exec(normImg);
+        matchedIndex = numMatch ? Math.max(1, Math.min(photoCount, parseInt(numMatch[1], 10))) : 1;
+      }
+      const slabCode = photoCount > 1
+        ? `${item.code}-${String(matchedIndex).padStart(2, '0')}`
+        : item.code;
+      const albumLocation = `Album ${item.code} · Slab #${matchedIndex} of ${photoCount}`;
 
       const score = Math.round(Math.max(60, Math.min(99, 55 + item.combined * 46)));
       const toneLower = item.effTone.toLowerCase();
@@ -1015,7 +1029,12 @@ export default async function handler(req, res) {
 
       return {
         code: item.code,
+        slabCode,
+        albumName: item.tax.enName,
         matchedImg: item.img,
+        matchedIndex,
+        matchedTotal: photoCount,
+        albumLocation,
         score,
         similarity: Number(item.visualSim.toFixed(4)),
         stoneGroup: item.tax.tradeGroup,
@@ -1043,12 +1062,27 @@ export default async function handler(req, res) {
 
     const availInTop = orderedMatches.filter((m) => m.available).length;
     const unavailInTop = orderedMatches.length - availInTop;
+    const topOrdered = orderedMatches[0] || null;
 
     const stage3 = {
       scannedPhotos,
       scannedAlbums: bestByCode.size,
       candidateCount: orderedMatches.length,
-      summary: `Matched ${orderedMatches.length} closest lots across ${bestByCode.size} albums (${scannedPhotos} slab photos)`,
+      topMatch: topOrdered
+        ? {
+            code: topOrdered.code,
+            slabCode: topOrdered.slabCode,
+            albumName: topOrdered.albumName,
+            matchedIndex: topOrdered.matchedIndex,
+            matchedTotal: topOrdered.matchedTotal,
+            albumLocation: topOrdered.albumLocation,
+            score: topOrdered.score,
+            available: topOrdered.available,
+          }
+        : null,
+      summary: topOrdered
+        ? `Top match: ${topOrdered.albumLocation} (${topOrdered.albumName}) · ${scannedPhotos} photos across ${bestByCode.size} albums`
+        : `Matched ${orderedMatches.length} closest lots across ${bestByCode.size} albums (${scannedPhotos} slab photos)`,
     };
 
     const stage4 = {

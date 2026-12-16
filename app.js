@@ -1048,24 +1048,45 @@ function finalizeStage4Availability(rawRanked,apiStage4,liveChecked){
     const baseCode=item.slab?.baseCode||item.slab?.c||item.code;
     const liveBase=invMap.get(baseCode);
     if(!liveBase)continue; // Excluded if hidden/removed in live inventory
-    let slab=liveBase;
-    if(item.matchedImg&&Array.isArray(liveBase.imgs)&&liveBase.imgs.length>1){
+    const totalPhotos=Array.isArray(liveBase.imgs)&&liveBase.imgs.length?liveBase.imgs.length:1;
+    let resolvedIdx=0;
+    if(item.matchedImg&&Array.isArray(liveBase.imgs)&&liveBase.imgs.length){
       const norm=String(item.matchedImg).replace(/^\/+/,'');
       const idx=liveBase.imgs.findIndex(u=>String(u).replace(/^\/+/,'')===norm);
-      if(idx>=0)slab=getSlabVariant(liveBase,idx);
-    }else if(item.slab&&item.slab.variantIdx&&Array.isArray(liveBase.imgs)&&liveBase.imgs.length>=item.slab.variantIdx){
-      slab=getSlabVariant(liveBase,item.slab.variantIdx-1);
+      if(idx>=0){
+        resolvedIdx=idx;
+      }else if(Number.isFinite(Number(item.matchedIndex))&&Number(item.matchedIndex)>=1){
+        resolvedIdx=Math.min(totalPhotos-1,Math.max(0,Math.floor(Number(item.matchedIndex))-1));
+      }else{
+        const nm=/(\d+)\.[a-z0-9]+$/i.exec(norm);
+        if(nm)resolvedIdx=Math.min(totalPhotos-1,Math.max(0,parseInt(nm[1],10)-1));
+      }
+    }else if(Number.isFinite(Number(item.matchedIndex))&&Number(item.matchedIndex)>=1){
+      resolvedIdx=Math.min(totalPhotos-1,Math.max(0,Math.floor(Number(item.matchedIndex))-1));
+    }else if(item.slab&&item.slab.variantIdx&&totalPhotos>=item.slab.variantIdx){
+      resolvedIdx=item.slab.variantIdx-1;
     }
+    const slab=totalPhotos>1?getSlabVariant(liveBase,resolvedIdx):{...liveBase,baseCode:liveBase.c,variantIdx:1,variantTotal:1};
     if(seenCodes.has(slab.c))continue;
     seenCodes.add(slab.c);
     const available=liveBase.available!==false&&(item.apiAvailable!==false);
+    const matchedIndex=slab.variantIdx||(resolvedIdx+1);
+    const matchedTotal=slab.variantTotal||totalPhotos;
+    const albumCode=liveBase.c;
+    const albumName=String(liveBase.n||'').split('|')[0].trim()||liveBase.n;
     verified.push({
       slab:{...slab,available},
+      albumCode,
+      albumName,
+      slabCode:slab.c,
+      matchedIndex,
+      matchedTotal,
+      albumLocation:`Album ${albumCode} · Slab #${matchedIndex} of ${matchedTotal}`,
       score:item.score||0,
       reason:item.reason||'Matching stone & veining',
       available,
       availabilityLabel:available?'Available in stock':'Currently unavailable',
-      slabPhotos:Array.isArray(liveBase.imgs)?liveBase.imgs.length:1
+      slabPhotos:matchedTotal
     });
   }
 
@@ -1200,6 +1221,8 @@ async function runAutoMatch(){
             const rawRanked=data.matches.map(m=>({
               code:m.code,
               matchedImg:m.matchedImg||null,
+              matchedIndex:m.matchedIndex||null,
+              matchedTotal:m.matchedTotal||null,
               score:m.score||0,
               reason:m.reason||'Matching stone & veining',
               apiAvailable:m.available
@@ -1208,6 +1231,7 @@ async function runAutoMatch(){
             const {matches:finalMatches,stage4}=finalizeStage4Availability(rawRanked,data.stage4,liveChecked);
             if(finalMatches.length){
               const s2=data.stage2||classifyStoneFromSig(primarySig||{tones:['natural','stone'],meanL:65,meanA:0,meanB:4,meanC:5,lSpread:25,neutralRatio:0.5,warmRatio:0.2,greenRatio:0,pinkRatio:0,darkRatio:0.1,brightWhiteRatio:0.2,strongRatio:0.08,horizRatio:0.5});
+              const topM=finalMatches[0];
               S.matches=finalMatches;
               S.matchMeta={
                 engine:'4-Stage Stone AI',
@@ -1222,11 +1246,22 @@ async function runAutoMatch(){
                   reason:'Natural stone surface isolated'
                 },
                 stage2:s2,
-                stage3:data.stage3||{
-                  scannedPhotos:1325,
-                  scannedAlbums:getMatchInventory().length,
+                stage3:{
+                  ...(data.stage3||{}),
+                  scannedPhotos:data.stage3?.scannedPhotos||1326,
+                  scannedAlbums:data.stage3?.scannedAlbums||getMatchInventory().length,
                   candidateCount:finalMatches.length,
-                  summary:`Matched ${finalMatches.length} closest lots across SlabMatch inventory`
+                  topMatch:topM?{
+                    code:topM.albumCode,
+                    slabCode:topM.slabCode,
+                    albumName:topM.albumName,
+                    matchedIndex:topM.matchedIndex,
+                    matchedTotal:topM.matchedTotal,
+                    albumLocation:topM.albumLocation,
+                    score:topM.score,
+                    available:topM.available
+                  }:null,
+                  summary:data.stage3?.summary||`Top match: ${topM?.albumLocation||''} (${topM?.albumName||''})`
                 },
                 stage4
               };
@@ -1420,8 +1455,17 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   const st2Main=s2?`${s2.stoneType}${s2.recognizedVariety&&s2.recognizedVariety!==s2.stoneType?` · ${s2.recognizedVariety}`:''}`:'Skipped';
   const st2Sub=s2?`${s2.toneFamily} tone · ${s2.veiningStyle||'Natural veining'}`:'Awaiting clear stone photo';
 
-  const st3Main=s1.hasStone===false?'0 matches':`${s3.candidateCount||0} closest slab lot${(s3.candidateCount||0)===1?'':'s'}`;
-  const st3Sub=s1.hasStone===false?'Refine stone area to match':(s3.scannedAlbums?`Checked ${s3.scannedAlbums} albums${s3.scannedPhotos?` (${s3.scannedPhotos} photos)`:''}`:'Ranked by type, tone & veining');
+  const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal,albumLocation:S.matches[0].albumLocation}:null);
+  const st3Main=s1.hasStone===false
+    ?'0 matches'
+    :(topM&&topM.code
+        ?`${topM.code} · Slab #${topM.matchedIndex||1} of ${topM.matchedTotal||1}`
+        :`${s3.candidateCount||0} closest slab lot${(s3.candidateCount||0)===1?'':'s'}`);
+  const st3Sub=s1.hasStone===false
+    ?'Refine stone area to match'
+    :(topM&&topM.albumName
+        ?`${topM.albumName} · ${s3.scannedPhotos||1326} photos scanned`
+        :(s3.scannedAlbums?`Checked ${s3.scannedAlbums} albums${s3.scannedPhotos?` (${s3.scannedPhotos} photos)`:''}`:'Ranked by type, tone & veining'));
 
   const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} available in stock`:'Sourcing on request');
   const st4Sub=s1.hasStone===false?'—':(s4.unavailableCount>0?`${s4.unavailableCount} matched lot${s4.unavailableCount===1?'':'s'} unavailable`:(s4.checkedLive?'Live inventory verified':'Catalogue stock verified'));
@@ -1491,10 +1535,12 @@ function renderRes(){
   const visibleItems=(S.matchAvailOnly&&availCount>0)?allItems.filter(x=>x.available!==false):allItems;
 
   const s2=meta.stage2;
+  const topHit=allItems[0]||null;
   if(kEl)kEl.textContent=s2?`${meta.engine} · ${s2.stoneType}`:`Auto-matched via ${meta.engine}`;
   if(titleEl){
     const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
-    titleEl.innerHTML=`${esc(recLabel)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${availCount} available in stock</span>`;
+    const topLoc=topHit&&topHit.albumCode?` · Best match: ${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal||1}`:'';
+    titleEl.innerHTML=`${esc(recLabel)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${availCount} available in stock${esc(topLoc)}</span>`;
   }
   if(tonesEl){
     const parts=[];
@@ -1514,14 +1560,19 @@ function renderRes(){
     }
   }
 
-  grid.innerHTML=visibleItems.map(({slab:s,reason,available})=>{
+  grid.innerHTML=visibleItems.map((item)=>{
+    const {slab:s,reason,available,score}=item;
     const on=isSelected(s);
     const isAvail=available!==false&&s.available!==false;
     const st=isAvail?'Available':'Unavailable · On request';
-    const photoTag=s.variantIdx?`Photo #${s.variantIdx} of ${s.variantTotal}`:'';
-    const topMeta=`${s.k} · ${s.baseCode||s.c}${photoTag?` · ${photoTag}`:''} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
-    const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const albumCode=item.albumCode||s.baseCode||s.c;
+    const childIdx=item.matchedIndex||s.variantIdx||1;
+    const childTotal=item.matchedTotal||s.variantTotal||(Array.isArray(s.imgs)?s.imgs.length:1);
+    const locLabel=`Album ${albumCode} · Slab #${childIdx}/${childTotal}`;
+    const scoreBadge=score>=60?`<span class="res-loc-score">${score}%</span>`:'';
+    const topMeta=`${s.c} · Album ${albumCode} · Slab #${childIdx} of ${childTotal} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
+    const subMeta=`${s.k} · ${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
+    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${locLabel})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="res-loc-badge" title="Matched ${esc(locLabel)}"><span>${esc(locLabel)}</span>${scoreBadge}</div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;
