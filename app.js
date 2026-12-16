@@ -928,8 +928,8 @@ function compareVisualSigs(q,s){
   return{score,reason,raw};
 }
 
-async function getSlabSig(slab){
-  const key=slab.img||slab.t;
+async function getSlabSig(slab,imgOverride){
+  const key=imgOverride||slab.img||slab.t;
   if(!key)return null;
   if(slabSigCache.has(key))return slabSigCache.get(key);
   const normKey=String(key).replace(/^\/+/,'');
@@ -941,7 +941,7 @@ async function getSlabSig(slab){
     slabSigCache.set(key,sig);
     return sig;
   }
-  const src=slab.img||SLAB_IMG_MAP[slab.t];
+  const src=imgOverride||slab.img||SLAB_IMG_MAP[slab.t];
   if(!src)return null;
   try{
     const img=await loadImgEl(src);
@@ -1288,12 +1288,30 @@ async function runAutoMatch(){
     S.matchStage=3;
     renderRes();
 
-    // Stage 3: Match against full SlabMatch inventory with stone-type + tone guardrails
+    // Stage 3: Match against every photo in the full SlabMatch inventory with stone-type + tone guardrails
     const inventory=getMatchInventory();
+    let scannedPhotos=0;
     const results=await Promise.all(inventory.map(async slab=>{
-      const sSig=await getSlabSig(slab);
-      if(!sSig)return null;
-      const cmp=compareVisualSigs(qSig,sSig);
+      const photos=(Array.isArray(slab.imgs)&&slab.imgs.length)?slab.imgs:(slab.img?[slab.img]:[]);
+      let cmp=null,bestImg=slab.img||'';
+      if(photos.length){
+        for(const p of photos){
+          const norm=String(p).replace(/^\/+/,'');
+          const hasPre=window.SLAB_VISUAL_SIGS&&(window.SLAB_VISUAL_SIGS[p]||window.SLAB_VISUAL_SIGS[norm]);
+          if(!hasPre&&p!==photos[0])continue;
+          const sSig=await getSlabSig(slab,p);
+          if(!sSig)continue;
+          scannedPhotos++;
+          const candCmp=compareVisualSigs(qSig,sSig);
+          if(!cmp||candCmp.raw>cmp.raw){cmp=candCmp;bestImg=p;}
+        }
+      }
+      if(!cmp){
+        const sSig=await getSlabSig(slab);
+        if(!sSig)return null;
+        scannedPhotos++;
+        cmp=compareVisualSigs(qSig,sSig);
+      }
       const tax=inferClientSlabTaxonomy(slab);
       let adj=cmp.raw;
 
@@ -1310,7 +1328,7 @@ async function runAutoMatch(){
       const reason=(tax.subType===stage2.stoneSubType&&tax.tone===stage2.toneFamily)
         ?`Matching ${grpPhrase} · ${cmp.reason.toLowerCase()}`
         :cmp.reason;
-      return{slab,code:slab.c,score:cmp.score,reason,raw:adj};
+      return{slab,code:slab.c,score:cmp.score,reason,raw:adj,matchedImg:bestImg};
     }));
     if(runId!==S.matchRunId)return;
 

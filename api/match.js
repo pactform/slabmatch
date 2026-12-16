@@ -879,8 +879,9 @@ export default async function handler(req, res) {
       if (liveOverride?.hidden) continue;
 
       const staticItem = staticCatalog.get(code);
+      const photoImgNorm = String(slab.img || '').replace(/^\/+/, '');
       const primaryImgNorm = String(staticItem?.img || slab.img || '').replace(/^\/+/, '');
-      const slabSig = slabSigs.get(primaryImgNorm) || null;
+      const slabSig = slabSigs.get(photoImgNorm) || slabSigs.get(primaryImgNorm) || null;
       const tax = inferSlabTaxonomy(code, slab.n, staticItem, slabSig);
       const effTone = liveOverride?.tone || tax.tone;
 
