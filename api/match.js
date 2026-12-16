@@ -217,9 +217,11 @@ function compareLabSigs(q, s) {
   const dL = Math.abs(Number(q.meanL) - Number(s.meanL));
   const dA = Math.abs(Number(q.meanA) - Number(s.meanA));
   const dB = Math.abs(Number(q.meanB) - Number(s.meanB));
-  const dE = Math.hypot(dL * 0.85, dA * 2.4, dB * 1.9);
-  const colorProx = Math.exp(-dE / 26);
+  const dE = Math.hypot(dL * 0.85, dA * 2.4, dB * 2.0);
+  const colorProx = Math.exp(-dE / 24);
 
+  const qNeutral = Number(q.neutralRatio) || 0;
+  const sNeutral = Number(s.neutralRatio) || 0;
   const qGreen = Number(q.greenRatio) || 0;
   const sGreen = Number(s.greenRatio) || 0;
   const qDark = Number(q.darkRatio) || 0;
@@ -230,27 +232,51 @@ function compareLabSigs(q, s) {
   const sPink = Number(s.pinkRatio) || 0;
   const qWarm = Number(q.warmRatio) || 0;
   const sWarm = Number(s.warmRatio) || 0;
+  const sB = Number(s.meanB) || 0;
 
   const ratioDiff =
-    Math.abs(qGreen - sGreen) * 0.32 +
+    Math.abs(qNeutral - sNeutral) * 0.34 +
+    Math.abs(qGreen - sGreen) * 0.30 +
     Math.abs(qDark - sDark) * 0.24 +
-    Math.abs(qWhite - sWhite) * 0.22 +
-    Math.abs(qPink - sPink) * 0.16 +
-    Math.abs(qWarm - sWarm) * 0.16;
+    Math.abs(qWhite - sWhite) * 0.24 +
+    Math.abs(qPink - sPink) * 0.22 +
+    Math.abs(qWarm - sWarm) * 0.24;
   const ratioProx = Math.max(0, 1 - ratioDiff);
 
   const lSpreadProx = (Number.isFinite(Number(q.lSpread)) && Number.isFinite(Number(s.lSpread)))
     ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 48)
     : 0.7;
 
-  let score = colorProx * 0.48 + ratioProx * 0.37 + lSpreadProx * 0.15;
+  const hasEdge = Number.isFinite(Number(q.edgeMean)) && Number.isFinite(Number(s.edgeMean));
+  const veinProx = hasEdge
+    ? Math.max(0, 1 - Math.abs(Number(q.edgeMean) - Number(s.edgeMean)) / 0.12)
+    : 0.7;
 
-  // Hard perceptual guardrails ONLY when pixel evidence is unmistakable
+  const hasStrong = Number.isFinite(Number(q.strongRatio)) && Number.isFinite(Number(s.strongRatio));
+  const strongProx = hasStrong
+    ? Math.max(0, 1 - Math.abs(Number(q.strongRatio) - Number(s.strongRatio)) / 0.38)
+    : veinProx;
+
+  const score =
+    colorProx * 0.34 +
+    ratioProx * 0.32 +
+    veinProx * 0.13 +
+    strongProx * 0.12 +
+    lSpreadProx * 0.09;
+
+  // Hard perceptual guardrails when pixel color/veining evidence is unmistakable
   let penalty = 0;
-  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.14;
-  if (qGreen < 0.04 && sGreen > 0.35 && Number(q.neutralRatio || 0) > 0.55) penalty += 0.12;
-  if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.65) penalty += 0.16;
-  if (qDark > 0.65 && qWhite < 0.10 && sWhite > 0.55) penalty += 0.16;
+  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.16;
+  if (qGreen < 0.04 && sGreen > 0.35 && qNeutral > 0.55) penalty += 0.14;
+  if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.65) penalty += 0.18;
+  if (qDark > 0.65 && qWhite < 0.10 && sWhite > 0.55) penalty += 0.18;
+  // Pure neutral white/grey stone must not match warm gold/amber or pink/rose slabs
+  if (qNeutral > 0.75 && qWarm < 0.06 && (sWarm > 0.22 || (sNeutral < 0.45 && sB > 6.5))) penalty += 0.20;
+  else if (qNeutral > 0.80 && qWarm < 0.05 && (sWarm > 0.12 || sB > 5.5)) penalty += 0.10;
+  if (qNeutral > 0.75 && qPink < 0.05 && sPink > 0.14) penalty += 0.16;
+  if (qWarm > 0.38 && sWarm < 0.04 && sNeutral > 0.85) penalty += 0.10;
+  // Bold veined stone should not match flat/nearly-veinless surfaces
+  if (hasStrong && Number(q.strongRatio) > 0.28 && Number(s.strongRatio) < 0.08) penalty += 0.09;
   if (dL > 42) penalty += 0.08;
 
   return { score, penalty, dE };
@@ -733,20 +759,21 @@ export default async function handler(req, res) {
       const avgNeg = negSims.reduce((a, b) => a + b, 0) / negSims.length;
       const margin = (maxPos - maxNeg) * 0.70 + (avgPos - avgNeg) * 0.30;
 
-      // Check direct catalogue visual match strength for this candidate (fast: ~1ms)
+      // Check direct catalogue visual match strength for this candidate (ignore room-scene Feature Wall SM-14
+      // so interior room photos never bypass stone isolation just because SM-14 also contains room scenes)
       let maxCatalogSim = 0;
       for (const slab of embData.slabs) {
-        if (!slab || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
+        if (!slab || slab.c === 'SM-14' || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
         const s = dotVec(vec, slab.v, dims);
         if (s > maxCatalogSim) maxCatalogSim = s;
       }
 
       // Prefer focused stone crops for wide room photos, but never penalize full/large frames
-      // when they directly match a real slab in our catalogue
+      // when they directly match a real slab photo in our catalogue (>= 0.94)
       const boxArea = (cand.box[2] - cand.box[0]) * (cand.box[3] - cand.box[1]);
-      const focusBonus = !userCropped && boxArea < 0.80 && maxCatalogSim < 0.88 ? 0.015 : 0;
-      const texBonus = (cand.textureScore - 0.5) * 0.020;
-      const catalogBonus = maxCatalogSim >= 0.88 ? (maxCatalogSim - 0.85) * 1.4 : 0;
+      const focusBonus = !userCropped && boxArea < 0.80 && maxCatalogSim < 0.94 ? 0.022 : 0;
+      const texBonus = (cand.textureScore - 0.5) * 0.025;
+      const catalogBonus = maxCatalogSim >= 0.94 ? (maxCatalogSim - 0.90) * 1.5 : 0;
       const selectionScore = margin + maxPos * 0.40 + focusBonus + texBonus + catalogBonus;
 
       return { idx, cand, vec, maxPos, maxNeg, margin, maxCatalogSim, selectionScore };
@@ -754,11 +781,11 @@ export default async function handler(req, res) {
 
     let bestEval = evals[0];
     if (!userCropped && evals.length > 1) {
-      // If any candidate (e.g. full slab photo) has a near-exact direct catalogue match (>= 0.91), prefer it
+      // If any candidate (e.g. full slab photo) has an exact/near-exact direct slab match (>= 0.945), prefer it
       const directHit = evals
         .slice()
         .sort((a, b) => b.maxCatalogSim - a.maxCatalogSim)[0];
-      if (directHit && directHit.maxCatalogSim >= 0.91 && directHit.maxPos >= 0.22) {
+      if (directHit && directHit.maxCatalogSim >= 0.945 && directHit.maxPos >= 0.24) {
         bestEval = directHit;
       } else if (visionRes?.data?.hasStone && Array.isArray(visionRes.data.box)) {
         const vBox = clampBox(visionRes.data.box);
@@ -915,13 +942,13 @@ export default async function handler(req, res) {
       const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.008 : (isQueryRawSlab && tax.isRough ? 0.005 : 0);
 
       let combined;
-      if (visualSim >= 0.92) {
-        // Near-exact / exact slab photo match: let real CLIP visual similarity dominate cleanly
-        const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.4) : 0;
+      if (visualSim >= 0.945 && code !== 'SM-14') {
+        // Exact / near-exact slab photo match: let real CLIP visual similarity dominate cleanly
+        const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
       } else if (labCmp) {
-        // Visual embedding (86%) + per-photo perceptual CIELAB (14%) + gentle tiebreakers - Lab guardrails
-        combined = visualSim * 0.86 + labCmp.score * 0.14 + subTypeBonus + finishBonus - labCmp.penalty;
+        // Interior / general photo: blend CLIP pattern (70%) + per-photo CIELAB color & veining (30%) - color/veining guardrails
+        combined = visualSim * 0.70 + labCmp.score * 0.30 + subTypeBonus + finishBonus - labCmp.penalty;
       } else {
         // Direct API call without clientLab: visual embedding dominates (97%) with gentle tone tiebreaker
         const toneTiebreak = effTone === recognizedTone

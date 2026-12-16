@@ -791,6 +791,7 @@ function compactLabStats(sig){
     darkRatio:Number(sig.darkRatio.toFixed(3)),
     brightWhiteRatio:Number(sig.brightWhiteRatio.toFixed(3)),
     edgeMean:Number(sig.edgeMean.toFixed(4)),
+    strongRatio:Number(sig.strongRatio.toFixed(3)),
     horizRatio:Number(sig.horizRatio.toFixed(3)),
     lSpread:Number(sig.lSpread.toFixed(1)),
     tones:sig.tones||[]
