@@ -210,16 +210,16 @@ const faq=[
 function loadSelection(){
   try{
     const raw=localStorage.getItem('sm_sel_codes');
-    if(raw===null)return allProducts.length?[allProducts[0]]:[];
+    if(raw===null)return [];
     const codes=JSON.parse(raw);
-    if(!Array.isArray(codes))return allProducts.length?[allProducts[0]]:[];
+    if(!Array.isArray(codes))return [];
     const seen=new Set();
     return codes.map(c=>resolveProductByCode(c)).filter(p=>{
       if(!p||seen.has(p.c))return false;
       seen.add(p.c);
       return true;
     });
-  }catch(e){return allProducts.length?[allProducts[0]]:[]}
+  }catch(e){return []}
 }
 function saveSelection(){
   try{localStorage.setItem('sm_sel_codes',JSON.stringify(S.sel.map(x=>x.c)))}catch(e){}
@@ -1991,7 +1991,8 @@ $('#send').onclick=()=>{
   $$('[required]',f).forEach(i=>{const ok=i.type==='email'?/^\S+@\S+\.\S+$/.test(i.value):i.value.trim();i.classList.toggle('err',!ok);i.closest('div').querySelector('.errm').style.display=ok?'none':'block';if(!ok)bad.push(i)});
   const ag=$('#agree').checked;$('#agreeErr').style.display=ag?'none':'block';
   if(bad.length||!ag){(bad[0]||$('#agree')).focus();return}
-  const d=Object.fromEntries(new FormData(f)),s=S.sel[0]||S.cur||slabs[0],q=+d.qty,now=new Date();
+  if(!S.sel.length){toast('Select a material first');return}
+  const d=Object.fromEntries(new FormData(f)),s=S.sel[0],q=+d.qty,now=new Date();
   const id=`SM-${String(now.getFullYear()).slice(2)}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${s.c.slice(-3)}`;
   const more=S.sel.filter(x=>x.c!==s.c).map(x=>x.n+' ('+x.c+')');if(more.length)d.msg=(d.msg?d.msg+'\n':'')+'Also interested in: '+more.join(', ');
   const rec={id,c:s.c,qty:q,area:area(s,q),date:now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),...d};
