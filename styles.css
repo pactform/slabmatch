@@ -34,7 +34,8 @@ button{cursor:pointer}
 }
 header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;height:56px;max-width:none;padding:0 24px}
-.logo{font-size:18px;letter-spacing:.5px}.logo i{font-style:normal;color:var(--gold)}
+.logo{display:inline-flex;align-items:center;line-height:0;font-size:18px;letter-spacing:.5px}.logo i{font-style:normal;color:var(--gold)}
+.logo-img{display:block;height:22px;width:auto}
 .hr{display:flex;gap:8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 18px;border:1px solid var(--gold);background:var(--gold);color:#111;border-radius:var(--r);font-size:13px;transition:.2s}
 .btn:hover{filter:brightness(1.1)}
