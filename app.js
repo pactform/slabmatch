@@ -1568,20 +1568,22 @@ function renderRes(){
 
   const s2=meta.stage2;
   const topHit=allItems[0]||null;
-  if(kEl)kEl.textContent=s2?`${meta.engine} · ${s2.stoneType}`:`Auto-matched via ${meta.engine}`;
+  if(kEl)kEl.textContent=s2?.stoneType||meta.engine||'Visual Stone Match';
   if(titleEl){
     const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
-    const topLoc=topHit&&(topHit.slabCode||topHit.albumCode)
-      ?((topHit.matchedTotal||1)>1?` · Best match: ${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal}`:` · Best match: ${topHit.slabCode||topHit.albumCode}`)
+    const topCode=topHit&&(topHit.slabCode||topHit.albumCode)
+      ?((topHit.matchedTotal||1)>1?`${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal}`:`${topHit.slabCode||topHit.albumCode}`)
       :'';
-    titleEl.innerHTML=`${esc(recLabel)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${availCount} available in stock${esc(topLoc)}</span>`;
+    const metaBits=[`<span class="res-ref-chip">${availCount} in stock</span>`];
+    if(topCode)metaBits.push(`<span class="res-ref-chip">Top: ${esc(topCode)}</span>`);
+    titleEl.innerHTML=`<span class="res-ref-name">${esc(recLabel)}</span><span class="res-ref-sub">${metaBits.join('<span class="res-ref-dot" aria-hidden="true">·</span>')}</span>`;
   }
   if(tonesEl){
     const parts=[];
-    if(s2?.toneFamily)parts.push(`Tone: ${s2.toneFamily}`);
+    if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
     if(s2?.veiningStyle)parts.push(s2.veiningStyle);
-    if(meta.tones?.length)parts.push(`Palette: ${meta.tones.join(', ')}`);
-    tonesEl.textContent=parts.join(' · ')||`Dominant tones: ${(meta.tones||[]).join(', ')}`;
+    if(meta.tones?.length)parts.push(meta.tones.join(', '));
+    tonesEl.textContent=parts.join(' · ')||`Tones: ${(meta.tones||[]).join(', ')}`;
   }
 
   if(availBar){
