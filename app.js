@@ -832,12 +832,14 @@ function compactLabStats(sig){
 
 function classifyStoneFromSig(sig){
   let toneFamily='Warm';
-  if(sig.greenRatio>0.18||(sig.meanA<-4.5&&sig.greenRatio>0.10))toneFamily='Green';
-  else if(sig.darkRatio>0.42||(sig.meanL<48&&sig.warmRatio<0.15&&sig.pinkRatio<0.10&&sig.meanB<5.5))toneFamily='Dark';
-  else if(sig.brightWhiteRatio>0.32&&sig.warmRatio<0.24&&sig.pinkRatio<0.14&&sig.meanL>64)toneFamily='White';
-  else if(sig.warmRatio>0.18||sig.pinkRatio>0.14||sig.meanB>6.5)toneFamily='Warm';
-  else if(sig.meanL>=66&&Math.abs(sig.meanA)<5&&sig.meanB<6.5)toneFamily='White';
+  if(sig.greenRatio>=0.14||(sig.meanA<=-4.2&&sig.greenRatio>=0.08))toneFamily='Green';
+  else if(sig.darkRatio>=0.38||(sig.meanL<47&&sig.warmRatio<0.16&&sig.pinkRatio<0.12&&sig.meanB<5.5))toneFamily='Dark';
+  else if((sig.brightWhiteRatio>=0.38||sig.meanL>=74)&&sig.warmRatio<0.18&&sig.pinkRatio<0.10&&sig.greenRatio<0.10)toneFamily='White';
+  else if(sig.neutralRatio>=0.58&&sig.warmRatio<0.15&&sig.pinkRatio<0.08&&sig.greenRatio<0.10&&sig.meanB<5.2)toneFamily='Grey';
+  else if(sig.warmRatio>=0.18||sig.pinkRatio>=0.10||sig.meanB>=6.0)toneFamily='Warm';
+  else if(sig.meanL>=66&&Math.abs(sig.meanA)<5&&sig.meanB<5.5)toneFamily='White';
   else if(sig.meanL<55&&sig.meanB<5.5)toneFamily='Dark';
+  else if(sig.neutralRatio>=0.50&&sig.meanB<5.5)toneFamily='Grey';
 
   let stoneType='Natural Marble';
   let stoneSubType='white-marble';
@@ -1363,7 +1365,7 @@ async function runAutoMatch(){
     let scannedPhotos=0;
     const results=await Promise.all(inventory.map(async slab=>{
       const photos=(Array.isArray(slab.imgs)&&slab.imgs.length)?slab.imgs:(slab.img?[slab.img]:[]);
-      let cmp=null,bestImg=slab.img||'';
+      let cmp=null,bestImg=slab.img||'',bestSig=null;
       if(photos.length){
         for(const p of photos){
           const norm=String(p).replace(/^\/+/,'');
@@ -1373,7 +1375,7 @@ async function runAutoMatch(){
           if(!sSig)continue;
           scannedPhotos++;
           const candCmp=compareVisualSigs(qSig,sSig);
-          if(!cmp||candCmp.raw>cmp.raw){cmp=candCmp;bestImg=p;}
+          if(!cmp||candCmp.raw>cmp.raw){cmp=candCmp;bestImg=p;bestSig=sSig;}
         }
       }
       if(!cmp){
@@ -1381,6 +1383,7 @@ async function runAutoMatch(){
         if(!sSig)return null;
         scannedPhotos++;
         cmp=compareVisualSigs(qSig,sSig);
+        bestSig=sSig;
       }
       const tax=inferClientSlabTaxonomy(slab);
       let adj=cmp.raw;
@@ -1398,11 +1401,23 @@ async function runAutoMatch(){
       const reason=(tax.subType===stage2.stoneSubType&&tax.tone===stage2.toneFamily)
         ?`Matching ${grpPhrase} · ${cmp.reason.toLowerCase()}`
         :cmp.reason;
-      return{slab,code:slab.c,score:cmp.score,reason,raw:adj,matchedImg:bestImg};
+      const slabTone=bestSig?classifyStoneFromSig(bestSig).toneFamily:tax.tone;
+      return{slab,code:slab.c,score:cmp.score,reason,raw:adj,matchedImg:bestImg,slabTone,slabSig:bestSig};
     }));
     if(runId!==S.matchRunId)return;
 
-    const scored=results.filter(Boolean).sort((a,b)=>b.raw-a.raw);
+    const allScored=results.filter(Boolean).sort((a,b)=>b.raw-a.raw);
+    const qt=stage2.toneFamily;
+    const locked=allScored.filter(it=>{
+      const st=it.slabTone,ss=it.slabSig||{};
+      if(qt==='Green')return st==='Green'||(ss.greenRatio||0)>=0.14;
+      if(qt==='Grey')return (st==='Grey'||st==='White'||st==='Dark')&&(ss.greenRatio||0)<0.10&&(ss.pinkRatio||0)<0.08&&(ss.warmRatio||0)<0.16&&(ss.meanB||0)<5.8;
+      if(qt==='White')return (st==='White'||st==='Grey')&&(ss.greenRatio||0)<0.10&&(ss.pinkRatio||0)<0.09&&(ss.warmRatio||0)<0.18&&(ss.darkRatio||0)<0.35&&(ss.meanB||0)<6.0;
+      if(qt==='Dark')return (st==='Dark'||st==='Grey')&&(ss.greenRatio||0)<0.14&&(ss.brightWhiteRatio||0)<0.35&&(ss.pinkRatio||0)<0.10&&(ss.warmRatio||0)<0.20;
+      if(qt==='Warm')return (st==='Warm'||(st==='White'&&(ss.warmRatio||0)>=0.08))&&(ss.greenRatio||0)<0.12&&(ss.darkRatio||0)<0.45;
+      return true;
+    });
+    const scored=locked.length>=2?locked:allScored;
     const topRaw=scored[0]?.raw||0;
     const minRaw=Math.max(0.45,topRaw-0.14);
     const shortlisted=[];

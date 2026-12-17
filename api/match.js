@@ -203,6 +203,7 @@ function inferToneFromLab(lab) {
   const meanL = Number(lab.meanL);
   const meanA = Number(lab.meanA);
   const meanB = Number(lab.meanB);
+  const neutralRatio = Number(lab.neutralRatio) || 0;
   const greenRatio = Number(lab.greenRatio) || 0;
   const darkRatio = Number(lab.darkRatio) || 0;
   const brightWhiteRatio = Number(lab.brightWhiteRatio) || 0;
@@ -210,13 +211,50 @@ function inferToneFromLab(lab) {
   const pinkRatio = Number(lab.pinkRatio) || 0;
   if (!Number.isFinite(meanL)) return null;
 
-  if (greenRatio > 0.18 || (meanA < -4.5 && greenRatio > 0.10)) return 'Green';
-  if (darkRatio > 0.42 || (meanL < 48 && warmRatio < 0.15 && pinkRatio < 0.10 && meanB < 5.5)) return 'Dark';
-  if (brightWhiteRatio > 0.32 && warmRatio < 0.24 && pinkRatio < 0.14 && meanL > 64) return 'White';
-  if (warmRatio > 0.18 || pinkRatio > 0.14 || meanB > 6.5) return 'Warm';
-  if (meanL >= 66 && Math.abs(meanA) < 5 && meanB < 6.5) return 'White';
+  if (greenRatio >= 0.14 || (meanA <= -4.2 && greenRatio >= 0.08)) return 'Green';
+  if (darkRatio >= 0.38 || (meanL < 47 && warmRatio < 0.16 && pinkRatio < 0.12 && meanB < 5.5)) return 'Dark';
+  if ((brightWhiteRatio >= 0.38 || meanL >= 74) && warmRatio < 0.18 && pinkRatio < 0.10 && greenRatio < 0.10) return 'White';
+  if (neutralRatio >= 0.58 && warmRatio < 0.15 && pinkRatio < 0.08 && greenRatio < 0.10 && meanB < 5.2) return 'Grey';
+  if (warmRatio >= 0.18 || pinkRatio >= 0.10 || meanB >= 6.0) return 'Warm';
+  if (meanL >= 66 && Math.abs(meanA) < 5 && meanB < 5.5) return 'White';
   if (meanL < 55 && meanB < 5.5) return 'Dark';
-  return 'Warm';
+  return neutralRatio >= 0.50 && meanB < 5.5 ? 'Grey' : 'Warm';
+}
+
+function isStrictColorCompatible(queryTone, slabTone, queryLab, slabSig) {
+  if (!queryTone || !slabTone) return true;
+  const sGreen = Number(slabSig?.greenRatio) || 0;
+  const sWarm = Number(slabSig?.warmRatio) || 0;
+  const sPink = Number(slabSig?.pinkRatio) || 0;
+  const sDark = Number(slabSig?.darkRatio) || 0;
+  const sWhite = Number(slabSig?.brightWhiteRatio) || 0;
+  const sB = Number(slabSig?.meanB) || 0;
+
+  if (queryTone === 'Green') {
+    return slabTone === 'Green' || sGreen >= 0.14;
+  }
+  if (queryTone === 'Grey') {
+    // Grey stone: ONLY grey or neutral white-grey / charcoal-grey — NEVER green, pink, or yellow/gold!
+    if (slabTone === 'Green' || slabTone === 'Warm') return false;
+    if (sGreen >= 0.10 || sPink >= 0.08 || sWarm >= 0.16 || sB >= 5.8) return false;
+    return slabTone === 'Grey' || slabTone === 'White' || slabTone === 'Dark';
+  }
+  if (queryTone === 'White') {
+    if (slabTone === 'Green' || slabTone === 'Dark' || slabTone === 'Warm') return false;
+    if (sGreen >= 0.10 || sPink >= 0.09 || sWarm >= 0.18 || sDark >= 0.35 || sB >= 6.0) return false;
+    return slabTone === 'White' || slabTone === 'Grey';
+  }
+  if (queryTone === 'Dark') {
+    if (slabTone === 'Green' || slabTone === 'White' || slabTone === 'Warm') return false;
+    if (sGreen >= 0.14 || sWhite >= 0.35 || sPink >= 0.10 || sWarm >= 0.20) return false;
+    return slabTone === 'Dark' || slabTone === 'Grey';
+  }
+  if (queryTone === 'Warm') {
+    if (slabTone === 'Green' || slabTone === 'Dark') return false;
+    if (sGreen >= 0.12 || sDark >= 0.45) return false;
+    return slabTone === 'Warm' || (slabTone === 'White' && sWarm >= 0.08);
+  }
+  return true;
 }
 
 function sparseHistIntersection(qh, sh) {
@@ -997,6 +1035,7 @@ export default async function handler(req, res) {
           combined,
           labScore: labCmp ? labCmp.score : null,
           labPenalty: labCmp ? labCmp.penalty : 0,
+          slabSig,
           toneMatch: effTone === recognizedTone,
           subTypeMatch,
           tax,
@@ -1006,7 +1045,14 @@ export default async function handler(req, res) {
       }
     }
 
-    const rankedLots = Array.from(bestByCode.values()).sort((a, b) => b.combined - a.combined);
+    const allRanked = Array.from(bestByCode.values()).sort((a, b) => b.combined - a.combined);
+
+    // HARD COLOR-FAMILY LOCK: green -> green, grey -> grey/neutral, white -> white, dark -> dark, warm -> warm
+    // (bypassed only for exact same-photo slab matches >= 0.945)
+    const colorLocked = allRanked.filter(
+      (item) => item.visualSim >= 0.945 || isStrictColorCompatible(recognizedTone, item.effTone, activeLab, item.slabSig)
+    );
+    const rankedLots = colorLocked.length >= 2 ? colorLocked : allRanked;
 
     // Refine Stage 2 recognized variety using Visual Prototype Confirmation from the top real slab match!
     // If top match has strong visual similarity (>= 0.80), report that real visually confirmed stone family;
