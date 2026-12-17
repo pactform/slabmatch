@@ -805,6 +805,12 @@ function detectStoneCandidates(img){
 
 function compactLabStats(sig){
   if(!sig)return null;
+  const h=[];
+  if(sig.hist&&sig.hist.length){
+    for(let i=0;i<sig.hist.length;i++){
+      if(sig.hist[i]>=0.004)h.push([i,Number(sig.hist[i].toFixed(3))]);
+    }
+  }
   return{
     meanL:Number(sig.meanL.toFixed(1)),
     meanA:Number(sig.meanA.toFixed(1)),
@@ -819,7 +825,8 @@ function compactLabStats(sig){
     strongRatio:Number(sig.strongRatio.toFixed(3)),
     horizRatio:Number(sig.horizRatio.toFixed(3)),
     lSpread:Number(sig.lSpread.toFixed(1)),
-    tones:sig.tones||[]
+    tones:sig.tones||[],
+    h
   };
 }
 

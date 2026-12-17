@@ -219,6 +219,23 @@ function inferToneFromLab(lab) {
   return 'Warm';
 }
 
+function sparseHistIntersection(qh, sh) {
+  if (!Array.isArray(qh) || !Array.isArray(sh) || !qh.length || !sh.length) return null;
+  const map = new Map();
+  for (let i = 0; i < qh.length; i++) {
+    const pair = qh[i];
+    if (Array.isArray(pair) && pair.length >= 2) map.set(pair[0], Number(pair[1]) || 0);
+  }
+  let inter = 0;
+  for (let i = 0; i < sh.length; i++) {
+    const pair = sh[i];
+    if (!Array.isArray(pair) || pair.length < 2) continue;
+    const qv = map.get(pair[0]);
+    if (qv) inter += Math.min(qv, Number(pair[1]) || 0);
+  }
+  return Math.max(0, Math.min(1, inter));
+}
+
 function compareLabSigs(q, s) {
   if (!q || !s || !Number.isFinite(Number(q.meanL)) || !Number.isFinite(Number(s.meanL))) {
     return null;
@@ -226,8 +243,8 @@ function compareLabSigs(q, s) {
   const dL = Math.abs(Number(q.meanL) - Number(s.meanL));
   const dA = Math.abs(Number(q.meanA) - Number(s.meanA));
   const dB = Math.abs(Number(q.meanB) - Number(s.meanB));
-  const dE = Math.hypot(dL * 0.85, dA * 2.4, dB * 2.0);
-  const colorProx = Math.exp(-dE / 24);
+  const dE = Math.hypot(dL * 0.85, dA * 2.4, dB * 2.1);
+  const colorProx = Math.exp(-dE / 22);
 
   const qNeutral = Number(q.neutralRatio) || 0;
   const sNeutral = Number(s.neutralRatio) || 0;
@@ -241,6 +258,7 @@ function compareLabSigs(q, s) {
   const sPink = Number(s.pinkRatio) || 0;
   const qWarm = Number(q.warmRatio) || 0;
   const sWarm = Number(s.warmRatio) || 0;
+  const qB = Number(q.meanB) || 0;
   const sB = Number(s.meanB) || 0;
 
   const ratioDiff =
@@ -253,7 +271,7 @@ function compareLabSigs(q, s) {
   const ratioProx = Math.max(0, 1 - ratioDiff);
 
   const lSpreadProx = (Number.isFinite(Number(q.lSpread)) && Number.isFinite(Number(s.lSpread)))
-    ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 48)
+    ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 46)
     : 0.7;
 
   const hasEdge = Number.isFinite(Number(q.edgeMean)) && Number.isFinite(Number(s.edgeMean));
@@ -263,32 +281,33 @@ function compareLabSigs(q, s) {
 
   const hasStrong = Number.isFinite(Number(q.strongRatio)) && Number.isFinite(Number(s.strongRatio));
   const strongProx = hasStrong
-    ? Math.max(0, 1 - Math.abs(Number(q.strongRatio) - Number(s.strongRatio)) / 0.38)
+    ? Math.max(0, 1 - Math.abs(Number(q.strongRatio) - Number(s.strongRatio)) / 0.36)
     : veinProx;
 
-  const score =
-    colorProx * 0.34 +
-    ratioProx * 0.32 +
-    veinProx * 0.13 +
-    strongProx * 0.12 +
-    lSpreadProx * 0.09;
+  const histInter = sparseHistIntersection(q.h, s.h);
+  const score = histInter !== null
+    ? (histInter * 0.30 + colorProx * 0.25 + ratioProx * 0.23 + veinProx * 0.10 + strongProx * 0.08 + lSpreadProx * 0.04)
+    : (colorProx * 0.34 + ratioProx * 0.32 + veinProx * 0.13 + strongProx * 0.12 + lSpreadProx * 0.09);
 
   // Hard perceptual guardrails when pixel color/veining evidence is unmistakable
   let penalty = 0;
-  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.16;
-  if (qGreen < 0.04 && sGreen > 0.35 && qNeutral > 0.55) penalty += 0.14;
-  if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.65) penalty += 0.18;
-  if (qDark > 0.65 && qWhite < 0.10 && sWhite > 0.55) penalty += 0.18;
+  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.18;
+  if (qGreen < 0.04 && sGreen > 0.32 && qNeutral > 0.55) penalty += 0.16;
+  if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.55) penalty += 0.18;
+  if (qDark > 0.55 && qWhite < 0.12 && sWhite > 0.48) penalty += 0.18;
+  // Cool / glacier blue stone must not match warm yellow/amber slabs
+  if (qB < -2.0 && sB > 4.5) penalty += 0.16;
+  if (qB > 6.0 && sB < -2.5) penalty += 0.14;
   // Pure neutral white/grey stone must not match warm gold/amber or pink/rose slabs
   if (qNeutral > 0.75 && qWarm < 0.06 && (sWarm > 0.22 || (sNeutral < 0.45 && sB > 6.5))) penalty += 0.20;
   else if (qNeutral > 0.80 && qWarm < 0.05 && (sWarm > 0.12 || sB > 5.5)) penalty += 0.10;
   if (qNeutral > 0.75 && qPink < 0.05 && sPink > 0.14) penalty += 0.16;
-  if (qWarm > 0.38 && sWarm < 0.04 && sNeutral > 0.85) penalty += 0.10;
+  if (qWarm > 0.38 && sWarm < 0.04 && sNeutral > 0.85) penalty += 0.12;
   // Bold veined stone should not match flat/nearly-veinless surfaces
   if (hasStrong && Number(q.strongRatio) > 0.28 && Number(s.strongRatio) < 0.08) penalty += 0.09;
-  if (dL > 42) penalty += 0.08;
+  if (dL > 38) penalty += 0.08;
 
-  return { score, penalty, dE };
+  return { score, penalty, dE, histInter };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -958,8 +977,8 @@ export default async function handler(req, res) {
         const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
       } else if (labCmp) {
-        // Interior / general photo: blend CLIP pattern (70%) + per-photo CIELAB color & veining (30%) - color/veining guardrails
-        combined = visualSim * 0.70 + labCmp.score * 0.30 + subTypeBonus + finishBonus - labCmp.penalty;
+        // Interior / general photo: blend CLIP structure (58%) + 125-bin CIELAB color/veining (42%) - hard color guardrails
+        combined = visualSim * 0.58 + labCmp.score * 0.42 + subTypeBonus + finishBonus - labCmp.penalty;
       } else {
         // Direct API call without clientLab: visual embedding dominates (97%) with gentle tone tiebreaker
         const toneTiebreak = effTone === recognizedTone
@@ -1034,16 +1053,21 @@ export default async function handler(req, res) {
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
 
-    // Strict relevance filter: never pad results with unrelated stones, and let genuinely matching
-    // slab faces from the same stone family come out cleanly (each slab face = 1 result)
+    // Strict relevance filter: never pad results with unrelated stones, and cap duplicate angles
+    // from the same folder at 3 unless exact match (>= 0.93) so users see the best matching slab faces
     const topCombined = rankedLots[0]?.combined || 0;
-    const minCombined = Math.max(0.64, topCombined - 0.11);
+    const minCombined = Math.max(0.60, topCombined - 0.11);
+    const albumCounts = new Map();
     const shortlisted = [];
     for (const item of rankedLots) {
-      // Reject slabs that triggered a hard perceptual color-family mismatch (e.g. warm/pink vs neutral white, green vs non-green)
+      // Reject slabs that triggered a hard perceptual color-family mismatch (e.g. warm/pink vs neutral white, green vs non-green, blue vs yellow)
       if (shortlisted.length >= 1 && (item.labPenalty || 0) >= 0.14) continue;
       // Reject weak / unrelated matches instead of forcing 8 cards
-      if (shortlisted.length >= 2 && (item.combined < minCombined || item.visualSim < 0.66)) continue;
+      if (shortlisted.length >= 2 && (item.combined < minCombined || item.visualSim < 0.64)) continue;
+      const albKey = String(item.code || '').replace(/-\d{2}$/, '');
+      const albCnt = albumCounts.get(albKey) || 0;
+      if (albCnt >= 3 && item.visualSim < 0.93) continue;
+      albumCounts.set(albKey, albCnt + 1);
       shortlisted.push(item);
       if (shortlisted.length >= 12) break;
     }
