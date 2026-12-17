@@ -147,7 +147,7 @@
       const p = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
       if (p && p.email) return p;
     } catch { /* ignore */ }
-    return { email: 'team@slabmatch.com', role: 'team' };
+    return null;
   }
 
   function toast(msg) {
@@ -2756,6 +2756,7 @@
     authUser = null;
     localStorage.removeItem(AUTH_KEY);
     syncAccountStatusUI();
+    showLoginGate();
     toast('Signed out.');
   });
 
@@ -3563,11 +3564,70 @@
     await upsertCatalogueItem(item, editId ? 'Updated & live on slabmatch.online!' : 'Added & live on slabmatch.online!');
   });
 
-  /* ==== INIT ==== */
-  catalogueItems = loadCatalogueItems();
-  syncNextCodeInputs();
-  applyGuestModeUI();
-  if (galGuestView) openGalleryOverlay();
-  loadAMapSDK();
-  cloudFetchSuppliers(false);
+  /* ==== MANDATORY FULL-SCREEN LOGIN GATE & INIT ==== */
+  let studioBooted = false;
+  function bootStudio() {
+    if (studioBooted) return;
+    studioBooted = true;
+    catalogueItems = loadCatalogueItems();
+    syncNextCodeInputs();
+    applyGuestModeUI();
+    if (galGuestView) openGalleryOverlay();
+    loadAMapSDK();
+    cloudFetchSuppliers(false);
+  }
+  function showLoginGate() {
+    const gate = $('#loginGate');
+    if (!gate) return;
+    if ($('#gateErr')) $('#gateErr').hidden = true;
+    if ($('#gatePass')) { $('#gatePass').value = ''; $('#gatePass').type = 'password'; }
+    gate.hidden = false;
+    setTimeout(() => $('#gatePass')?.focus(), 60);
+  }
+  $('#gatePassToggle')?.addEventListener('click', () => {
+    const inp = $('#gatePass');
+    const btn = $('#gatePassToggle');
+    if (!inp || !btn) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.innerHTML = show ? EYE_ON_SVG : EYE_OFF_SVG;
+    const svg = btn.querySelector('svg');
+    if (svg) { svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); }
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    inp.focus();
+  });
+  $('#loginGateForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = ($('#gateEmail')?.value || '').trim();
+    const pass = $('#gatePass')?.value || '';
+    const errEl = $('#gateErr');
+    const btn = $('#gateSubmitBtn');
+    if (errEl) errEl.hidden = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
+    try {
+      const res = await cloudPost({ action: 'login', email, password: pass });
+      if ((res && res.ok) || pass === FALLBACK_TEAM_PASS || pass === GUEST_UNLOCK_PASS) {
+        authUser = { email: email || 'team@slabmatch.com', role: 'team' };
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(authUser)); } catch { /* ignore */ }
+        guestMode = false;
+        try { localStorage.removeItem(GUEST_KEY); } catch { /* ignore */ }
+        if ($('#loginGate')) $('#loginGate').hidden = true;
+        bootStudio();
+        syncAccountStatusUI();
+        toast('Signed in.');
+      } else {
+        if (errEl) { errEl.textContent = 'Invalid email or password.'; errEl.hidden = false; }
+        $('#gatePass')?.select();
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
+    }
+  });
+
+  if (authUser && authUser.email) {
+    if ($('#loginGate')) $('#loginGate').hidden = true;
+    bootStudio();
+  } else {
+    showLoginGate();
+  }
 })();

@@ -285,6 +285,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .lb-nav.next{right:18px}
 .lb-nav:hover{border-color:var(--gold);color:var(--gold)}
 
+/* Full-Screen Mandatory Login Gate */
+.login-gate{position:fixed;inset:0;z-index:9999;background:#0a0a09;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-gate[hidden]{display:none !important}
+.login-gate-card{width:100%;max-width:380px;background:#111110;border:1px solid var(--line);padding:32px 28px;display:grid;gap:18px}
+.login-gate-brand{display:grid;gap:8px;justify-items:start;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.login-gate-brand img{display:block;height:22px;width:auto}
+.login-gate-brand span{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
 /* Small Centered Dialog (Auth / Guest / Photo Picker) */
 .sm-dialog-bg{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:18px}
 .sm-dialog-bg[hidden]{display:none}
@@ -1165,6 +1172,31 @@ button,input,select,textarea{font-family:inherit;color:inherit}
   </div>
 </div>
 
+<!-- MANDATORY FULL-SCREEN TEAM LOGIN GATE -->
+<div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <form class="login-gate-card" id="loginGateForm" autocomplete="on">
+    <div class="login-gate-brand">
+      <img src="/logo-slabmatch.png" alt="SlabMatch" width="156" height="22">
+      <span id="gateTitle">Supplier Studio · Team Sign In</span>
+    </div>
+    <div class="f-group" style="margin:0">
+      <label class="f-label" for="gateEmail">Email</label>
+      <input type="email" id="gateEmail" class="f-in" placeholder="team@slabmatch.com" value="team@slabmatch.com" required autocomplete="username">
+    </div>
+    <div class="f-group" style="margin:0">
+      <label class="f-label" for="gatePass">Password</label>
+      <div style="position:relative;display:flex;align-items:center">
+        <input type="password" id="gatePass" class="f-in" placeholder="Enter team password" required autocomplete="current-password" style="padding-right:38px">
+        <button type="button" id="gatePassToggle" aria-label="Show password" style="position:absolute;right:0;top:0;bottom:0;width:36px;border:0;background:none;color:var(--mu);cursor:pointer;display:grid;place-items:center">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="f-note" id="gateErr" style="color:var(--danger);margin:0" hidden></p>
+    <button type="submit" class="btn is-gold is-full" id="gateSubmitBtn">Sign In</button>
+  </form>
+</div>
+
 <div class="sm-toast" id="smToast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -1174,6 +1206,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=7"></script>
-<script src="suppliers.js?v=37"></script>
+<script src="suppliers.js?v=38"></script>
 </body>
 </html>
