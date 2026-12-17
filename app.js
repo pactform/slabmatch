@@ -1457,7 +1457,7 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   if(!el)return;
   const icons={
     focus:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H2v3M11 2h3v3M5 14H2v-3M11 14h3v-3"/><circle cx="8" cy="8" r="2"/></svg>',
-    stone:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 2 14 6 8 14 2 6 8 2"/><line x1="2" y1="6" x2="14" y2="6"/></svg>',
+    stone:'<svg viewBox="0 0 18 18" fill="none"><path d="M2 4.5h4.5l1.5 1.5v10H2V4.5Z" fill="#e6e2da"/><path d="M11.5 2H16v12h-6V3.5L11.5 2Z" fill="currentColor"/><path d="M2.2 5.2c1.2 2.4 2.8 3 5.6 4.2M2 10.2c2.1 1 3.8.6 6-.6M2 13.4c1.9.3 3.6 1.2 5.8 1.4M10.2 5.4c1.6-.4 2.8-1.4 3.6-3.2M10 8.8c2.2 1.2 4.1.6 6-1.2M10 12.2c2.1-1.1 3.8-1 6-2" stroke="#0b0b0b" stroke-width="1.2" stroke-linecap="round"/></svg>',
     match:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>',
     stock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><polyline points="5.5 8.2 7.2 10 10.8 6.2"/></svg>'
   };
