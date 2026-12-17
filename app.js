@@ -1455,17 +1455,23 @@ async function runAutoMatch(){
 function renderPipelineStrip(meta,isLoading,activeStage){
   const el=$('#resPipeline');
   if(!el)return;
+  const icons={
+    focus:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H2v3M11 2h3v3M5 14H2v-3M11 14h3v-3"/><circle cx="8" cy="8" r="2"/></svg>',
+    stone:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="8 2 14 6 8 14 2 6 8 2"/><line x1="2" y1="6" x2="14" y2="6"/></svg>',
+    match:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>',
+    stock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><polyline points="5.5 8.2 7.2 10 10.8 6.2"/></svg>'
+  };
   if(isLoading){
     const steps=[
-      {n:'01',k:'Stone Focus',v:'Locating natural stone in photo…'},
-      {n:'02',k:'Stone Recognition',v:'Identifying type, tone & veining…'},
-      {n:'03',k:'Inventory Match',v:'Comparing SlabMatch catalogue…'},
-      {n:'04',k:'Availability',v:'Checking live stock status…'}
+      {n:'01',k:'Focus',kf:'Stone Focus',ico:icons.focus,v:'Locating natural stone…'},
+      {n:'02',k:'Stone',kf:'Stone Recognition',ico:icons.stone,v:'Identifying type & tone…'},
+      {n:'03',k:'Match',kf:'Inventory Match',ico:icons.match,v:'Comparing catalogue…'},
+      {n:'04',k:'Stock',kf:'Availability',ico:icons.stock,v:'Checking live stock…'}
     ];
     el.innerHTML=steps.map((st,i)=>{
       const idx=i+1;
       const cls=idx<activeStage?'is-done':(idx===activeStage?'is-active':'');
-      return`<div class="res-pipe-step ${cls}"><div class="res-pipe-head"><span>${st.n}</span><b>${st.k}</b></div><p>${st.v}</p></div>`;
+      return`<div class="res-pipe-step ${cls}"><div class="res-pipe-head"><i class="res-pipe-ico" aria-hidden="true">${st.ico}</i><span class="res-pipe-num">${st.n}</span><b data-short="${st.k}">${st.kf}</b></div><p class="res-pipe-main">${st.v}</p></div>`;
     }).join('');
     return;
   }
@@ -1475,34 +1481,34 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   const s3=meta.stage3||{};
   const s4=meta.stage4||{};
 
-  const st1Main=s1.hasStone===false?'No natural stone detected':(s1.surfaceContext||s1.regionLabel||'Natural stone isolated');
+  const st1Main=s1.hasStone===false?'No stone detected':(s1.surfaceContext||s1.regionLabel||'Stone isolated');
   const st1Sub=s1.hasStone===false?'Adjust frame onto the stone surface':(s1.regionLabel||'Isolated from background');
 
-  const st2Main=s2?`${s2.stoneType}${s2.recognizedVariety&&s2.recognizedVariety!==s2.stoneType?` · ${s2.recognizedVariety}`:''}`:'Skipped';
-  const st2Sub=s2?`${s2.toneFamily} tone · ${s2.veiningStyle||'Natural veining'}`:'Awaiting clear stone photo';
+  const st2Main=s2?`${s2.recognizedVariety||s2.stoneType}`:'Skipped';
+  const st2Sub=s2?`${s2.stoneType} · ${s2.toneFamily} tone · ${s2.veiningStyle||'Natural veining'}`:'Awaiting clear stone photo';
 
   const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal,albumLocation:S.matches[0].albumLocation}:null);
   const st3Main=s1.hasStone===false
     ?'0 matches'
     :(topM&&(topM.slabCode||topM.code)
-        ?((topM.matchedTotal||1)>1?`${topM.code} · Slab #${topM.matchedIndex||1} of ${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
-        :`${s3.candidateCount||0} closest slab${(s3.candidateCount||0)===1?'':'s'}`);
+        ?((topM.matchedTotal||1)>1?`${topM.code} · #${topM.matchedIndex||1}/${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
+        :`${s3.candidateCount||0} match${(s3.candidateCount||0)===1?'':'es'}`);
   const st3Sub=s1.hasStone===false
     ?'Refine stone area to match'
     :(topM&&topM.albumName
-        ?`${topM.albumName} · ${s3.scannedPhotos||1326} slabs scanned`
+        ?`${topM.albumName} · ${s3.scannedPhotos||1257} slabs scanned`
         :(s3.scannedPhotos?`Checked ${s3.scannedPhotos} slabs`:'Ranked by type, tone & veining'));
 
-  const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} available in stock`:'Sourcing on request');
+  const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} in stock`:'On request');
   const st4Sub=s1.hasStone===false?'—':(s4.unavailableCount>0?`${s4.unavailableCount} matched lot${s4.unavailableCount===1?'':'s'} unavailable`:(s4.checkedLive?'Live inventory verified':'Catalogue stock verified'));
 
   const items=[
-    {n:'01',k:'Stone Focus',m:st1Main,s:st1Sub,warn:s1.hasStone===false},
-    {n:'02',k:'Stone Recognized',m:st2Main,s:st2Sub,warn:s1.hasStone===false},
-    {n:'03',k:'Inventory Match',m:st3Main,s:st3Sub,warn:false},
-    {n:'04',k:'Availability',m:st4Main,s:st4Sub,warn:s1.hasStone!==false&&s4.availableCount===0}
+    {n:'01',k:'Focus',kf:'Stone Focus',ico:icons.focus,m:st1Main,s:st1Sub,warn:s1.hasStone===false},
+    {n:'02',k:'Stone',kf:'Stone Recognized',ico:icons.stone,m:st2Main,s:st2Sub,warn:s1.hasStone===false},
+    {n:'03',k:'Match',kf:'Inventory Match',ico:icons.match,m:st3Main,s:st3Sub,warn:false},
+    {n:'04',k:'Stock',kf:'Availability',ico:icons.stock,m:st4Main,s:st4Sub,warn:s1.hasStone!==false&&s4.availableCount===0}
   ];
-  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><div class="res-pipe-head"><span>${it.n}</span><b>${it.k}</b></div><p class="res-pipe-main">${esc(it.m)}</p><p class="res-pipe-sub">${esc(it.s)}</p></div>`).join('');
+  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><div class="res-pipe-head"><i class="res-pipe-ico" aria-hidden="true">${it.ico}</i><span class="res-pipe-num">${it.n}</span><b data-short="${it.k}">${it.kf}</b></div><p class="res-pipe-main">${esc(it.m)}</p><p class="res-pipe-sub">${esc(it.s)}</p></div>`).join('');
 }
 
 /* results: 4-stage readout + catalogue-style stone slab cards with live availability + selection toggle */
