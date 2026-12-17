@@ -104,33 +104,54 @@ const cloudCatalogueReady=(async function loadCloudCatalogue(){
         try{meta=JSON.parse(r.products);}catch{}
       }
       const code=String(r.code||'').trim();
-      const idxAll=code?allProducts.findIndex(p=>p.c===code):-1;
-      const idxExtra=code?extraCatalogue.findIndex(p=>p.c===code):-1;
+      const matchedIdxs=[];
+      if(code){
+        allProducts.forEach((p,idx)=>{if(p.c===code||p.album===code)matchedIdxs.push(idx);});
+      }
       if(r.hidden){
-        if(idxAll!==-1){allProducts.splice(idxAll,1);changed++;}
-        if(idxExtra!==-1)extraCatalogue.splice(idxExtra,1);
+        if(matchedIdxs.length){
+          for(let i=matchedIdxs.length-1;i>=0;i--)allProducts.splice(matchedIdxs[i],1);
+          for(let i=extraCatalogue.length-1;i>=0;i--){if(extraCatalogue[i].c===code||extraCatalogue[i].album===code)extraCatalogue.splice(i,1);}
+          changed++;
+        }
         return;
       }
       const photos=Array.isArray(r.photos)?r.photos.filter(Boolean).map(assetUrl):[];
-      if(!photos.length&&idxAll===-1)return;
-      const item={
-        c:code||('SM-'+String(allProducts.length+1)),
-        n:String(r.name||code).trim(),
-        k:String(meta.k||'Marble'),
-        tone:String(meta.tone||'White'),
-        w:Number(meta.w)||300,
-        h:Number(meta.h)||180,
-        available:meta.available!==false,
-        supplier:String(meta.supplier||'').trim(),
-        supplierVisible:Boolean(meta.supplierVisible===true),
-        img:photos[0]||(idxAll!==-1?allProducts[idxAll].img:''),
-        imgs:photos.length?photos:(idxAll!==-1?allProducts[idxAll].imgs:[])
-      };
-      if(idxAll!==-1){
-        allProducts[idxAll]={...allProducts[idxAll],...item};
-        if(idxExtra!==-1)extraCatalogue[idxExtra]={...extraCatalogue[idxExtra],...item};
+      if(!photos.length&&!matchedIdxs.length)return;
+      const availFlag=meta.available!==false;
+      if(matchedIdxs.length){
+        matchedIdxs.forEach(idx=>{
+          const cur=allProducts[idx];
+          allProducts[idx]={
+            ...cur,
+            k:String(meta.k||cur.k||'Marble'),
+            w:Number(meta.w)||cur.w||300,
+            h:Number(meta.h)||cur.h||180,
+            available:availFlag,
+            supplier:String(meta.supplier||'').trim(),
+            supplierVisible:Boolean(meta.supplierVisible===true)
+          };
+        });
+        extraCatalogue.forEach((cur,idx)=>{
+          if(cur.c===code||cur.album===code){
+            extraCatalogue[idx]={...cur,k:String(meta.k||cur.k||'Marble'),w:Number(meta.w)||cur.w||300,h:Number(meta.h)||cur.h||180,available:availFlag};
+          }
+        });
         changed++;
       }else{
+        const item={
+          c:code||('SM-'+String(allProducts.length+1)),
+          n:String(r.name||code).trim(),
+          k:String(meta.k||'Marble'),
+          tone:String(meta.tone||'White'),
+          w:Number(meta.w)||300,
+          h:Number(meta.h)||180,
+          available:availFlag,
+          supplier:String(meta.supplier||'').trim(),
+          supplierVisible:Boolean(meta.supplierVisible===true),
+          img:photos[0]||'',
+          imgs:photos.length?[photos[0]]:[]
+        };
         extraCatalogue.unshift(item);
         allProducts.unshift(item);
         changed++;
@@ -158,7 +179,7 @@ function resolveProductByCode(code){
   return base?getSlabVariant(base,parseInt(m[2],10)-1):null;
 }
 const homeFeaturedCodes=['SM-01','SM-02','SM-06','SM-07','SM-08','SM-10','SM-13','SM-16','SM-19','SM-32','SM-33','SM-34','SM-35','SM-50'];
-const homeCatalogue=homeFeaturedCodes.map(c=>extraCatalogue.find(x=>x.c===c)).filter(Boolean);
+const homeCatalogue=homeFeaturedCodes.map(c=>extraCatalogue.find(x=>x.c===c||x.c===`${c}-01`)).filter(Boolean);
 const homeProducts=homeCatalogue.map(s=>({...s,meta:`${s.c} · ${s.w} × ${s.h} cm`,foot:s.k}));
 const tops=[['Calacatta White','white','Rectangle','1400 × 800','260'],['Carrara White','carr','Rectangle','1200 × 600','150'],['Calacatta Gold','cal','Round','Ø900','320'],['Nero Marquina','nero','Rectangle','1600 × 900','180'],['Travertine','trav','Square','1200 × 1200','140']];
 const bases=[['Black Double Pedestal','Powder-coated steel · Up to 1600 × 900 mm','140','b1'],['Black X-Frame','Powder-coated steel · Up to 1800 × 950 mm','160','b2'],['Brass Twin Pedestal','Brushed brass steel · Rectangle or Ø900 tops','220','b3'],['Oak Trestle','Solid oak, matte finish · Up to 1600 × 900 mm','190','b4']];
@@ -570,6 +591,7 @@ function inferClientSlabTaxonomy(slab){
   const enName=String(slab?.n||'').split('|')[0].trim();
   const lower=enName.toLowerCase();
   const familyKey=enName
+    .replace(/\s*#\d+\s*$/,'')
     .replace(/\s*[-–]\s*(unfinished|rough|narrow|small|joined).*$/i,'')
     .replace(/\s*\((rough|unfinished|leathered|joined)[^)]*\)/gi,'')
     .replace(/\s+\d+\s*$/,'')
@@ -1462,14 +1484,14 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal,albumLocation:S.matches[0].albumLocation}:null);
   const st3Main=s1.hasStone===false
     ?'0 matches'
-    :(topM&&topM.code
-        ?`${topM.code} · Slab #${topM.matchedIndex||1} of ${topM.matchedTotal||1}`
-        :`${s3.candidateCount||0} closest slab lot${(s3.candidateCount||0)===1?'':'s'}`);
+    :(topM&&(topM.slabCode||topM.code)
+        ?((topM.matchedTotal||1)>1?`${topM.code} · Slab #${topM.matchedIndex||1} of ${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
+        :`${s3.candidateCount||0} closest slab${(s3.candidateCount||0)===1?'':'s'}`);
   const st3Sub=s1.hasStone===false
     ?'Refine stone area to match'
     :(topM&&topM.albumName
-        ?`${topM.albumName} · ${s3.scannedPhotos||1326} photos scanned`
-        :(s3.scannedAlbums?`Checked ${s3.scannedAlbums} albums${s3.scannedPhotos?` (${s3.scannedPhotos} photos)`:''}`:'Ranked by type, tone & veining'));
+        ?`${topM.albumName} · ${s3.scannedPhotos||1326} slabs scanned`
+        :(s3.scannedPhotos?`Checked ${s3.scannedPhotos} slabs`:'Ranked by type, tone & veining'));
 
   const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} available in stock`:'Sourcing on request');
   const st4Sub=s1.hasStone===false?'—':(s4.unavailableCount>0?`${s4.unavailableCount} matched lot${s4.unavailableCount===1?'':'s'} unavailable`:(s4.checkedLive?'Live inventory verified':'Catalogue stock verified'));
@@ -1543,7 +1565,9 @@ function renderRes(){
   if(kEl)kEl.textContent=s2?`${meta.engine} · ${s2.stoneType}`:`Auto-matched via ${meta.engine}`;
   if(titleEl){
     const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
-    const topLoc=topHit&&topHit.albumCode?` · Best match: ${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal||1}`:'';
+    const topLoc=topHit&&(topHit.slabCode||topHit.albumCode)
+      ?((topHit.matchedTotal||1)>1?` · Best match: ${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal}`:` · Best match: ${topHit.slabCode||topHit.albumCode}`)
+      :'';
     titleEl.innerHTML=`${esc(recLabel)} <span class="res-ref-dot" aria-hidden="true">·</span> <span>${availCount} available in stock${esc(topLoc)}</span>`;
   }
   if(tonesEl){
@@ -1572,9 +1596,10 @@ function renderRes(){
     const albumCode=item.albumCode||s.baseCode||s.c;
     const childIdx=item.matchedIndex||s.variantIdx||1;
     const childTotal=item.matchedTotal||s.variantTotal||(Array.isArray(s.imgs)?s.imgs.length:1);
-    const topMeta=`Album ${albumCode} · Slab #${childIdx} of ${childTotal} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
-    const subMeta=`${s.k} · ${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (Album ${albumCode}, Slab #${childIdx} of ${childTotal})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const locMeta=childTotal>1?`Album ${albumCode} · Slab #${childIdx} of ${childTotal}`:`${s.k} · ${s.c}`;
+    const topMeta=`${locMeta} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
+    const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
+    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${s.c})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
 
   const n=S.sel.length;
@@ -1602,8 +1627,11 @@ $('#resGrid').addEventListener('click',e=>{
 });
 $('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material first');S.cur=S.sel[0];go('inquiry')};
 
-/* inventory: vertical scroll-down product card grid + responsive filter panel */
+/* inventory: vertical scroll-down product card grid + responsive filter panel (progressive chunking for 1,300+ standalone slabs) */
 const invFilter={avail:'all',type:'all',tone:'all',origin:'all',size:'all'};
+const INV_PAGE_SIZE=48;
+let invVisibleCount=INV_PAGE_SIZE;
+let invLastFilterKey='';
 function getTone(s){
   if(s&&s.tone)return s.tone;
   if(s.t==='cal'||s.t==='white'||s.t==='carr')return'White';
@@ -1612,8 +1640,13 @@ function getTone(s){
   if(s.t==='verde')return'Green';
   return'Warm';
 }
-function renderInv(){
+function renderInv(keepCount){
   const q=$('#q').value.trim().toLowerCase();
+  const filterKey=`${q}|${invFilter.avail}|${invFilter.type}|${invFilter.tone}|${invFilter.origin}|${invFilter.size}`;
+  if(!keepCount&&filterKey!==invLastFilterKey){
+    invVisibleCount=INV_PAGE_SIZE;
+    invLastFilterKey=filterKey;
+  }
   const l=allProducts.filter(s=>{
     if(q&&!(s.n+s.c+s.k+(s.origin||'')).toLowerCase().includes(q))return false;
     if(invFilter.avail==='available'&&s.available===false)return false;
@@ -1632,19 +1665,25 @@ function renderInv(){
   const fBtn=$('#catFilterBtn'),fCount=$('#catFilterCount'),rCount=$('#catResultCount'),rBtn=$('#catFilterReset');
   if(fBtn)fBtn.classList.toggle('has-active',activeCount>0);
   if(fCount){fCount.hidden=activeCount===0;fCount.textContent=`(${activeCount})`}
-  if(rCount)rCount.textContent=`Showing ${l.length} of ${allProducts.length} slabs`;
+  const shown=l.slice(0,invVisibleCount);
+  if(rCount)rCount.textContent=l.length>shown.length?`Showing ${shown.length} of ${l.length} slabs`:`Showing ${l.length} of ${allProducts.length} slabs`;
   if(rBtn)rBtn.hidden=activeCount===0&&!q;
   const grid=$('#invGrid');
   if(!l.length){
     grid.innerHTML='<div style="padding:28px 0;grid-column:1/-1"><p class="mu">No stones match your filters.</p><button type="button" class="lnk sm mt2" id="catEmptyReset">Reset filters →</button></div>';
     return;
   }
-  grid.innerHTML=l.map(s=>{
+  const cardsHtml=shown.map(s=>{
     const topMeta=s.origin?`${s.k} · ${s.origin}`:`${s.k} · ${s.c}`;
     const photoMeta=(s.imgs&&s.imgs.length>1)?` · ${s.imgs.length} photos`:'';
     const subMeta=`${s.w} × ${s.h} cm · 20 mm${s.price?` · ${s.price}`:''}${photoMeta}`;
     return`<article class="cat-card" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
   }).join('');
+  const rem=l.length-shown.length;
+  const moreHtml=rem>0?`<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 8px"><button type="button" class="btn o" id="invLoadMore">Load more slabs (${rem} remaining)</button></div>`:'';
+  grid.innerHTML=cardsHtml+moreHtml;
+  const moreBtn=$('#invLoadMore');
+  if(moreBtn)moreBtn.onclick=()=>{invVisibleCount+=INV_PAGE_SIZE;renderInv(true);};
   requestAnimationFrame(updatePageCues);
 }
 function getHomeSectionTops(){

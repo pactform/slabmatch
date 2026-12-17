@@ -129,6 +129,7 @@ function inferSlabTaxonomy(code, name, staticItem, slabSig) {
   const enName = String(name || '').split('|')[0].trim();
   const lower = enName.toLowerCase();
   const familyName = enName
+    .replace(/\s*#\d+\s*$/, '')
     .replace(/\s*[-–]\s*(unfinished|rough|narrow|small|joined).*$/i, '')
     .replace(/\s*\((rough|unfinished|leathered|joined)[^)]*\)/gi, '')
     .replace(/\s+\d+\s*$/, '')
@@ -764,7 +765,7 @@ export default async function handler(req, res) {
       // so interior room photos never bypass stone isolation just because SM-14 also contains room scenes)
       let maxCatalogSim = 0;
       for (const slab of embData.slabs) {
-        if (!slab || slab.c === 'SM-14' || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
+        if (!slab || slab.c === 'SM-14' || String(slab.c).startsWith('SM-14-') || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
         const s = dotVec(vec, slab.v, dims);
         if (s > maxCatalogSim) maxCatalogSim = s;
       }
@@ -921,10 +922,11 @@ export default async function handler(req, res) {
       scannedPhotos++;
 
       const code = String(slab.c);
-      const liveOverride = liveAvail.map.get(code);
+      const staticItem = staticCatalog.get(code);
+      const albumBase = staticItem?.album || code.replace(/-\d{2}$/, '');
+      const liveOverride = liveAvail.map.get(code) || liveAvail.map.get(albumBase);
       if (liveOverride?.hidden) continue;
 
-      const staticItem = staticCatalog.get(code);
       const photoImgNorm = String(slab.img || '').replace(/^\/+/, '');
       const primaryImgNorm = String(staticItem?.img || slab.img || '').replace(/^\/+/, '');
       const slabSig = slabSigs.get(photoImgNorm) || slabSigs.get(primaryImgNorm) || null;
@@ -943,7 +945,7 @@ export default async function handler(req, res) {
       const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.008 : (isQueryRawSlab && tax.isRough ? 0.005 : 0);
 
       let combined;
-      if (visualSim >= 0.945 && code !== 'SM-14') {
+      if (visualSim >= 0.945 && code !== 'SM-14' && !code.startsWith('SM-14-')) {
         // Exact / near-exact slab photo match: let real CLIP visual similarity dominate cleanly
         const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
@@ -1055,10 +1057,10 @@ export default async function handler(req, res) {
         const numMatch = /(\d+)\.[a-z0-9]+$/i.exec(normImg);
         matchedIndex = numMatch ? Math.max(1, Math.min(photoCount, parseInt(numMatch[1], 10))) : 1;
       }
-      const slabCode = photoCount > 1
-        ? `${item.code}-${String(matchedIndex).padStart(2, '0')}`
-        : item.code;
-      const albumLocation = `Album ${item.code} · Slab #${matchedIndex} of ${photoCount}`;
+      const slabCode = item.code;
+      const albumLocation = photoCount > 1
+        ? `Album ${item.code} · Slab #${matchedIndex} of ${photoCount}`
+        : `${item.code} · ${item.tax.enName}`;
 
       const score = Math.round(Math.max(60, Math.min(99, 55 + item.combined * 46)));
       const toneLower = item.effTone.toLowerCase();
