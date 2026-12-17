@@ -701,11 +701,13 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .rev-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid var(--line)}
 .rev-head h1{font-size:clamp(30px,4.2vw,44px);font-weight:500;letter-spacing:-.02em;line-height:1.1;margin:0;text-wrap:balance}
 .rev-head .lead{margin:0;font-size:14px;max-width:340px;line-height:1.55}
-.rev-steps{list-style:none;margin:0 0 32px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
-.rev-steps li{position:relative;display:flex;align-items:center;gap:10px;padding:15px 0;font-size:12.5px;font-weight:500;color:var(--mu)}
+.rev-steps{list-style:none;margin:0 0 32px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-bottom:1px solid var(--line)}
+.rev-steps li{position:relative;display:flex;align-items:center;gap:8px;padding:13px 0;font-size:12.5px;font-weight:500;color:var(--mu);white-space:nowrap}
 .rev-steps li span{font-size:11px;font-weight:600;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#5a5751}
+.rev-step-ico{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:none;color:#6c6860;font-style:normal}
+.rev-step-ico svg{width:14px;height:14px;display:block}
 .rev-steps li.is-on{color:var(--tx)}
-.rev-steps li.is-on span{color:var(--gold)}
+.rev-steps li.is-on span,.rev-steps li.is-on .rev-step-ico{color:var(--gold)}
 .rev-steps li.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--gold)}
 .rev-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr);gap:44px;align-items:start}
 .rev-stage{min-width:0}
@@ -1813,4 +1815,4 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
   #results .res-pipe-main{font-size:12px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #results .res-pipe-sub{display:none}
 }
-@media (max-width:519px){#invGrid.cat-grid-v{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media (max-width:519px){#invGrid.cat-grid-v{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rev-steps{gap:10px}.rev-steps li{justify-content:center;gap:6px;padding:10px 0;font-size:11.5px}.rev-steps li span{display:none}}
