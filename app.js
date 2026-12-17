@@ -1629,7 +1629,7 @@ $('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material firs
 
 /* inventory: vertical scroll-down product card grid + responsive filter panel (progressive chunking for 1,300+ standalone slabs) */
 const invFilter={avail:'all',type:'all',tone:'all',origin:'all',size:'all'};
-const INV_PAGE_SIZE=48;
+const INV_PAGE_SIZE=60;
 let invVisibleCount=INV_PAGE_SIZE;
 let invLastFilterKey='';
 function getTone(s){
