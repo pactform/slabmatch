@@ -3,6 +3,13 @@ import path from 'node:path';
 
 const LIVE_CATALOG_URL = 'https://designvault.org/slabmatch-api/api.php';
 const LIVE_CACHE_TTL_MS = 60_000;
+// Non-slab showroom installation/furniture albums (installed feature walls & island cabinets)
+// Excluded from Visual Slab Matcher so counter/room photos never pull in unrelated cabinet displays
+const NON_SLAB_DISPLAY_ALBUMS = new Set(['SM-14', 'SM-97', 'SM-124']);
+function isNonSlabDisplayCode(code) {
+  const base = String(code || '').replace(/-\d{2}$/, '');
+  return NON_SLAB_DISPLAY_ALBUMS.has(base);
+}
 
 let cachedEmb = null;
 let cachedCatalogMap = null;
@@ -761,11 +768,10 @@ export default async function handler(req, res) {
       const avgNeg = negSims.reduce((a, b) => a + b, 0) / negSims.length;
       const margin = (maxPos - maxNeg) * 0.70 + (avgPos - avgNeg) * 0.30;
 
-      // Check direct catalogue visual match strength for this candidate (ignore room-scene Feature Wall SM-14
-      // so interior room photos never bypass stone isolation just because SM-14 also contains room scenes)
+      // Check direct catalogue visual match strength for this candidate (skip non-slab display albums)
       let maxCatalogSim = 0;
       for (const slab of embData.slabs) {
-        if (!slab || slab.c === 'SM-14' || String(slab.c).startsWith('SM-14-') || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
+        if (!slab || isNonSlabDisplayCode(slab.c) || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
         const s = dotVec(vec, slab.v, dims);
         if (s > maxCatalogSim) maxCatalogSim = s;
       }
@@ -919,9 +925,11 @@ export default async function handler(req, res) {
 
     for (const slab of embData.slabs) {
       if (!slab || !slab.c || !Array.isArray(slab.v) || slab.v.length !== dims) continue;
+      const code = String(slab.c);
+      // Skip non-slab furniture/installation display albums (cabinets, kitchen islands, room feature walls)
+      if (isNonSlabDisplayCode(code)) continue;
       scannedPhotos++;
 
-      const code = String(slab.c);
       const staticItem = staticCatalog.get(code);
       const albumBase = staticItem?.album || code.replace(/-\d{2}$/, '');
       const liveOverride = liveAvail.map.get(code) || liveAvail.map.get(albumBase);
@@ -945,7 +953,7 @@ export default async function handler(req, res) {
       const finishBonus = !isQueryRawSlab && !tax.isRough ? 0.008 : (isQueryRawSlab && tax.isRough ? 0.005 : 0);
 
       let combined;
-      if (visualSim >= 0.945 && code !== 'SM-14' && !code.startsWith('SM-14-')) {
+      if (visualSim >= 0.945) {
         // Exact / near-exact slab photo match: let real CLIP visual similarity dominate cleanly
         const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
@@ -969,6 +977,7 @@ export default async function handler(req, res) {
           visualSim,
           combined,
           labScore: labCmp ? labCmp.score : null,
+          labPenalty: labCmp ? labCmp.penalty : 0,
           toneMatch: effTone === recognizedTone,
           subTypeMatch,
           tax,
@@ -1025,15 +1034,16 @@ export default async function handler(req, res) {
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
 
-    // Keep top 4 strictly by visual rank (never drop an exact album match!), then diversify remaining slots
-    const familyCounts = new Map();
+    // Strict relevance filter: never pad results with unrelated stones, and let genuinely matching
+    // slab faces from the same stone family come out cleanly (each slab face = 1 result)
+    const topCombined = rankedLots[0]?.combined || 0;
+    const minCombined = Math.max(0.64, topCombined - 0.11);
     const shortlisted = [];
     for (const item of rankedLots) {
-      const fk = item.tax.familyKey || item.code;
-      const cnt = familyCounts.get(fk) || 0;
-      const maxPerFamily = shortlisted.length < 4 ? 4 : 3;
-      if (cnt >= maxPerFamily) continue;
-      familyCounts.set(fk, cnt + 1);
+      // Reject slabs that triggered a hard perceptual color-family mismatch (e.g. warm/pink vs neutral white, green vs non-green)
+      if (shortlisted.length >= 1 && (item.labPenalty || 0) >= 0.14) continue;
+      // Reject weak / unrelated matches instead of forcing 8 cards
+      if (shortlisted.length >= 2 && (item.combined < minCombined || item.visualSim < 0.66)) continue;
       shortlisted.push(item);
       if (shortlisted.length >= 12) break;
     }

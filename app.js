@@ -572,10 +572,13 @@ const SLAB_IMG_MAP={
 const slabSigCache=new Map();
 
 function getMatchInventory(){
+  const nonSlabDisplays=new Set(['SM-14','SM-97','SM-124']);
   const pool=allProducts.length?allProducts:(extraCatalogue.length?extraCatalogue:slabs);
   const seen=new Set();
   return pool.filter(s=>{
     if(!s)return false;
+    const baseCode=s.album||String(s.c||'').replace(/-\d{2}$/,'');
+    if(nonSlabDisplays.has(baseCode))return false;
     const key=s.c||`${s.t}:${(s.n||'').toLowerCase()}`;
     if(seen.has(key))return false;
     seen.add(key);
@@ -1393,14 +1396,11 @@ async function runAutoMatch(){
     if(runId!==S.matchRunId)return;
 
     const scored=results.filter(Boolean).sort((a,b)=>b.raw-a.raw);
-    const famCounts=new Map();
+    const topRaw=scored[0]?.raw||0;
+    const minRaw=Math.max(0.45,topRaw-0.14);
     const shortlisted=[];
     for(const item of scored){
-      const fk=inferClientSlabTaxonomy(item.slab).familyKey||item.slab.c;
-      const cnt=famCounts.get(fk)||0;
-      const maxPerFamily=shortlisted.length<4?4:3;
-      if(cnt>=maxPerFamily)continue;
-      famCounts.set(fk,cnt+1);
+      if(shortlisted.length>=2&&item.raw<minRaw)continue;
       shortlisted.push(item);
       if(shortlisted.length>=12)break;
     }
