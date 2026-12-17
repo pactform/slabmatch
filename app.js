@@ -2203,7 +2203,7 @@ function updateContactLinks(view,forceRecalcArea=false){
     const areaLine=areaText?`\nEstimated slab area: ${areaText}.`:'';
     message=`Hello SlabMatch, I would like to ${sample?'request stone samples':'inquire about natural stone slabs'} for my project.\nSelected material: Not yet selected (please recommend options)\nEstimated quantity: ${quantity} slab${quantity>1?'s':''}${areaLine}${noteLine}\nPlease share ${sample?'sample and courier options':'available options, pricing, and lead time'}.`;
   }
-  section.querySelector('[data-contact-wa]').href='https://wa.me/?text='+encodeURIComponent(message);
+  section.querySelector('[data-contact-wa]').href='https://wa.me/8613660311316?text='+encodeURIComponent(message);
   section.querySelector('[data-contact-email]').href='mailto:hello@slabmatch.com?subject='+encodeURIComponent(sample?'Sample request':'Project inquiry')+'&body='+encodeURIComponent(message);
 }
 document.addEventListener('input',event=>{
