@@ -470,7 +470,7 @@ function setPhoto(url,name){
     revImg.src=url||'/kitchen.jpg';
     if(revImg.complete&&revImg.naturalWidth)autoFrameStone(revImg);
   }
-  $('#revName').textContent=name;go('review');
+  if($('#revName'))$('#revName').textContent=name;go('review');
 }
 
 /* Interactive architectural drag & 4-corner resize on #revLens */
