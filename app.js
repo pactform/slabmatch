@@ -590,6 +590,25 @@ function getMatchLibrary(){
   return getMatchInventory().filter(s=>s.available!==false);
 }
 
+/* Inventory stats: always derived from live data (no hardcoded totals). Slabs = purchasable standalone entries; photos = image files behind them. */
+function getInventoryStats(){
+  const inv=getMatchInventory();
+  const avail=inv.filter(s=>s.available!==false);
+  const photos=inv.reduce((n,s)=>n+(Array.isArray(s.imgs)&&s.imgs.length?s.imgs.length:1),0);
+  return{slabs:avail.length,total:inv.length,unavailable:inv.length-avail.length,photos};
+}
+function updateInventoryCounts(){
+  const st=getInventoryStats();
+  document.querySelectorAll('[data-inv-count]').forEach(el=>{
+    const k=el.dataset.invCount;
+    const v=st[k];
+    if(typeof v==='number'&&v>0)el.textContent=v.toLocaleString('en-US');
+  });
+}
+document.addEventListener('DOMContentLoaded',updateInventoryCounts);
+if(document.readyState!=='loading')updateInventoryCounts();
+try{cloudCatalogueReady.then(updateInventoryCounts)}catch(e){}
+
 function inferClientSlabTaxonomy(slab){
   const enName=String(slab?.n||'').split('|')[0].trim();
   const lower=enName.toLowerCase();
@@ -1285,7 +1304,7 @@ async function runAutoMatch(){
                 stage2:s2,
                 stage3:{
                   ...(data.stage3||{}),
-                  scannedPhotos:data.stage3?.scannedPhotos||1326,
+                  scannedPhotos:data.stage3?.scannedPhotos||getInventoryStats().photos,
                   scannedAlbums:data.stage3?.scannedAlbums||getMatchInventory().length,
                   candidateCount:finalMatches.length,
                   topMatch:topM?{
@@ -1518,8 +1537,8 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   const st3Sub=s1.hasStone===false
     ?'Refine stone area to match'
     :(topM&&topM.albumName
-        ?`${topM.albumName} · ${s3.scannedPhotos||1257} slabs scanned`
-        :(s3.scannedPhotos?`Checked ${s3.scannedPhotos} slabs`:'Ranked by type, tone & veining'));
+        ?`${topM.albumName} · ${(s3.scannedPhotos||getInventoryStats().photos).toLocaleString('en-US')} slab photos scanned`
+        :(s3.scannedPhotos?`Checked ${s3.scannedPhotos} slab photos`:'Ranked by type, tone & veining'));
 
   const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} in stock`:'On request');
   const st4Sub=s1.hasStone===false?'—':(s4.unavailableCount>0?`${s4.unavailableCount} matched lot${s4.unavailableCount===1?'':'s'} unavailable`:(s4.checkedLive?'Live inventory verified':'Catalogue stock verified'));
