@@ -1803,6 +1803,16 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
   main.wrap:has(#inventory.on),main.wrap:has(#results.on){padding-left:16px;padding-right:16px}
   #invGrid.cat-grid-v{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   #resGrid.res-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  /* Mobile cards: place caption cleanly BELOW the slab photo so the stone is 100% unobstructed */
+  #invGrid .cat-card,#resGrid .cat-card{aspect-ratio:auto;display:flex;flex-direction:column;background:#0c0c0b}
+  #invGrid .cat-card-bg,#resGrid .cat-card-bg{position:relative;inset:auto;width:100%;aspect-ratio:4/3;flex:none}
+  #invGrid .cat-card-overlay,#resGrid .cat-card-overlay{position:static;inset:auto;background:transparent;padding:8px 9px 10px;min-height:0}
+  #invGrid .cat-card-overlay::before,#resGrid .cat-card-overlay::before{display:none}
+  #invGrid .cat-card-inner,#resGrid .cat-card-inner{text-shadow:none}
+  #invGrid .cat-meta,#resGrid .cat-meta{font-size:9px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #invGrid .cat-card-inner h3,#resGrid .cat-card-inner h3{font-size:12px;line-height:1.25;margin:0 0 2px}
+  #invGrid .cat-card-meta,#resGrid .cat-card-meta{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mu)}
+  #resGrid .res-pick-btn{top:6px;right:6px;min-height:26px;padding:4px 8px;font-size:10px}
   #results .res-ref{gap:12px;padding-bottom:12px;margin-bottom:10px}
   #results .res-ref-main{align-items:flex-start;gap:12px}
   #results .res-ref-photo{width:88px}
