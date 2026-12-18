@@ -163,7 +163,9 @@ const cloudCatalogueReady=(async function loadCloudCatalogue(){
   }catch{return false}
 })();
 const stoneBgClass=x=>(x&&x.t)?x.t:'';
-const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${x.img}');background-size:cover;background-position:center"`:'';
+/* Cards use 640px thumbnails (catalogue-thumbs/) to keep grids light; full-size photos load only in the detail view. */
+const thumbUrl=u=>String(u||'').replace(/(^|\/)catalogue\/(.+?)\.(jpe?g|png|webp)(?=$|\?)/i,'$1catalogue-thumbs/$2.jpg');
+const stoneBgStyle=x=>(x&&x.img)?` style="background-image:url('${thumbUrl(x.img)}');background-size:cover;background-position:center"`:'';
 function getSlabVariant(base,idx){
   if(!base||!base.imgs||base.imgs.length<=1)return base;
   const i=Math.max(0,Math.min(base.imgs.length-1,idx|0));
