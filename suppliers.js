@@ -29,7 +29,7 @@
     fabrication: { label: 'CNC',        full: 'CNC & Fabrication',      code: 'SL05', color: '#ec4899' },
     mosaic:      { label: 'Mosaics',    full: 'Mosaics & Inlay',        code: 'SL06', color: '#a855f7' },
     quarry:      { label: 'Quarry',     full: 'Block Yard / Quarry',    code: 'SL07', color: '#3b82f6' },
-    discounted:  { label: 'Discounted', full: 'Discounted Stone Slabs', code: 'SL08', color: '#ef4444' }
+    discounted:  { label: 'Special Offer', full: 'Special Offer Slabs', code: 'SL08', color: '#ef4444' }
   };
 
   const $ = (sel) => document.querySelector(sel);
