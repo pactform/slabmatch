@@ -8,8 +8,8 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="canonical" href="https://slabmatch.online/">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;500;600&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=123">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/styles.css?v=131">
 </head>
 <body>
 <div class="promo-bar" id="promoBar" role="region" aria-label="Slab offers announcement">
@@ -32,7 +32,7 @@
   <button type="button" class="promo-close" id="promoClose" aria-label="Dismiss notice">×</button>
 </div>
 <header><div class="wrap">
-  <a href="/" class="logo" aria-label="SlabMatch"><img src="/logo-slabmatch.png" alt="SlabMatch" class="logo-img" width="156" height="22"></a>
+  <a href="/" class="logo" aria-label="SlabMatch"><img src="/logo-slabmatch.png" alt="SlabMatch" class="logo-img" width="107" height="15"></a>
   <nav class="top-nav" aria-label="Main navigation">
     <a href="/">Home</a>
     <div class="nav-dd" id="navCatDd">
@@ -51,10 +51,17 @@
     <a href="/about/">About</a>
     <a href="/inquiry/">Inquiry</a>
   </nav>
-  <div class="hr"><a href="/samples/" class="btn s" id="reqBtn">Request samples</a><button class="btn k s" id="menuBtn" aria-label="Menu">☰ Menu</button></div>
+  <div class="hr">
+    <a href="/samples/" class="nav-cta" id="reqBtn"><span>Request samples</span><span class="nav-cta-arr" aria-hidden="true">→</span></a>
+    <button type="button" class="nav-menu-btn" id="menuBtn" aria-label="Open menu"><svg viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><line x1="0" y1="2" x2="20" y2="2"/><line x1="0" y1="10" x2="20" y2="10"/></svg></button>
+  </div>
 </div></header>
 
 <div class="drawer" id="drawer"><nav>
+  <div class="drawer-head">
+    <img src="/logo-slabmatch.png" alt="SlabMatch" class="drawer-logo" width="93" height="13">
+    <button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><line x1="3" y1="3" x2="15" y2="15"/><line x1="15" y1="3" x2="3" y2="15"/></svg></button>
+  </div>
   <a href="/">Home</a>
   <div class="drawer-group" id="drawerCatGroup">
     <button type="button" class="drawer-acc-btn" id="drawerCatBtn" aria-expanded="false" aria-controls="drawerCatSub">
@@ -71,6 +78,7 @@
   <a href="/production/">Production</a>
   <a href="/about/">About</a>
   <a href="/inquiry/">Inquiry</a>
+  <a href="/samples/" class="drawer-cta">Request samples →</a>
 </nav></div>
 
 <main class="wrap">
@@ -236,9 +244,6 @@
       </div>
       <div class="hero-copy" id="heroUpload">
         <h2>Match a photo to available marble slabs.</h2>
-        <div class="hero-mini-flow" aria-label="Photo match steps">
-          <span><b>01</b> Upload</span><i>→</i><span><b>02</b> Match</span><i>→</i><span><b>03</b> On-site QC</span>
-        </div>
         <div class="cta">
           <button class="btn" id="pick">Upload photo ↑</button>
           <button class="btn o" id="snap">Take photo</button>
@@ -246,8 +251,10 @@
         <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
         <input type="file" id="cam" accept="image/*" capture="environment" hidden>
         <p class="drop mu sm" id="drop">or drop a photo here · max 20 MB</p>
-        <button class="lnk" data-demo>Try demo preview →</button>
-        <p class="sm mu mt2">Private. No sign-up.</p>
+        <div class="hero-copy-foot">
+          <button class="lnk" data-demo>Try demo preview →</button>
+          <p class="sm mu mt2">Private. No sign-up.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -397,9 +404,9 @@
   </div>
 
   <ol class="rev-steps" aria-label="Matching progress">
-    <li class="is-on"><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H2v3M11 2h3v3M5 14H2v-3M11 14h3v-3"/><circle cx="8" cy="8" r="2"/></svg></i><span>01</span>Frame</li>
-    <li><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg></i><span>02</span>Match</li>
-    <li><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l6 4.5L14 4"/><rect x="2" y="3" width="12" height="10"/></svg></i><span>03</span>Inquiry</li>
+    <li class="is-on"><span>01</span>Frame</li>
+    <li><span>02</span>Match</li>
+    <li><span>03</span>Inquiry</li>
   </ol>
 
   <div class="rev-grid">
@@ -476,28 +483,28 @@
 <section class="view" id="results">
   <div class="rev-head">
     <h1>Your material options.</h1>
-    <p class="lead">Select available slabs for your inquiry, or tap any card to inspect.</p>
+    <p class="lead">Select slabs for your inquiry, or open any slab to inspect.</p>
   </div>
 
   <ol class="rev-steps" aria-label="Matching progress">
-    <li data-go="review" role="button" tabindex="0"><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H2v3M11 2h3v3M5 14H2v-3M11 14h3v-3"/><circle cx="8" cy="8" r="2"/></svg></i><span>01</span>Frame</li>
-    <li class="is-on"><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg></i><span>02</span>Match</li>
-    <li><i class="rev-step-ico" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l6 4.5L14 4"/><rect x="2" y="3" width="12" height="10"/></svg></i><span>03</span>Inquiry</li>
+    <li data-go="review" role="button" tabindex="0"><span>01</span>Frame</li>
+    <li class="is-on"><span>02</span>Match</li>
+    <li><span>03</span>Inquiry</li>
   </ol>
 
   <div class="res-ref">
     <div class="res-ref-main">
       <div class="img kit res-ref-photo" id="resBox" role="img" aria-label="Isolated natural stone reference preview"></div>
       <div class="res-ref-meta">
-        <span class="res-ref-k" id="resRefK">4-Stage Stone Recognizer</span>
-        <p class="res-ref-title" id="resRefTitle">Analyzing stone surface <span class="res-ref-dot" aria-hidden="true">·</span> <span>Checking inventory</span></p>
+        <span class="res-ref-k" id="resRefK">Stone analysis</span>
+        <p class="res-ref-title" id="resRefTitle">Analyzing stone surface</p>
         <p class="res-ref-tones" id="resRefTones">Tone, veining &amp; live availability</p>
       </div>
     </div>
-    <button type="button" class="btn o s res-change-btn" data-go="review">Adjust focus / photo</button>
+    <button type="button" class="res-change-btn" data-go="review">Adjust photo →</button>
   </div>
 
-  <div class="res-pipeline" id="resPipeline" aria-label="4-stage stone recognition summary"></div>
+  <div class="res-pipeline" id="resPipeline" aria-label="Stone match details"></div>
   <div class="res-avail-bar" id="resAvailBar" hidden></div>
 
   <div class="res-grid" id="resGrid" role="region" aria-label="Matched stone slabs"></div>
@@ -1157,6 +1164,6 @@
 <script src="/globe-data.js?v=1"></script>
 <script src="/catalogue-data.js?v=7"></script>
 <script src="/slab-sigs.js?v=3"></script>
-<script src="/app.js?v=141"></script>
+<script src="/app.js?v=143"></script>
 </body>
 </html>

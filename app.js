@@ -415,8 +415,8 @@ document.addEventListener('click',e=>{
     return;
   }
   if(e.target.id==='promoClose'){$('#promoBar').hidden=true;requestAnimationFrame(updatePageCues)}
-  if(e.target.id==='menuBtn')$('#drawer').classList.add('on');
-  if(e.target.id==='drawer'||e.target.closest('#drawer a'))$('#drawer').classList.remove('on');
+  if(e.target.closest('#menuBtn'))$('#drawer').classList.add('on');
+  if(e.target.id==='drawer'||e.target.closest('#drawer a')||e.target.closest('#drawerClose'))$('#drawer').classList.remove('on');
   if(e.target.id==='materialModal'||e.target.id==='mClose')closeMaterialModal();
 });
 addEventListener('keydown',e=>{
@@ -1498,63 +1498,45 @@ async function runAutoMatch(){
 function renderPipelineStrip(meta,isLoading,activeStage){
   const el=$('#resPipeline');
   if(!el)return;
-  const icons={
-    focus:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H2v3M11 2h3v3M5 14H2v-3M11 14h3v-3"/><circle cx="8" cy="8" r="2"/></svg>',
-    stone:'<svg viewBox="0 0 18 18" fill="none"><path d="M2 4.5h4.5l1.5 1.5v10H2V4.5Z" fill="#e6e2da"/><path d="M11.5 2H16v12h-6V3.5L11.5 2Z" fill="currentColor"/><path d="M2.2 5.2c1.2 2.4 2.8 3 5.6 4.2M2 10.2c2.1 1 3.8.6 6-.6M2 13.4c1.9.3 3.6 1.2 5.8 1.4M10.2 5.4c1.6-.4 2.8-1.4 3.6-3.2M10 8.8c2.2 1.2 4.1.6 6-1.2M10 12.2c2.1-1.1 3.8-1 6-2" stroke="#0b0b0b" stroke-width="1.2" stroke-linecap="round"/></svg>',
-    match:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>',
-    stock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><polyline points="5.5 8.2 7.2 10 10.8 6.2"/></svg>'
-  };
   if(isLoading){
     const steps=[
-      {n:'01',k:'Focus',kf:'Stone Focus',ico:icons.focus,v:'Locating natural stone…'},
-      {n:'02',k:'Stone',kf:'Stone Recognition',ico:icons.stone,v:'Identifying type & tone…'},
-      {n:'03',k:'Match',kf:'Inventory Match',ico:icons.match,v:'Comparing catalogue…'},
-      {n:'04',k:'Stock',kf:'Availability',ico:icons.stock,v:'Checking live stock…'}
+      {n:'01',k:'Focus',v:'Locating natural stone…'},
+      {n:'02',k:'Stone',v:'Identifying type & tone…'},
+      {n:'03',k:'Match',v:'Comparing catalogue…'},
+      {n:'04',k:'Stock',v:'Checking availability…'}
     ];
+    el.classList.add('is-loading');
     el.innerHTML=steps.map((st,i)=>{
       const idx=i+1;
       const cls=idx<activeStage?'is-done':(idx===activeStage?'is-active':'');
-      return`<div class="res-pipe-step ${cls}"><div class="res-pipe-head"><i class="res-pipe-ico" aria-hidden="true">${st.ico}</i><span class="res-pipe-num">${st.n}</span><b data-short="${st.k}">${st.kf}</b></div><p class="res-pipe-main">${st.v}</p></div>`;
+      return`<div class="res-pipe-step ${cls}"><div class="res-pipe-head"><span class="res-pipe-num">${st.n}</span><b>${st.k}</b></div><p class="res-pipe-main">${st.v}</p></div>`;
     }).join('');
     return;
   }
+  el.classList.remove('is-loading');
   if(!meta)return;
   const s1=meta.stage1||{};
-  const s2=meta.stage2;
   const s3=meta.stage3||{};
   const s4=meta.stage4||{};
 
   const st1Main=s1.hasStone===false?'No stone detected':(s1.surfaceContext||s1.regionLabel||'Stone isolated');
-  const st1Sub=s1.hasStone===false?'Adjust frame onto the stone surface':(s1.regionLabel||'Isolated from background');
-
-  const st2Main=s2?`${s2.recognizedVariety||s2.stoneType}`:'Skipped';
-  const st2Sub=s2?`${s2.stoneType} · ${s2.toneFamily} tone · ${s2.veiningStyle||'Natural veining'}`:'Awaiting clear stone photo';
-
-  const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal,albumLocation:S.matches[0].albumLocation}:null);
+  const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal}:null);
   const st3Main=s1.hasStone===false
     ?'0 matches'
     :(topM&&(topM.slabCode||topM.code)
         ?((topM.matchedTotal||1)>1?`${topM.code} · #${topM.matchedIndex||1}/${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
         :`${s3.candidateCount||0} match${(s3.candidateCount||0)===1?'':'es'}`);
-  const st3Sub=s1.hasStone===false
-    ?'Refine stone area to match'
-    :(topM&&topM.albumName
-        ?`${topM.albumName} · ${(s3.scannedPhotos||getInventoryStats().photos).toLocaleString('en-US')} slab photos scanned`
-        :(s3.scannedPhotos?`Checked ${s3.scannedPhotos} slab photos`:'Ranked by type, tone & veining'));
-
   const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} in stock`:'On request');
-  const st4Sub=s1.hasStone===false?'—':(s4.unavailableCount>0?`${s4.unavailableCount} matched lot${s4.unavailableCount===1?'':'s'} unavailable`:(s4.checkedLive?'Live inventory verified':'Catalogue stock verified'));
 
   const items=[
-    {n:'01',k:'Focus',kf:'Stone Focus',ico:icons.focus,m:st1Main,s:st1Sub,warn:s1.hasStone===false},
-    {n:'02',k:'Stone',kf:'Stone Recognized',ico:icons.stone,m:st2Main,s:st2Sub,warn:s1.hasStone===false},
-    {n:'03',k:'Match',kf:'Inventory Match',ico:icons.match,m:st3Main,s:st3Sub,warn:false},
-    {n:'04',k:'Stock',kf:'Availability',ico:icons.stock,m:st4Main,s:st4Sub,warn:s1.hasStone!==false&&s4.availableCount===0}
+    {k:'Focus',m:st1Main,warn:s1.hasStone===false},
+    {k:'Top match',m:st3Main,warn:false},
+    {k:'Availability',m:st4Main,warn:s1.hasStone!==false&&s4.availableCount===0}
   ];
-  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><div class="res-pipe-head"><i class="res-pipe-ico" aria-hidden="true">${it.ico}</i><span class="res-pipe-num">${it.n}</span><b data-short="${it.k}">${it.kf}</b></div><p class="res-pipe-main">${esc(it.m)}</p><p class="res-pipe-sub">${esc(it.s)}</p></div>`).join('');
+  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><span class="res-pipe-label">${it.k}</span><p class="res-pipe-main">${esc(it.m)}</p></div>`).join('');
 }
 
-/* results: 4-stage readout + catalogue-style stone slab cards with live availability + selection toggle */
+/* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
 function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
@@ -1567,32 +1549,32 @@ function renderRes(){
 
   if(S.matching){
     const stageLabels=[
-      'Stage 1 of 4 · Studying photo to isolate natural stone…',
-      'Stage 2 of 4 · Recognizing stone type, tone & veining…',
-      'Stage 3 of 4 · Matching against SlabMatch inventory…',
-      'Stage 4 of 4 · Verifying live slab availability…'
+      'Studying photo to isolate natural stone…',
+      'Recognizing stone type, tone & veining…',
+      'Matching against available inventory…',
+      'Verifying live slab availability…'
     ];
     const active=Math.max(1,Math.min(4,S.matchStage||1));
-    if(kEl)kEl.textContent='4-Stage Stone Recognizer';
-    if(titleEl)titleEl.innerHTML=`Analyzing reference photo <span class="res-ref-dot" aria-hidden="true">·</span> <span>Stage ${active} of 4</span>`;
+    if(kEl)kEl.textContent=`Step ${active} of 4`;
+    if(titleEl)titleEl.textContent='Analyzing reference photo';
     if(tonesEl)tonesEl.textContent=stageLabels[active-1];
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
     renderPipelineStrip(null,true,active);
-    grid.innerHTML=`<div class="res-loading" role="status" aria-live="polite"><span class="res-spinner" aria-hidden="true"></span><span>${esc(stageLabels[active-1])}</span></div>`;
+    grid.innerHTML=`<div class="res-loading" role="status" aria-live="polite"><span class="res-bar-loader" aria-hidden="true"></span><span>${esc(stageLabels[active-1])}</span></div>`;
     return;
   }
 
   const allItems=S.matches||[];
-  const meta=S.matchMeta||{engine:'4-Stage Stone AI',hasStone:true,surface:'Reference photo',tones:['ivory','sand','taupe']};
+  const meta=S.matchMeta||{engine:'Visual Stone Match',hasStone:true,surface:'Reference photo',tones:['ivory','sand','taupe']};
   renderPipelineStrip(meta,false,4);
 
   // Non-stone photo handled cleanly instead of returning random images
   if(meta.hasStone===false){
-    if(kEl)kEl.textContent='Stage 1 · Stone Check';
-    if(titleEl)titleEl.innerHTML=`No natural stone detected <span class="res-ref-dot" aria-hidden="true">·</span> <span>Adjust frame or replace photo</span>`;
+    if(kEl)kEl.textContent='Stone check';
+    if(titleEl)titleEl.textContent='No natural stone detected';
     if(tonesEl)tonesEl.textContent=meta.stage1?.reason||'Frame the marble or stone surface closer so we can recognize it accurately.';
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
-    grid.innerHTML=`<div class="res-empty"><p class="res-empty-k">STAGE 01 · STONE VERIFICATION</p><h3>No natural stone surface detected</h3><p>${esc(meta.stage1?.reason||'We studied your photo and could not find a clear natural stone surface. Drag the focus frame directly onto the stone area or upload a closer photo of the marble/stone.')}</p><div class="res-empty-actions"><button type="button" class="btn s" data-go="review">Adjust stone crop →</button><button type="button" class="btn o s" id="resUploadNew">Upload another photo</button></div></div>`;
+    grid.innerHTML=`<div class="res-empty"><p class="res-empty-k">Stone check</p><h3>No natural stone surface detected</h3><p>${esc(meta.stage1?.reason||'We studied your photo and could not find a clear natural stone surface. Drag the focus frame directly onto the stone area or upload a closer photo of the marble/stone.')}</p><div class="res-empty-actions"><button type="button" class="btn s" data-go="review">Adjust stone crop →</button><button type="button" class="btn o s" id="resUploadNew">Upload another photo</button></div></div>`;
     const upBtn=$('#resUploadNew');
     if(upBtn)upBtn.onclick=()=>$('#file').click();
     const selEl=$('#resSel');
@@ -1600,7 +1582,7 @@ function renderRes(){
       const n=S.sel.length;
       selEl.innerHTML=n
         ?`<strong>${n} material${n===1?'':'s'} selected</strong> <span class="mu">· ${S.sel.map(s=>s.n).join(', ')}</span>`
-        :`<strong>No materials selected</strong> <span class="mu">· Adjust your stone photo to view matching slabs</span>`;
+        :`<strong>No materials selected</strong> <span class="mu">· Adjust your photo to view matching slabs</span>`;
     }
     return;
   }
@@ -1610,16 +1592,10 @@ function renderRes(){
   const visibleItems=(S.matchAvailOnly&&availCount>0)?allItems.filter(x=>x.available!==false):allItems;
 
   const s2=meta.stage2;
-  const topHit=allItems[0]||null;
-  if(kEl)kEl.textContent=s2?.stoneType||meta.engine||'Visual Stone Match';
+  if(kEl)kEl.textContent=s2?.stoneType||'Natural Stone';
   if(titleEl){
     const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
-    const topCode=topHit&&(topHit.slabCode||topHit.albumCode)
-      ?((topHit.matchedTotal||1)>1?`${topHit.albumCode} #${topHit.matchedIndex||1}/${topHit.matchedTotal}`:`${topHit.slabCode||topHit.albumCode}`)
-      :'';
-    const metaBits=[`<span class="res-ref-chip">${availCount} in stock</span>`];
-    if(topCode)metaBits.push(`<span class="res-ref-chip">Top: ${esc(topCode)}</span>`);
-    titleEl.innerHTML=`<span class="res-ref-name">${esc(recLabel)}</span><span class="res-ref-sub">${metaBits.join('<span class="res-ref-dot" aria-hidden="true">·</span>')}</span>`;
+    titleEl.textContent=recLabel;
   }
   if(tonesEl){
     const parts=[];
@@ -1632,7 +1608,7 @@ function renderRes(){
   if(availBar){
     if(unavailCount>0){
       availBar.hidden=false;
-      availBar.innerHTML=`<span class="res-avail-summary">${esc(meta.stage4?.summary||`${availCount} available · ${unavailCount} unavailable`)}</span><div class="res-avail-tabs" role="group" aria-label="Filter by stock availability"><button type="button" class="res-avail-tab${!S.matchAvailOnly?' is-on':''}" data-avail-filter="all">All matches (${allItems.length})</button><button type="button" class="res-avail-tab${S.matchAvailOnly?' is-on':''}" data-avail-filter="avail">Available only (${availCount})</button></div>`;
+      availBar.innerHTML=`<span class="res-avail-summary">${esc(meta.stage4?.summary||`${availCount} available · ${unavailCount} unavailable`)}</span><div class="res-avail-tabs" role="group" aria-label="Filter by stock availability"><button type="button" class="res-avail-tab${!S.matchAvailOnly?' is-on':''}" data-avail-filter="all">All (${allItems.length})</button><button type="button" class="res-avail-tab${S.matchAvailOnly?' is-on':''}" data-avail-filter="avail">In stock (${availCount})</button></div>`;
     }else{
       availBar.hidden=true;
       availBar.innerHTML='';
@@ -1640,17 +1616,16 @@ function renderRes(){
   }
 
   grid.innerHTML=visibleItems.map((item)=>{
-    const {slab:s,reason,available}=item;
+    const {slab:s,available}=item;
     const on=isSelected(s);
     const isAvail=available!==false&&s.available!==false;
-    const st=isAvail?'Available':'Unavailable · On request';
+    const st=isAvail?'In stock':'On request';
     const albumCode=item.albumCode||s.baseCode||s.c;
     const childIdx=item.matchedIndex||s.variantIdx||1;
     const childTotal=item.matchedTotal||s.variantTotal||(Array.isArray(s.imgs)?s.imgs.length:1);
-    const locMeta=childTotal>1?`Album ${albumCode} · Slab #${childIdx} of ${childTotal}`:`${s.k} · ${s.c}`;
-    const topMeta=`${locMeta} · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
-    const subMeta=`${s.w} × ${s.h} cm · 20 mm${reason?` · ${esc(reason)}`:''}`;
-    return`<article class="cat-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${s.c})"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${topMeta}</p><h3>${s.n}</h3><p class="cat-card-meta">${subMeta}</p></div></div></div></article>`;
+    const codeMeta=childTotal>1?`${albumCode} #${childIdx}/${childTotal}`:s.c;
+    const detailLine=`${codeMeta} · ${s.w} × ${s.h} cm · <span class="res-st${isAvail?' is-ok':' is-out'}">${st}</span>`;
+    return`<article class="cat-card res-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${s.c}" role="button" tabindex="0" aria-label="View ${s.n} (${s.c})"><div class="res-card-media"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${s.n}"></div></div><div class="res-card-info"><div class="res-card-top"><h3>${s.n}</h3><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${s.c}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button></div><p class="res-card-meta">${detailLine}</p></div></article>`;
   }).join('');
 
   const n=S.sel.length;
@@ -1658,7 +1633,7 @@ function renderRes(){
   if(selEl){
     selEl.innerHTML=n
       ?`<strong>${n} material${n===1?'':'s'} selected</strong> <span class="mu">· ${S.sel.map(s=>s.n).join(', ')}</span>`
-      :`<strong>No materials selected</strong> <span class="mu">· Tap + Select on any matched slab</span>`;
+      :`<strong>No materials selected</strong> <span class="mu">· Select any matched slab to inquire</span>`;
   }
 }
 $('#resAvailBar')?.addEventListener('click',e=>{
