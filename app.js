@@ -1713,10 +1713,10 @@ function renderInv(keepCount){
   requestAnimationFrame(updatePageCues);
 }
 function getHomeSectionTops(){
-  return ['#home .hero-banner','#home .hero','.sm-about-brief','.sm-flow-section','.sm-prod-band','.sm-aud-section','.sm-home-faq']
+  return ['#home .hero-banner','#home .hero','.sm-prod-band','.sm-about-brief','.sm-home-faq']
     .map(sel=>document.querySelector(sel))
     .filter(Boolean)
-    .map((el,i)=>i===0?0:Math.max(0,Math.round(el.getBoundingClientRect().top+window.scrollY-64)));
+    .map((el,i)=>i===0?0:Math.max(0,Math.round(el.getBoundingClientRect().top+window.scrollY-68)));
 }
 function updatePageCues(){
   const up=$('#catCueUp'),dn=$('#catCueDown');
@@ -2469,7 +2469,7 @@ addEventListener('storage',event=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const registered=new Set();
  const selectors='h1,h2,h3,h4,p,.img,label,button,a,ul,ol,table,.tag,.steps,.sm-area';
- const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.rev-head,.rev-steps,.rev-grid,.res-ref,.res-grid,.res-foot,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-why,.about-trace,.about-why-infographic,.about-clients,.about-foot,#inquiries';
+ const protectedGraphics='.hero-banner,.hero-copy,.sm-marquee-viewport,.sm-flow-list,.sm-aud-section,.sm-aud-embedded,.sm-scroll-row,.sm-scroll-down,.case-grid,.cat-grid,.cat-grid-v,.cat-topbar,.cat-filter-panel,.cat-edge-cue,.tt-grid,.tt-bases-section,.offer-grid,.sm-modal,.sm-atlas,.sm-road,.sm-process,.hero-opening,.hero-navigation,.rev-head,.rev-steps,.rev-grid,.res-ref,.res-grid,.res-foot,.inq-head,.inq-grid,.about-head,.about-photo,.about-icons,.about-why,.about-trace,.about-why-infographic,.about-clients,.about-foot,#inquiries';
  let pending=false;
  function visible(el,r=el.getBoundingClientRect()){
   return r.width>0&&r.height>0&&r.bottom>58&&r.top<innerHeight-12;
