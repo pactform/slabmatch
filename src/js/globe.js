@@ -1,4 +1,4 @@
-import { $ } from './utils.js';
+import { $, $$ } from './utils.js';
 import { ensureGlobeData } from './state.js';
 
 let aboutGlobeReady=false;
