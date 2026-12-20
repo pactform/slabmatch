@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check api/match.js",
-    "lint": "node --check server.js && node --check api/match.js"
+    "build": "node scripts/build.mjs && node --check server.js && node --check api/match.js",
+    "lint": "node --check server.js && node --check api/match.js && node --check scripts/build.mjs && node --check scripts/sync-route-html.mjs"
   },
   "dependencies": {
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

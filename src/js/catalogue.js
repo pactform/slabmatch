@@ -1,0 +1,520 @@
+import {
+  $,
+  $$,
+  bases,
+  clientCases,
+  esc,
+  faq,
+  safeUrl,
+  slabOffers,
+  slabs,
+  stoneBgClass,
+  stoneBgStyle,
+  toast,
+  tops,
+} from './utils.js';
+import {
+  S,
+  allProducts,
+  catalogueLoaded,
+  ensureCatalogueData,
+  getSlabVariant,
+  getTone,
+  homeProducts,
+  isSelected,
+  refreshHomeProducts,
+  removeStone,
+  addStone,
+} from './state.js';
+import { currentView, go, updatePageCues } from './router.js';
+
+const invFilter = { avail: 'all', type: 'all', tone: 'all', origin: 'all', size: 'all' };
+const INV_PAGE_SIZE = 60;
+let invVisibleCount = INV_PAGE_SIZE;
+let invLastFilterKey = '';
+let ttShapeFilter = 'all';
+let offerTypeFilter = 'all';
+let modalStepHandler = null;
+let updateContactLinksFn = null;
+
+export function registerCatalogueCallbacks({ updateContactLinks }) {
+  updateContactLinksFn = updateContactLinks;
+}
+
+function setModalStatus(stEl, isAvail) {
+  if (!stEl) return;
+  stEl.textContent = '';
+  const s1 = document.createElement('span');
+  s1.className = isAvail ? 'st-on' : 'st-off';
+  s1.textContent = 'Available';
+  const sep = document.createElement('span');
+  sep.className = 'st-sep';
+  sep.textContent = '·';
+  const s2 = document.createElement('span');
+  s2.className = isAvail ? 'st-off' : 'st-on is-unavail';
+  s2.textContent = 'Unavailable';
+  stEl.append(s1, sep, s2);
+}
+
+function renderSpecRows(container, rows) {
+  if (!container) return;
+  container.innerHTML = rows
+    .map((r) => `<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`)
+    .join('');
+}
+
+export function renderInv(keepCount) {
+  const grid = $('#invGrid');
+  if (!grid) return;
+  if (!catalogueLoaded) {
+    grid.innerHTML =
+      '<div style="padding:36px 0;grid-column:1/-1"><p class="mu">Loading slab library…</p></div>';
+    const rCount = $('#catResultCount');
+    if (rCount) rCount.textContent = 'Loading slabs…';
+    ensureCatalogueData().then(() => {
+      if (currentView() === 'inventory') renderInv(keepCount);
+    });
+    return;
+  }
+  const qEl = $('#q');
+  const q = qEl ? qEl.value.trim().toLowerCase() : '';
+  const filterKey = `${q}|${invFilter.avail}|${invFilter.type}|${invFilter.tone}|${invFilter.origin}|${invFilter.size}`;
+  if (!keepCount && filterKey !== invLastFilterKey) {
+    invVisibleCount = INV_PAGE_SIZE;
+    invLastFilterKey = filterKey;
+  }
+  const l = allProducts.filter((s) => {
+    if (q && !(s.n + s.c + s.k + (s.origin || '')).toLowerCase().includes(q)) return false;
+    if (invFilter.avail === 'available' && s.available === false) return false;
+    if (invFilter.avail === 'unavailable' && s.available !== false) return false;
+    if (invFilter.type !== 'all' && s.k !== invFilter.type) return false;
+    if (invFilter.tone !== 'all' && getTone(s) !== invFilter.tone) return false;
+    if (invFilter.origin !== 'all') {
+      if (invFilter.origin === 'Direct') {
+        if (s.origin) return false;
+      } else if (s.origin !== invFilter.origin) return false;
+    }
+    if (invFilter.size === 'standard' && s.w >= 300) return false;
+    if (invFilter.size === 'large' && s.w < 300) return false;
+    return true;
+  });
+  const activeCount = Object.values(invFilter).filter((v) => v !== 'all').length;
+  const fBtn = $('#catFilterBtn');
+  const fCount = $('#catFilterCount');
+  const rCount = $('#catResultCount');
+  const rBtn = $('#catFilterReset');
+  if (fBtn) fBtn.classList.toggle('has-active', activeCount > 0);
+  if (fCount) {
+    fCount.hidden = activeCount === 0;
+    fCount.textContent = `(${activeCount})`;
+  }
+  const shown = l.slice(0, invVisibleCount);
+  if (rCount) {
+    rCount.textContent =
+      l.length > shown.length
+        ? `Showing ${shown.length} of ${l.length} slabs`
+        : `Showing ${l.length} of ${allProducts.length} slabs`;
+  }
+  if (rBtn) rBtn.hidden = activeCount === 0 && !q;
+  if (!l.length) {
+    grid.innerHTML =
+      '<div style="padding:28px 0;grid-column:1/-1"><p class="mu">No stones match your filters.</p><button type="button" class="lnk sm mt2" id="catEmptyReset">Reset filters →</button></div>';
+    return;
+  }
+  const cardsHtml = shown
+    .map((s) => {
+      const topMeta = s.origin ? `${s.k} · ${s.origin}` : `${s.k} · ${s.c}`;
+      const photoMeta = s.imgs && s.imgs.length > 1 ? ` · ${s.imgs.length} photos` : '';
+      const subMeta = `${s.w} × ${s.h} cm · 20 mm${s.price ? ` · ${s.price}` : ''}${photoMeta}`;
+      return `<article class="cat-card" data-slab="${esc(s.c)}" role="button" tabindex="0" aria-label="View ${esc(s.n)}"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${esc(s.n)}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${esc(topMeta)}</p><h3>${esc(s.n)}</h3><p class="cat-card-meta">${esc(subMeta)}</p></div></div></div></article>`;
+    })
+    .join('');
+  const rem = l.length - shown.length;
+  const moreHtml =
+    rem > 0
+      ? `<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 8px"><button type="button" class="btn o" id="invLoadMore">Load more slabs (${esc(rem)} remaining)</button></div>`
+      : '';
+  grid.innerHTML = cardsHtml + moreHtml;
+  const moreBtn = $('#invLoadMore');
+  if (moreBtn) {
+    moreBtn.onclick = () => {
+      invVisibleCount += INV_PAGE_SIZE;
+      renderInv(true);
+    };
+  }
+  requestAnimationFrame(updatePageCues);
+}
+
+export function resetInvFilters() {
+  invFilter.avail = 'all';
+  invFilter.type = 'all';
+  invFilter.tone = 'all';
+  invFilter.origin = 'all';
+  invFilter.size = 'all';
+  const qEl = $('#q');
+  if (qEl) qEl.value = '';
+  $$('.cat-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.filterVal === 'all'));
+  renderInv();
+}
+
+export function syncModalActions() {
+  const modal = $('#materialModal');
+  const addBtn = $('#mAdd');
+  const remBtn = $('#mRemove');
+  if (!modal || !addBtn || !remBtn || !S.cur) return;
+  const picked = isSelected(S.cur);
+  addBtn.textContent = picked ? 'View in inquiry →' : '+ Add to inquiry';
+  remBtn.hidden = !picked;
+  const mGal = $('#mGallery');
+  if (mGal && !mGal.hidden && S.cur && S.cur.baseCode) {
+    mGal.querySelectorAll('.sm-modal-thumb').forEach((b, bi) => {
+      const vc = `${S.cur.baseCode}-${String(bi + 1).padStart(2, '0')}`;
+      b.classList.toggle('is-picked', S.sel.some((x) => x.c === vc));
+    });
+  }
+}
+
+export function openMaterialModal(s) {
+  if (!s) return;
+  const base = s.baseCode ? allProducts.find((p) => p.c === s.baseCode) || s : s;
+  const modal = $('#materialModal');
+  const mImg = $('#mImg');
+  const mGal = $('#mGallery');
+  const mPrev = $('#mPrev');
+  const mNext = $('#mNext');
+  const mCnt = $('#mCounter');
+  const mStage = $('#mStage');
+  const isAvail = base.available !== false;
+  setModalStatus($('#mStatus'), isAvail);
+  const hasMulti = Boolean(base.imgs && base.imgs.length > 1);
+  const total = hasMulti ? base.imgs.length : 1;
+  let activeIdx = s.variantIdx ? s.variantIdx - 1 : 0;
+
+  function applyVariant(idx) {
+    activeIdx = ((idx % total) + total) % total;
+    const v = hasMulti ? getSlabVariant(base, activeIdx) : base;
+    S.cur = v;
+    const cleanImg = v.img ? safeUrl(v.img) : '';
+    mImg.className = 'img sm-modal-img ' + stoneBgClass(v);
+    mImg.style.backgroundImage = cleanImg ? `url("${cleanImg.replace(/"/g, '\\"')}")` : '';
+    mImg.style.backgroundSize = cleanImg ? 'cover' : '';
+    mImg.style.backgroundPosition = cleanImg ? 'center' : '';
+    $('#mName').textContent = base.n;
+    $('#mCode').textContent = hasMulti
+      ? `${v.c} · Slab #${v.variantIdx} of ${v.variantTotal} · Natural stone`
+      : `${v.c} · Natural stone`;
+    if (mCnt) {
+      mCnt.hidden = !hasMulti;
+      if (hasMulti) mCnt.textContent = `${v.variantIdx} / ${v.variantTotal}`;
+    }
+    const rows = [
+      ['Stone Type', base.k],
+      ['Slab dimensions', `${base.w} × ${base.h} cm`],
+      ['Thickness', '20 mm'],
+    ];
+    if (hasMulti) rows.unshift(['Selected piece', `#${v.variantIdx} of ${v.variantTotal} (${v.c})`]);
+    if (base.price) rows.push(['Price', base.price]);
+    renderSpecRows($('#mSpec'), rows);
+    if (mGal && hasMulti) {
+      const thumbs = mGal.querySelectorAll('.sm-modal-thumb');
+      thumbs.forEach((b, bi) => {
+        const vc = `${base.c}-${String(bi + 1).padStart(2, '0')}`;
+        const on = bi === activeIdx;
+        b.classList.toggle('is-active', on);
+        b.classList.toggle('is-picked', S.sel.some((x) => x.c === vc));
+        if (on) b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+    }
+    syncModalActions();
+  }
+
+  if (mPrev) {
+    mPrev.hidden = !hasMulti;
+    mPrev.onclick = hasMulti ? () => applyVariant(activeIdx - 1) : null;
+  }
+  if (mNext) {
+    mNext.hidden = !hasMulti;
+    mNext.onclick = hasMulti ? () => applyVariant(activeIdx + 1) : null;
+  }
+  if (mStage) {
+    let tx = 0;
+    let ty = 0;
+    mStage.ontouchstart = hasMulti
+      ? (ev) => {
+          const t = ev.changedTouches[0];
+          tx = t.clientX;
+          ty = t.clientY;
+        }
+      : null;
+    mStage.ontouchend = hasMulti
+      ? (ev) => {
+          const t = ev.changedTouches[0];
+          const dx = t.clientX - tx;
+          const dy = t.clientY - ty;
+          if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            applyVariant(dx < 0 ? activeIdx + 1 : activeIdx - 1);
+          }
+        }
+      : null;
+  }
+  modalStepHandler = hasMulti ? (dir) => applyVariant(activeIdx + dir) : null;
+  if (mGal) {
+    if (hasMulti) {
+      mGal.hidden = false;
+      mGal.innerHTML = base.imgs
+        .map((u, i) => {
+          const cu = esc(safeUrl(u));
+          return `<button type="button" class="sm-modal-thumb" data-modal-idx="${i}" style="background-image:url('${cu}')" aria-label="Slab #${i + 1} of ${base.imgs.length}"><span>#${i + 1}</span></button>`;
+        })
+        .join('');
+      mGal.onclick = (ev) => {
+        const b = ev.target.closest('[data-modal-idx]');
+        if (!b) return;
+        applyVariant(Number(b.dataset.modalIdx));
+      };
+    } else {
+      mGal.hidden = true;
+      mGal.innerHTML = '';
+    }
+  }
+  applyVariant(activeIdx);
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#mClose').focus();
+}
+
+export function openTopModal(idx) {
+  const t = tops[idx];
+  if (!t) return;
+  const match = allProducts.find((s) => s.t === t[1]) || slabs[0];
+  S.cur = match;
+  const modal = $('#materialModal');
+  const mImg = $('#mImg');
+  mImg.className = 'img sm-modal-img ' + stoneBgClass({ t: t[1] });
+  mImg.style.backgroundImage = '';
+  if ($('#mGallery')) $('#mGallery').hidden = true;
+  if ($('#mPrev')) $('#mPrev').hidden = true;
+  if ($('#mNext')) $('#mNext').hidden = true;
+  if ($('#mCounter')) $('#mCounter').hidden = true;
+  modalStepHandler = null;
+  setModalStatus($('#mStatus'), true);
+  $('#mName').textContent = t[0] + ' Tabletop';
+  $('#mCode').textContent = `${t[2]} · Natural stone tabletop`;
+  const rows = [
+    ['Stone Type', match.k],
+    ['Shape', t[2]],
+    ['Dimensions', `${t[3]} mm`],
+    ['Thickness', '20 mm'],
+    ['Top price', `USD ${t[4]}`],
+  ];
+  renderSpecRows($('#mSpec'), rows);
+  syncModalActions();
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#mClose').focus();
+}
+
+export function openOfferModal(o) {
+  const match = allProducts.find((s) => s.c === o.c) || slabs[0];
+  S.cur = match;
+  const modal = $('#materialModal');
+  const mImg = $('#mImg');
+  mImg.className = 'img sm-modal-img ' + stoneBgClass(o);
+  mImg.style.backgroundImage = '';
+  if ($('#mGallery')) $('#mGallery').hidden = true;
+  if ($('#mPrev')) $('#mPrev').hidden = true;
+  if ($('#mNext')) $('#mNext').hidden = true;
+  if ($('#mCounter')) $('#mCounter').hidden = true;
+  modalStepHandler = null;
+  setModalStatus($('#mStatus'), true);
+  $('#mName').textContent = o.n;
+  $('#mCode').textContent = `${o.c} · ${o.lot}`;
+  const rows = [
+    ['Stone Type', o.k],
+    ['Origin', o.origin],
+    ['Slab dimensions', `${o.w} × ${o.h} cm`],
+    ['Thickness', '20 mm'],
+    ['Offer price', o.price],
+  ];
+  renderSpecRows($('#mSpec'), rows);
+  syncModalActions();
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#mClose').focus();
+}
+
+export function closeMaterialModal() {
+  const modal = $('#materialModal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.style.overflow = '';
+}
+
+export function renderTabletops() {
+  const grid = $('#ttGrid');
+  if (!grid) return;
+  const items = tops.map((t, i) => ({ t, i })).filter((x) => ttShapeFilter === 'all' || x.t[2] === ttShapeFilter);
+  grid.innerHTML = items
+    .map(
+      ({ t, i }) =>
+        `<article class="cat-card" data-top-idx="${i}" role="button" tabindex="0" aria-label="View ${esc(t[0])} Tabletop"><div class="cat-card-bg ${stoneBgClass({ t: t[1] })}" role="img" aria-label="${esc(t[0])} tabletop"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${esc(t[2])} · ${esc(t[3])} mm</p><h3>${esc(t[0])}</h3><p class="cat-card-meta">USD ${esc(t[4])} · 20 mm stone top</p></div></div></div></article>`
+    )
+    .join('');
+  const bGrid = $('#ttBasesGrid');
+  if (bGrid && !bGrid.children.length) {
+    bGrid.innerHTML = bases
+      .map(
+        (b) =>
+          `<article class="tt-base-item"><div class="tt-base-thumb ${stoneBgClass({ t: b[3] })}" role="img" aria-label="${esc(b[0])}"></div><h3>${esc(b[0])}</h3><p>${esc(b[1])}</p><span class="tt-base-price">USD ${esc(b[2])}</span></article>`
+      )
+      .join('');
+  }
+  requestAnimationFrame(updatePageCues);
+}
+
+export function renderOffers() {
+  const grid = $('#offerGrid');
+  if (!grid) return;
+  const items = slabOffers.filter((o) => offerTypeFilter === 'all' || o.k === offerTypeFilter);
+  grid.innerHTML = items
+    .map(
+      (o) =>
+        `<article class="cat-card offer-card" data-offer-code="${esc(o.c)}" role="button" tabindex="0" aria-label="View ${esc(o.n)} offer"><div class="cat-card-bg ${stoneBgClass(o)}" role="img" aria-label="${esc(o.n)}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${esc(o.k)} · ${esc(o.origin)} · ${esc(o.lot)}</p><h3>${esc(o.n)}</h3><p class="cat-card-meta">${esc(o.w)} × ${esc(o.h)} cm · 20 mm</p><div class="offer-price-row"><span class="offer-price-old">${esc(o.oldPrice)}</span><span class="offer-price-new">${esc(o.price)}</span></div></div></div></div></article>`
+    )
+    .join('');
+  requestAnimationFrame(updatePageCues);
+}
+
+export function renderHomeProdTrack() {
+  const prodTrack = $('#homeProdTrack');
+  if (!prodTrack || !catalogueLoaded) return;
+  refreshHomeProducts();
+  if (!homeProducts.length) return;
+  const cardMarkup = homeProducts
+    .map((p) => {
+      const topMeta = p.origin ? `${p.k} · ${p.origin}` : `${p.k} · ${p.c}`;
+      const photoMeta = p.imgs && p.imgs.length > 1 ? ` · ${p.imgs.length} photos` : '';
+      const subMeta = `${p.w} × ${p.h} cm · 20 mm${p.price ? ` · ${p.price}` : ''}${photoMeta}`;
+      return `<article class="cat-card sm-marquee-card" data-slab="${esc(p.c)}" role="button" tabindex="0" aria-label="View ${esc(p.n)}"><div class="cat-card-bg ${stoneBgClass(p)}"${stoneBgStyle(p)} role="img" aria-label="${esc(p.n)}"></div><div class="cat-card-overlay"><div class="cat-card-inner"><div class="cat-card-text"><p class="cat-meta">${esc(topMeta)}</p><h3>${esc(p.n)}</h3><p class="cat-card-meta">${esc(subMeta)}</p></div></div></div></article>`;
+    })
+    .join('');
+  prodTrack.innerHTML = `<div class="sm-marquee-group">${cardMarkup}</div><div class="sm-marquee-group" aria-hidden="true">${cardMarkup}</div>`;
+}
+
+export function renderHomeFaq() {
+  const homeFaqItems = [faq[0], faq[3], faq[4], faq[7]];
+  const homeFaqEl = $('#homeFaqList');
+  if (homeFaqEl) {
+    homeFaqEl.innerHTML = homeFaqItems
+      .map((f) => `<article class="faq-open"><h3>${esc(f[0])}</h3><p>${esc(f[1])}</p></article>`)
+      .join('');
+  }
+}
+
+export function renderCases() {
+  const casesGrid = $('#casesGrid');
+  if (casesGrid) {
+    casesGrid.innerHTML = clientCases
+      .map((c) => {
+        const imgUrl = esc(safeUrl(c.img + '?v=hd2'));
+        return `<article class="case-card"><div class="case-card-bg" style="background-image:url('${imgUrl}')" role="img" aria-label="${esc(c.title)}"></div></article>`;
+      })
+      .join('');
+  }
+}
+
+export function initCatalogueListeners() {
+  const qEl = $('#q');
+  if (qEl) qEl.oninput = () => renderInv();
+
+  const catFilterBtn = $('#catFilterBtn');
+  const catFilterPanel = $('#catFilterPanel');
+  if (catFilterBtn && catFilterPanel) {
+    catFilterBtn.addEventListener('click', () => {
+      const open = catFilterPanel.hidden;
+      catFilterPanel.hidden = !open;
+      catFilterBtn.classList.toggle('is-open', open);
+      catFilterBtn.setAttribute('aria-expanded', String(open));
+    });
+    catFilterPanel.addEventListener('click', (e) => {
+      const chip = e.target.closest('.cat-chip');
+      if (chip) {
+        const g = chip.dataset.filterGroup;
+        const v = chip.dataset.filterVal;
+        invFilter[g] = v;
+        catFilterPanel
+          .querySelectorAll(`.cat-chip[data-filter-group="${g}"]`)
+          .forEach((b) => b.classList.toggle('is-active', b === chip));
+        renderInv();
+        return;
+      }
+      if (e.target.closest('#catFilterReset')) resetInvFilters();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#catEmptyReset')) resetInvFilters();
+    const ttBtn = e.target.closest('[data-tt-shape]');
+    if (ttBtn) {
+      ttShapeFilter = ttBtn.dataset.ttShape;
+      $$('[data-tt-shape]').forEach((b) => b.classList.toggle('is-active', b === ttBtn));
+      renderTabletops();
+    }
+    const offBtn = e.target.closest('[data-offer-type]');
+    if (offBtn) {
+      offerTypeFilter = offBtn.dataset.offerType;
+      $$('[data-offer-type]').forEach((b) => b.classList.toggle('is-active', b === offBtn));
+      renderOffers();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const modal = $('#materialModal');
+    if (!modal || modal.hidden || !modalStepHandler) return;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      modalStepHandler(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      modalStepHandler(1);
+    }
+  });
+
+  $('#mAdd')?.addEventListener('click', () => {
+    const already = isSelected(S.cur);
+    if (!already) addStone(S.cur);
+    closeMaterialModal();
+    if (!already) toast('Added to inquiry');
+    go('inquiry');
+  });
+  $('#mRemove')?.addEventListener('click', () => {
+    if (!S.cur) return;
+    const removed = removeStone(S.cur.c);
+    if (removed) toast(`Removed ${removed.n}`);
+  });
+  $('#mSample')?.addEventListener('click', () => {
+    if (S.cur && !isSelected(S.cur)) addStone(S.cur);
+    closeMaterialModal();
+    go('samples');
+    updateContactLinksFn?.('samples');
+  });
+
+  // Lazy-load catalogue-data.js only when scrolling near the homepage marquee band
+  const band = document.querySelector('.sm-prod-band');
+  if (band) {
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((en) => en.isIntersecting)) {
+            io.disconnect();
+            ensureCatalogueData();
+          }
+        },
+        { rootMargin: '320px 0px' }
+      );
+      io.observe(band);
+    } else {
+      ensureCatalogueData();
+    }
+  }
+}

@@ -1,0 +1,1206 @@
+import {
+  $,
+  $$,
+  SLAB_IMG_MAP,
+  esc,
+  safeUrl,
+  slabs,
+  stoneBgClass,
+  stoneBgStyle,
+  toast,
+} from './utils.js';
+import {
+  S,
+  allProducts,
+  cloudCatalogueReady,
+  ensureCatalogueData,
+  ensureSlabSigs,
+  getMatchInventory,
+  getMatchLibrary,
+  getTone,
+  isSelected,
+  resolveProductByCode,
+  toggleStone,
+} from './state.js';
+import { go } from './router.js';
+
+const slabSigCache=new Map();
+
+function applyLensBox(){
+  const lens=$('#revLens');
+  if(!lens)return;
+  const c=S.crop||{x0:0.14,y0:0.16,x1:0.86,y1:0.84};
+  lens.style.left=(c.x0*100).toFixed(2)+'%';
+  lens.style.top=(c.y0*100).toFixed(2)+'%';
+  lens.style.width=((c.x1-c.x0)*100).toFixed(2)+'%';
+  lens.style.height=((c.y1-c.y0)*100).toFixed(2)+'%';
+  lens.hidden=false;
+}
+
+function updateCropHint(text){
+  const el=$('#revCropStatus');
+  if(el)el.textContent=text;
+}
+
+function autoFrameStone(img){
+  try{
+    if(img&&img.naturalWidth){
+      const best=detectStoneCandidates(img)[0];
+      if(best&&best.box){
+        S.crop={x0:best.box[0],y0:best.box[1],x1:best.box[2],y1:best.box[3]};
+        S.userCropped=false;
+        applyLensBox();
+        updateCropHint(`Auto-focused: ${best.label} · drag corners to refine`);
+        return;
+      }
+    }
+  }catch{}
+  S.crop={x0:0.14,y0:0.16,x1:0.86,y1:0.84};
+  S.userCropped=false;
+  applyLensBox();
+  updateCropHint('Stone focus frame · drag corners to isolate the stone');
+}
+
+export function setPhoto(url,name){
+  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.matchAvailOnly=false;
+  ensureSlabSigs();
+  ensureCatalogueData();
+  $$('#resBox,#xImg').forEach(b=>{const su=url?safeUrl(url):'';b.style.background=su?`center/cover url("${su.replace(/"/g,'\\"')}")`:'';b.classList.toggle('kit',!url)});
+  const revImg=$('#revImg');
+  if(revImg){
+    revImg.onload=()=>autoFrameStone(revImg);
+    revImg.src=url||'/kitchen.jpg';
+    if(revImg.complete&&revImg.naturalWidth)autoFrameStone(revImg);
+  }
+  if($('#revName'))$('#revName').textContent=name;go('review');
+}
+
+function pick(f){
+  if(!f)return;
+  if(!/^image\/(jpeg|png|webp)$/.test(f.type))return toast('Use a JPG, PNG or WEBP file');
+  if(f.size>20*1048576)return toast('File is over 20 MB');
+  const r=new FileReader();r.onload=()=>setPhoto(r.result,f.name);r.readAsDataURL(f);
+}
+
+function inferClientSlabTaxonomy(slab){
+  const enName=String(slab?.n||'').split('|')[0].trim();
+  const lower=enName.toLowerCase();
+  const familyKey=enName
+    .replace(/\s*#\d+\s*$/,'')
+    .replace(/\s*[-–]\s*(unfinished|rough|narrow|small|joined).*$/i,'')
+    .replace(/\s*\((rough|unfinished|leathered|joined)[^)]*\)/gi,'')
+    .replace(/\s+\d+\s*$/,'')
+    .trim()
+    .toLowerCase();
+  const isRough=/\b(unfinished|rough)\b/i.test(lower);
+  let tone=slab?.tone||getTone(slab)||'Warm';
+  let subType='white-marble';
+  let tradeGroup='Natural Marble';
+  if(/\bpandora\b/.test(lower)){subType='pandora-crystalline';tradeGroup='Luxury Crystalline Stone';}
+  else if(/\b(jade|jadeite|aquamarine|emerald|peacock|amazon|prada|avocado|mica|blue crystal|blue goldstone|snow mountain blue)\b/.test(lower)){subType='jadeite-emerald';tradeGroup='Jadeite & Emerald Stone';}
+  else if(/\b(travertine)\b/.test(lower)||slab?.k==='Travertine'){subType='travertine';tradeGroup='Travertine';}
+  else if(/\b(bulgari|fendi pink|rouge pink|monet|picasso|brescia|patek|venice brown)\b/.test(lower)){subType='accent-marble';tradeGroup='Exotic Accent Marble';}
+  else if(/\b(versace black|black|nero|dark)\b/.test(lower)||tone==='Dark'){subType='dark-marble';tradeGroup='Dark Natural Marble';}
+  return{enName,familyKey,tone,subType,tradeGroup,isRough};
+}
+
+function loadImgEl(src){
+  return new Promise((resolve,reject)=>{
+    const img=new Image();
+    if(!/^(data:|blob:)/i.test(String(src||'')))img.crossOrigin='anonymous';
+    img.onload=()=>resolve(img);
+    img.onerror=reject;
+    img.src=src;
+  });
+}
+
+function rgbToLab(r,g,b){
+  let R=r/255,G=g/255,B=b/255;
+  R=R>0.04045?Math.pow((R+0.055)/1.055,2.4):R/12.92;
+  G=G>0.04045?Math.pow((G+0.055)/1.055,2.4):G/12.92;
+  B=B>0.04045?Math.pow((B+0.055)/1.055,2.4):B/12.92;
+  let X=(R*0.4124+G*0.3576+B*0.1805)/0.95047;
+  let Y=(R*0.2126+G*0.7152+B*0.0722)/1.00000;
+  let Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):(7.787*t)+(16/116);
+  const fx=f(X),fy=f(Y),fz=f(Z);
+  return[116*fy-16,500*(fx-fy),200*(fy-fz)];
+}
+
+function classifyToneBucket(L,a,b){
+  const chroma=Math.hypot(a,b);
+  if(a<-6&&chroma>8)return L<42?'forest green':L<64?'emerald':'sage';
+  if(chroma<6.5){
+    if(L>84)return'alabaster';
+    if(L>68)return'warm white';
+    if(L>50)return'silver grey';
+    if(L>30)return'charcoal';
+    return'obsidian';
+  }
+  if(b>6){
+    if(L>80)return'ivory';
+    if(L>64)return b>16?'gold':'sand';
+    if(L>42)return b>14?'bronze':'taupe';
+    return'espresso';
+  }
+  return L>65?'pearl':'slate';
+}
+
+function binAB(v){
+  if(v<-12)return 0;
+  if(v<-4)return 1;
+  if(v<3.5)return 2;
+  if(v<10)return 3;
+  return 4;
+}
+
+function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
+  const N=64;
+  const cv=document.createElement('canvas');
+  cv.width=N;cv.height=N;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});
+  const W=img.naturalWidth||img.width||N;
+  const H=img.naturalHeight||img.height||N;
+  const sx=Math.floor(W*rx0),sy=Math.floor(H*ry0);
+  const sw=Math.max(1,Math.floor(W*(rx1-rx0))),sh=Math.max(1,Math.floor(H*(ry1-ry0)));
+  ctx.drawImage(img,sx,sy,sw,sh,0,0,N,N);
+  const data=ctx.getImageData(0,0,N,N).data;
+
+  const total=N*N;
+  const gray=new Float32Array(total);
+  const Larr=new Float32Array(total);
+  const Aarr=new Float32Array(total);
+  const Barr=new Float32Array(total);
+  let brightCount=0;
+
+  for(let i=0;i<total;i++){
+    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
+    const [L,a,bb]=rgbToLab(r,g,b);
+    Larr[i]=L;Aarr[i]=a;Barr[i]=bb;
+    gray[i]=0.299*r+0.587*g+0.114*b;
+    if(L>55)brightCount++;
+  }
+
+  const doMask=Boolean(maskDarkRack&&(brightCount/total>0.35));
+  const hist=new Float32Array(125);
+  const lVals=[];
+  const toneCounts=new Map();
+  let sumL=0,sumA=0,sumB=0,sumC=0;
+  let neutralCnt=0,pinkCnt=0,warmCnt=0,greenCnt=0,darkCnt=0,brightWhiteCnt=0,highChromaCnt=0,skinCnt=0,used=0;
+
+  for(let i=0;i<total;i++){
+    const L=Larr[i],a=Aarr[i],bb=Barr[i];
+    if(doMask&&L<20)continue;
+    used++;
+    const C=Math.hypot(a,bb);
+    sumL+=L;sumA+=a;sumB+=bb;sumC+=C;
+    lVals.push(L);
+
+    const lb=Math.min(4,Math.max(0,Math.floor(L/20)));
+    const ab=binAB(a);
+    const bbBin=binAB(bb);
+    hist[lb*25+ab*5+bbBin]+=1;
+
+    if(C<6.0)neutralCnt++;
+    if(a>5.0)pinkCnt++;
+    if(bb>8.0)warmCnt++;
+    if(a<-5.0)greenCnt++;
+    if(L<35.0)darkCnt++;
+    if(L>76.0&&C<7.5)brightWhiteCnt++;
+    if(C>42&&a>-6)highChromaCnt++;
+    if(L>42&&L<82&&a>9&&a<28&&bb>10&&bb<32)skinCnt++;
+
+    const tn=classifyToneBucket(L,a,bb);
+    toneCounts.set(tn,(toneCounts.get(tn)||0)+1);
+  }
+  if(!used)used=1;
+  for(let k=0;k<hist.length;k++)hist[k]/=used;
+
+  lVals.sort((x,y)=>x-y);
+  const meanL=sumL/used,meanA=sumA/used,meanB=sumB/used,meanC=sumC/used;
+  const p12=lVals[Math.floor(lVals.length*0.12)]||0;
+  const p88=lVals[Math.floor(lVals.length*0.88)]||0;
+  const lSpread=p88-p12;
+
+  let edgeSum=0,strongEdges=0,gxSum=0,gySum=0,eCount=0;
+  const quadEdge=[0,0,0,0],quadCnt=[0,0,0,0];
+  const half=N>>1;
+  for(let y=1;y<N-1;y++){
+    for(let x=1;x<N-1;x++){
+      const idx=y*N+x;
+      const gx=-gray[idx-N-1]-2*gray[idx-1]-gray[idx+N-1]+gray[idx-N+1]+2*gray[idx+1]+gray[idx+N+1];
+      const gy=-gray[idx-N-1]-2*gray[idx-N]-gray[idx-N+1]+gray[idx+N-1]+2*gray[idx+N]+gray[idx+N+1];
+      const mag=Math.hypot(gx,gy)/1020;
+      edgeSum+=mag;
+      if(mag>0.12)strongEdges++;
+      gxSum+=Math.abs(gx);
+      gySum+=Math.abs(gy);
+      const q=(y<half?0:2)+(x<half?0:1);
+      quadEdge[q]+=mag;
+      quadCnt[q]++;
+      eCount++;
+    }
+  }
+  const qMeans=quadEdge.map((v,i)=>v/Math.max(1,quadCnt[i]));
+  const edgeUniformity=Math.min(...qMeans)/(Math.max(...qMeans)+1e-5);
+  const tones=[...toneCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t])=>t);
+
+  return{
+    hist,
+    meanL,meanA,meanB,meanC,
+    lSpread,
+    neutralRatio:neutralCnt/used,
+    pinkRatio:pinkCnt/used,
+    warmRatio:warmCnt/used,
+    greenRatio:greenCnt/used,
+    darkRatio:darkCnt/used,
+    brightWhiteRatio:brightWhiteCnt/used,
+    highChromaRatio:highChromaCnt/used,
+    skinRatio:skinCnt/used,
+    edgeMean:edgeSum/eCount,
+    strongRatio:strongEdges/eCount,
+    horizRatio:gySum/(gxSum+gySum+1e-5),
+    edgeUniformity,
+    maskedRatio:(total-used)/total,
+    tones
+  };
+}
+
+function scoreStoneRegionQuality(sig,bonus){
+  const edgeScore=Math.min(1,sig.edgeMean/0.13);
+  const flatPen=(sig.edgeMean<0.014&&sig.lSpread<7)?0.45:0;
+  const mixedPen=(sig.neutralRatio>0.15&&sig.neutralRatio<0.88&&sig.warmRatio>0.12&&sig.meanB>2.8)?0.18:0;
+  const rackPen=sig.maskedRatio*0.60;
+  const neonPen=sig.highChromaRatio*0.75;
+  const skinPen=sig.skinRatio>0.28?(sig.skinRatio-0.20)*0.85:0;
+  const raw=edgeScore*0.38+sig.edgeUniformity*0.42+Math.min(1,sig.lSpread/44)*0.20+bonus-flatPen-mixedPen-rackPen-neonPen-skinPen;
+  return Math.max(0,Math.min(1,raw));
+}
+
+function detectStoneCandidates(img){
+  const defs=[
+    {id:'center-slab',label:'Center stone slab',box:[0.12,0.12,0.88,0.80],bonus:0.10},
+    {id:'lower-island',label:'Countertop / island / tabletop',box:[0.14,0.50,0.88,0.94],bonus:0.08},
+    {id:'upper-wall',label:'Upper wall / backsplash',box:[0.16,0.04,0.84,0.52],bonus:0.08},
+    {id:'mid-band',label:'Horizontal countertop band',box:[0.06,0.38,0.94,0.72],bonus:0.05},
+    {id:'center-tight',label:'Central slab close-up',box:[0.24,0.24,0.76,0.76],bonus:0.06},
+    {id:'left-panel',label:'Left stone panel',box:[0.04,0.16,0.52,0.82],bonus:0.00},
+    {id:'right-panel',label:'Right stone panel',box:[0.48,0.16,0.96,0.82],bonus:0.00},
+    {id:'full',label:'Full frame',box:[0.02,0.02,0.98,0.98],bonus:-0.02}
+  ];
+  return defs.map(d=>{
+    const sig=extractRegionSig(img,d.box[0],d.box[1],d.box[2],d.box[3],true);
+    const textureScore=scoreStoneRegionQuality(sig,d.bonus);
+    return{...d,sig,textureScore};
+  }).sort((a,b)=>b.textureScore-a.textureScore);
+}
+
+function compactLabStats(sig){
+  if(!sig)return null;
+  const h=[];
+  if(sig.hist&&sig.hist.length){
+    for(let i=0;i<sig.hist.length;i++){
+      if(sig.hist[i]>=0.004)h.push([i,Number(sig.hist[i].toFixed(3))]);
+    }
+  }
+  return{
+    meanL:Number(sig.meanL.toFixed(1)),
+    meanA:Number(sig.meanA.toFixed(1)),
+    meanB:Number(sig.meanB.toFixed(1)),
+    neutralRatio:Number(sig.neutralRatio.toFixed(3)),
+    warmRatio:Number(sig.warmRatio.toFixed(3)),
+    greenRatio:Number(sig.greenRatio.toFixed(3)),
+    pinkRatio:Number(sig.pinkRatio.toFixed(3)),
+    darkRatio:Number(sig.darkRatio.toFixed(3)),
+    brightWhiteRatio:Number(sig.brightWhiteRatio.toFixed(3)),
+    edgeMean:Number(sig.edgeMean.toFixed(4)),
+    strongRatio:Number(sig.strongRatio.toFixed(3)),
+    horizRatio:Number(sig.horizRatio.toFixed(3)),
+    lSpread:Number(sig.lSpread.toFixed(1)),
+    tones:sig.tones||[],
+    h
+  };
+}
+
+function classifyStoneFromSig(sig){
+  let toneFamily='Warm';
+  if(sig.greenRatio>=0.14||(sig.meanA<=-4.2&&sig.greenRatio>=0.08))toneFamily='Green';
+  else if(sig.darkRatio>=0.38||(sig.meanL<47&&sig.warmRatio<0.16&&sig.pinkRatio<0.12&&sig.meanB<5.5))toneFamily='Dark';
+  else if((sig.brightWhiteRatio>=0.38||sig.meanL>=74)&&sig.warmRatio<0.18&&sig.pinkRatio<0.10&&sig.greenRatio<0.10)toneFamily='White';
+  else if(sig.neutralRatio>=0.58&&sig.warmRatio<0.15&&sig.pinkRatio<0.08&&sig.greenRatio<0.10&&sig.meanB<5.2)toneFamily='Grey';
+  else if(sig.warmRatio>=0.18||sig.pinkRatio>=0.10||sig.meanB>=6.0)toneFamily='Warm';
+  else if(sig.meanL>=66&&Math.abs(sig.meanA)<5&&sig.meanB<5.5)toneFamily='White';
+  else if(sig.meanL<55&&sig.meanB<5.5)toneFamily='Dark';
+  else if(sig.neutralRatio>=0.50&&sig.meanB<5.5)toneFamily='Grey';
+
+  let stoneType='Natural Marble';
+  let stoneSubType='white-marble';
+  let recognizedVariety='Natural Marble';
+  let veiningStyle='Natural mineral veining';
+
+  if(sig.horizRatio>0.58&&sig.strongRatio<0.14&&sig.meanC<18){
+    veiningStyle='Linear layered banding';
+  }else if(sig.lSpread>40&&sig.strongRatio>0.14){
+    veiningStyle='Crystalline & bold veining';
+  }else if(sig.strongRatio>0.11){
+    veiningStyle='Bold dramatic veining';
+  }else{
+    veiningStyle='Fine delicate veining';
+  }
+
+  if(toneFamily==='Green'){
+    stoneType='Jadeite & Emerald Stone';
+    stoneSubType='jadeite-emerald';
+    recognizedVariety=sig.meanL<42?'Prada Green / Emerald':'Blue Jade / Jadeite';
+  }else if(toneFamily==='Dark'){
+    if(sig.lSpread>42&&sig.strongRatio>0.14){
+      stoneType='Luxury Crystalline Stone';
+      stoneSubType='pandora-crystalline';
+      recognizedVariety='Black Diamond Pandora';
+    }else{
+      stoneType='Dark Natural Marble';
+      stoneSubType='dark-marble';
+      recognizedVariety='Versace Black / Dark Marble';
+    }
+  }else if(toneFamily==='White'){
+    stoneType='Natural Marble';
+    stoneSubType='white-marble';
+    if(sig.darkRatio>0.16&&sig.lSpread>50)recognizedVariety='Panda White';
+    else if(sig.warmRatio>0.10&&sig.meanB>4)recognizedVariety='Calacatta Gold';
+    else recognizedVariety='Arabescato / Fendi White';
+  }else{
+    if(sig.horizRatio>0.58&&sig.strongRatio<0.14&&sig.meanC<18){
+      stoneType='Natural Travertine';
+      stoneSubType='travertine';
+      recognizedVariety='Ivory Travertine';
+    }else if(sig.pinkRatio>0.22){
+      stoneType='Exotic Accent Marble';
+      stoneSubType='accent-marble';
+      recognizedVariety='Fendi Pink / Bulgari Purple';
+    }else if(sig.lSpread>36&&sig.strongRatio>0.12){
+      stoneType='Luxury Crystalline Stone';
+      stoneSubType='pandora-crystalline';
+      recognizedVariety='Pandora / Patagonia';
+    }else{
+      stoneType='Exotic Accent Marble';
+      stoneSubType='accent-marble';
+      recognizedVariety='Warm Luxury Marble';
+    }
+  }
+
+  return{
+    stoneType,
+    stoneSubType,
+    recognizedVariety,
+    toneFamily,
+    veiningStyle,
+    finish:'Polished',
+    dominantTones:sig.tones&&sig.tones.length?sig.tones:[toneFamily.toLowerCase(),'natural stone'],
+    summary:`${stoneType} (${recognizedVariety} style) · ${toneFamily} tone · ${veiningStyle.toLowerCase()}`
+  };
+}
+
+function renderCroppedPreview(img,crop){
+  try{
+    const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
+    const sx=Math.floor(W*crop.x0),sy=Math.floor(H*crop.y0);
+    const sw=Math.max(1,Math.floor(W*(crop.x1-crop.x0))),sh=Math.max(1,Math.floor(H*(crop.y1-crop.y0)));
+    const maxDim=640,scale=Math.min(1,maxDim/Math.max(sw,sh));
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(sw*scale));
+    cv.height=Math.max(1,Math.round(sh*scale));
+    cv.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);
+    return cv.toDataURL('image/jpeg',0.86);
+  }catch{return null}
+}
+
+function compareVisualSigs(q,s){
+  let histInter=0;
+  for(let i=0;i<q.hist.length;i++)histInter+=Math.min(q.hist[i],s.hist[i]);
+  const dE=Math.hypot((q.meanL-s.meanL)*0.85,(q.meanA-s.meanA)*2.6,(q.meanB-s.meanB)*2.0);
+  const colorProx=Math.exp(-dE/24);
+
+  const chromaDiff=(
+    Math.abs(q.neutralRatio-s.neutralRatio)*0.35+
+    Math.abs(q.pinkRatio-s.pinkRatio)*0.30+
+    Math.abs(q.warmRatio-s.warmRatio)*0.20+
+    Math.abs(q.greenRatio-s.greenRatio)*0.25+
+    Math.abs(q.brightWhiteRatio-s.brightWhiteRatio)*0.25+
+    Math.abs(q.darkRatio-s.darkRatio)*0.20
+  );
+  const chromaProx=Math.max(0,1-chromaDiff);
+  const contrastProx=Math.max(0,1-Math.abs(q.lSpread-s.lSpread)/45);
+  const veinProx=Math.max(0,1-Math.abs(q.edgeMean-s.edgeMean)/0.12);
+  const strongProx=Math.max(0,1-Math.abs(q.strongRatio-s.strongRatio)/0.25);
+  const unifProx=Math.max(0,1-Math.abs(q.edgeUniformity-s.edgeUniformity)/0.65);
+
+  let raw=(
+    histInter*0.25+
+    colorProx*0.20+
+    chromaProx*0.19+
+    veinProx*0.13+
+    strongProx*0.09+
+    unifProx*0.09+
+    contrastProx*0.05
+  );
+
+  if(q.neutralRatio>0.65&&q.pinkRatio<0.08&&s.pinkRatio>0.18)raw*=0.50;
+  if(q.neutralRatio>0.65&&q.greenRatio<0.08&&s.greenRatio>0.18)raw*=0.50;
+  if(q.brightWhiteRatio>0.30&&s.darkRatio>0.60)raw*=0.50;
+
+  const score=Math.max(56,Math.min(98,Math.round(48+raw*52)));
+  let reason='Balanced visual match';
+  if(colorProx>0.72&&veinProx>0.72)reason='Closest tone & veining';
+  else if(colorProx>0.72)reason='Matching base color tone';
+  else if(unifProx>0.75&&veinProx>0.7)reason='Similar veining pattern';
+  else if(histInter>0.45)reason='Similar color palette';
+  return{score,reason,raw};
+}
+
+async function getSlabSig(slab,imgOverride){
+  const key=imgOverride||slab.img||slab.t;
+  if(!key)return null;
+  if(slabSigCache.has(key))return slabSigCache.get(key);
+  const normKey=String(key).replace(/^\/+/,'');
+  const pre=window.SLAB_VISUAL_SIGS&&(window.SLAB_VISUAL_SIGS[key]||window.SLAB_VISUAL_SIGS[normKey]);
+  if(pre&&Array.isArray(pre.h)){
+    const hist=new Float32Array(125);
+    for(const [idx,val] of pre.h)hist[idx]=val;
+    const sig={...pre,hist};
+    slabSigCache.set(key,sig);
+    return sig;
+  }
+  const src=imgOverride||slab.img||SLAB_IMG_MAP[slab.t];
+  if(!src)return null;
+  try{
+    const img=await loadImgEl(src);
+    const sig=extractRegionSig(img,0.14,0.22,0.86,0.74,true);
+    slabSigCache.set(key,sig);
+    return sig;
+  }catch{return null}
+}
+
+const CLOUD_MATCH_API='https://api.slabmatch.online/api/match';
+
+function prepareQueryDataUrl(img,crop,maxPx=448,quality=0.80){
+  try{
+    const W=img.naturalWidth||img.width||maxPx;
+    const H=img.naturalHeight||img.height||maxPx;
+    const hasCrop=crop&&typeof crop.x0==='number'&&typeof crop.y0==='number'&&typeof crop.x1==='number'&&typeof crop.y1==='number';
+    const sx=hasCrop?Math.max(0,Math.floor(W*crop.x0)):0;
+    const sy=hasCrop?Math.max(0,Math.floor(H*crop.y0)):0;
+    const sw=hasCrop?Math.max(1,Math.floor(W*(crop.x1-crop.x0))):W;
+    const sh=hasCrop?Math.max(1,Math.floor(H*(crop.y1-crop.y0))):H;
+    const scale=Math.min(1,maxPx/Math.max(sw,sh));
+    const dw=Math.max(1,Math.round(sw*scale));
+    const dh=Math.max(1,Math.round(sh*scale));
+    const cv=document.createElement('canvas');
+    cv.width=dw;cv.height=dh;
+    const ctx=cv.getContext('2d');
+    ctx.drawImage(img,sx,sy,sw,sh,0,0,dw,dh);
+    return cv.toDataURL('image/jpeg',quality);
+  }catch{return null}
+}
+
+function buildApiCandidates(img,candList){
+  if(S.userCropped&&S.crop){
+    const sig=extractRegionSig(img,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true);
+    const url=prepareQueryDataUrl(img,S.crop,480,0.82);
+    return url?[{
+      id:'user-crop',
+      label:'Selected stone area',
+      box:[S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1],
+      imageDataUrl:url,
+      textureScore:scoreStoneRegionQuality(sig,0.10),
+      lab:compactLabStats(sig)
+    }]:[];
+  }
+  // Ensure spatially diverse zones (center slab, lower island/tabletop, upper wall, tight center, full + top extra)
+  const mustIds=['center-slab','lower-island','upper-wall','center-tight','full'];
+  const picked=[];
+  const seenIds=new Set();
+  for(const id of mustIds){
+    const found=candList.find(c=>c.id===id);
+    if(found&&!seenIds.has(found.id)){picked.push(found);seenIds.add(found.id);}
+  }
+  for(const c of candList){
+    if(picked.length>=6)break;
+    if(!seenIds.has(c.id)){picked.push(c);seenIds.add(c.id);}
+  }
+  return picked.map(c=>{
+    const cropObj={x0:c.box[0],y0:c.box[1],x1:c.box[2],y1:c.box[3]};
+    const url=prepareQueryDataUrl(img,cropObj,320,0.78);
+    if(!url)return null;
+    return{
+      id:c.id,
+      label:c.label,
+      box:c.box,
+      imageDataUrl:url,
+      textureScore:Number(c.textureScore.toFixed(3)),
+      lab:compactLabStats(c.sig)
+    };
+  }).filter(Boolean);
+}
+
+async function waitForLiveInventory(){
+  if(liveCatalogueSynced)return true;
+  try{
+    await Promise.race([
+      cloudCatalogueReady,
+      new Promise(resolve=>setTimeout(resolve,3200))
+    ]);
+  }catch{}
+  return liveCatalogueSynced;
+}
+
+function applyIsolatedStonePreview(img,box){
+  if(!img||!Array.isArray(box)||box.length!==4)return;
+  const crop={x0:box[0],y0:box[1],x1:box[2],y1:box[3]};
+  const croppedUrl=renderCroppedPreview(img,crop);
+  if(croppedUrl){
+    const rb=$('#resBox');
+    if(rb){
+      rb.style.background=`center/cover url("${croppedUrl}")`;
+      rb.classList.remove('kit');
+    }
+  }
+}
+
+function finalizeStage4Availability(rawRanked,apiStage4,liveChecked){
+  // Verify every matched slab against current live SlabMatch inventory (allProducts)
+  const inventory=getMatchInventory();
+  const invMap=new Map(inventory.map(p=>[p.c,p]));
+  const verified=[];
+  const seenCodes=new Set();
+
+  for(const item of rawRanked){
+    const baseCode=item.slab?.baseCode||item.slab?.c||item.code;
+    const liveBase=invMap.get(baseCode);
+    if(!liveBase)continue; // Excluded if hidden/removed in live inventory
+    const totalPhotos=Array.isArray(liveBase.imgs)&&liveBase.imgs.length?liveBase.imgs.length:1;
+    let resolvedIdx=0;
+    if(item.matchedImg&&Array.isArray(liveBase.imgs)&&liveBase.imgs.length){
+      const norm=String(item.matchedImg).replace(/^\/+/,'');
+      const idx=liveBase.imgs.findIndex(u=>String(u).replace(/^\/+/,'')===norm);
+      if(idx>=0){
+        resolvedIdx=idx;
+      }else if(Number.isFinite(Number(item.matchedIndex))&&Number(item.matchedIndex)>=1){
+        resolvedIdx=Math.min(totalPhotos-1,Math.max(0,Math.floor(Number(item.matchedIndex))-1));
+      }else{
+        const nm=/(\d+)\.[a-z0-9]+$/i.exec(norm);
+        if(nm)resolvedIdx=Math.min(totalPhotos-1,Math.max(0,parseInt(nm[1],10)-1));
+      }
+    }else if(Number.isFinite(Number(item.matchedIndex))&&Number(item.matchedIndex)>=1){
+      resolvedIdx=Math.min(totalPhotos-1,Math.max(0,Math.floor(Number(item.matchedIndex))-1));
+    }else if(item.slab&&item.slab.variantIdx&&totalPhotos>=item.slab.variantIdx){
+      resolvedIdx=item.slab.variantIdx-1;
+    }
+    const slab=totalPhotos>1?getSlabVariant(liveBase,resolvedIdx):{...liveBase,baseCode:liveBase.c,variantIdx:1,variantTotal:1};
+    if(seenCodes.has(slab.c))continue;
+    seenCodes.add(slab.c);
+    const available=liveBase.available!==false&&(item.apiAvailable!==false);
+    const matchedIndex=slab.variantIdx||(resolvedIdx+1);
+    const matchedTotal=slab.variantTotal||totalPhotos;
+    const albumCode=liveBase.c;
+    const albumName=String(liveBase.n||'').split('|')[0].trim()||liveBase.n;
+    verified.push({
+      slab:{...slab,available},
+      albumCode,
+      albumName,
+      slabCode:slab.c,
+      matchedIndex,
+      matchedTotal,
+      albumLocation:`Album ${albumCode} · Slab #${matchedIndex} of ${matchedTotal}`,
+      score:item.score||0,
+      reason:item.reason||'Matching stone & veining',
+      available,
+      availabilityLabel:available?'Available in stock':'Currently unavailable',
+      slabPhotos:matchedTotal
+    });
+  }
+
+  // Sort Available (In Stock) lots first, keeping any top-3 closest unavailable match visible after available options
+  const topUnavail=verified.slice(0,3).filter(x=>!x.available);
+  const availList=verified.filter(x=>x.available);
+  const reserveUnavail=Math.min(2,topUnavail.length);
+  const pickedAvail=availList.slice(0,Math.max(0,8-reserveUnavail));
+  const remSlots=8-pickedAvail.length;
+  const pickedUnavail=topUnavail.length?topUnavail.slice(0,remSlots):verified.filter(x=>!x.available).slice(0,remSlots);
+  const ordered=[...pickedAvail,...pickedUnavail];
+  const availCount=ordered.filter(x=>x.available).length;
+  const unavailCount=ordered.length-availCount;
+  const isLive=Boolean(liveChecked||apiStage4?.checkedLive);
+
+  return{
+    matches:ordered,
+    stage4:{
+      checkedLive:isLive,
+      totalMatched:ordered.length,
+      availableCount:availCount,
+      unavailableCount:unavailCount,
+      summary:availCount>0
+        ?(unavailCount>0
+            ?`${availCount} available in stock · ${unavailCount} currently unavailable`
+            :`${availCount} of ${ordered.length} matched lots available in stock`)
+        :'Closest visual matches are currently out of stock — sourcing on request'
+    }
+  };
+}
+
+async function runAutoMatch(){
+  const runId=++S.matchRunId;
+  S.matching=true;
+  S.matchStage=1;
+  S.matchAvailOnly=false;
+  renderRes();
+  await Promise.all([ensureCatalogueData(),ensureSlabSigs()]);
+  if(runId!==S.matchRunId)return;
+
+  const refSrc=S.photo||'/kitchen.jpg';
+  const cleanName=(S.photoName||'Reference photo').replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+  const title=cleanName?cleanName.charAt(0).toUpperCase()+cleanName.slice(1):'Reference photo';
+
+  let refImg=null;
+  let candList=[];
+  let primarySig=null;
+  let primaryBox=[0.14,0.16,0.86,0.84];
+
+  // STAGE 1 (Client preparation): Study photo & extract natural stone candidate regions
+  try{
+    refImg=await loadImgEl(refSrc);
+    candList=detectStoneCandidates(refImg);
+    if(S.userCropped&&S.crop){
+      primaryBox=[S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1];
+      primarySig=extractRegionSig(refImg,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true);
+    }else if(candList.length){
+      primaryBox=candList[0].box;
+      primarySig=candList[0].sig;
+    }
+    applyIsolatedStonePreview(refImg,primaryBox);
+  }catch{}
+
+  if(runId!==S.matchRunId)return;
+  S.matchStage=2;
+  renderRes();
+
+  // Call Cloud 4-Stage AI API (Vercel hkg1 -> Jina CLIP v2 Multimodal / Vision LLM + Live Availability)
+  if(refImg&&S.photo){
+    const apiCandidates=buildApiCandidates(refImg,candList);
+    const fullQueryUrl=prepareQueryDataUrl(refImg,S.userCropped?S.crop:null,512,0.82);
+    const endpoints=[CLOUD_MATCH_API];
+    if(location.hostname==='localhost'||location.hostname==='127.0.0.1'){
+      endpoints.push('/api/match');
+    }
+
+    if(fullQueryUrl||apiCandidates.length){
+      const inventoryForApi=getMatchInventory().map(s=>({
+        c:s.c,n:s.n,k:s.k,tone:s.tone||getTone(s),available:s.available!==false
+      }));
+      const payloadStr=JSON.stringify({
+        imageDataUrl:fullQueryUrl||(apiCandidates[0]?.imageDataUrl||''),
+        candidates:apiCandidates,
+        userCropped:Boolean(S.userCropped),
+        cropBox:primaryBox,
+        clientLab:compactLabStats(primarySig),
+        catalog:inventoryForApi
+      });
+
+      for(const ep of endpoints){
+        const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+        const timer=ctrl?setTimeout(()=>ctrl.abort(),16000):null;
+        try{
+          const resp=await fetch(ep,{
+            method:'POST',
+            headers:{'Content-Type':'text/plain;charset=UTF-8'},
+            signal:ctrl?ctrl.signal:undefined,
+            body:payloadStr
+          });
+          if(!resp.ok)continue;
+          const data=await resp.json();
+          if(runId!==S.matchRunId)return;
+
+          const is4Stage=typeof data.engine==='string'&&data.engine.startsWith('slabmatch-4stage');
+          const isLegacyClip=data.engine==='jina-clip-v2';
+
+          // Stage 1 rejected non-stone photo cleanly
+          if(is4Stage&&data.stage1&&data.stage1.hasStone===false){
+            S.matches=[];
+            S.matchMeta={
+              engine:'4-Stage Stone AI',
+              hasStone:false,
+              surface:title,
+              tones:[],
+              stage1:data.stage1,
+              stage2:null,
+              stage3:data.stage3||{scannedPhotos:0,scannedAlbums:0,candidateCount:0},
+              stage4:data.stage4||{checkedLive:false,totalMatched:0,availableCount:0,unavailableCount:0,summary:'No natural stone detected'}
+            };
+            S.matching=false;
+            S.matchStage=4;
+            renderRes();
+            return;
+          }
+
+          if((is4Stage||isLegacyClip)&&Array.isArray(data.matches)&&data.matches.length){
+            if(data.stage1?.box)applyIsolatedStonePreview(refImg,data.stage1.box);
+
+            S.matchStage=4;
+            renderRes();
+            const liveChecked=await waitForLiveInventory();
+            if(runId!==S.matchRunId)return;
+
+            const rawRanked=data.matches.map(m=>({
+              code:m.code,
+              matchedImg:m.matchedImg||null,
+              matchedIndex:m.matchedIndex||null,
+              matchedTotal:m.matchedTotal||null,
+              score:m.score||0,
+              reason:m.reason||'Matching stone & veining',
+              apiAvailable:m.available
+            }));
+
+            const {matches:finalMatches,stage4}=finalizeStage4Availability(rawRanked,data.stage4,liveChecked);
+            if(finalMatches.length){
+              const s2=data.stage2||classifyStoneFromSig(primarySig||{tones:['natural','stone'],meanL:65,meanA:0,meanB:4,meanC:5,lSpread:25,neutralRatio:0.5,warmRatio:0.2,greenRatio:0,pinkRatio:0,darkRatio:0.1,brightWhiteRatio:0.2,strongRatio:0.08,horizRatio:0.5});
+              const topM=finalMatches[0];
+              S.matches=finalMatches;
+              S.matchMeta={
+                engine:'4-Stage Stone AI',
+                hasStone:true,
+                surface:data.stage1?.surfaceContext||title,
+                tones:(s2.dominantTones&&s2.dominantTones.length)?s2.dominantTones:((primarySig?.tones?.length)?primarySig.tones:['natural','stone']),
+                stage1:data.stage1||{
+                  hasStone:true,
+                  regionLabel:S.userCropped?'Selected stone area':'Detected stone surface',
+                  surfaceContext:title,
+                  box:primaryBox,
+                  reason:'Natural stone surface isolated'
+                },
+                stage2:s2,
+                stage3:{
+                  ...(data.stage3||{}),
+                  scannedPhotos:data.stage3?.scannedPhotos||getInventoryStats().photos,
+                  scannedAlbums:data.stage3?.scannedAlbums||getMatchInventory().length,
+                  candidateCount:finalMatches.length,
+                  topMatch:topM?{
+                    code:topM.albumCode,
+                    slabCode:topM.slabCode,
+                    albumName:topM.albumName,
+                    matchedIndex:topM.matchedIndex,
+                    matchedTotal:topM.matchedTotal,
+                    albumLocation:topM.albumLocation,
+                    score:topM.score,
+                    available:topM.available
+                  }:null,
+                  summary:data.stage3?.summary||`Top match: ${topM?.albumLocation||''} (${topM?.albumName||''})`
+                },
+                stage4
+              };
+              S.matching=false;
+              S.matchStage=4;
+              renderRes();
+              return;
+            }
+          }
+        }catch{/* Try next endpoint or fall through to 4-stage client engine */}
+        finally{if(timer)clearTimeout(timer);}
+      }
+    }
+  }
+
+  /* Offline / Fallback 4-Stage Client-Side Recognizer */
+  try{
+    if(!refImg)refImg=await loadImgEl(refSrc);
+    if(!candList.length)candList=detectStoneCandidates(refImg);
+    const bestCand=candList[0];
+    const activeBox=(S.userCropped&&S.crop)?[S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1]:(bestCand?bestCand.box:[0.14,0.16,0.86,0.84]);
+    const qSig=primarySig||extractRegionSig(refImg,activeBox[0],activeBox[1],activeBox[2],activeBox[3],true);
+    const stoneLikelihood=scoreStoneRegionQuality(qSig,0.08);
+    applyIsolatedStonePreview(refImg,activeBox);
+
+    const stage1={
+      hasStone:Boolean(S.userCropped||stoneLikelihood>=0.20),
+      confidence:Number(Math.min(0.95,Math.max(0.2,stoneLikelihood)).toFixed(2)),
+      box:activeBox,
+      regionLabel:S.userCropped?'User-focused stone area':(bestCand?.label||'Center stone surface'),
+      surfaceContext:S.userCropped?'Selected stone area':(bestCand?.label||title),
+      candidatesEvaluated:candList.length||1,
+      reason:stoneLikelihood>=0.20||S.userCropped
+        ?`Isolated natural stone in ${(S.userCropped?'your selected frame':(bestCand?.label||'center region')).toLowerCase()}`
+        :'No clear natural stone texture detected in this photo. Drag the frame onto the stone surface or upload a closer photo.'
+    };
+
+    if(!stage1.hasStone){
+      if(runId!==S.matchRunId)return;
+      S.matches=[];
+      S.matchMeta={
+        engine:'4-Stage Visual AI',
+        hasStone:false,
+        surface:title,
+        tones:[],
+        stage1,
+        stage2:null,
+        stage3:{scannedPhotos:0,scannedAlbums:0,candidateCount:0},
+        stage4:{checkedLive:false,totalMatched:0,availableCount:0,unavailableCount:0,summary:'No natural stone detected'}
+      };
+      S.matching=false;
+      S.matchStage=4;
+      renderRes();
+      return;
+    }
+
+    // Stage 2: Recognize stone type, variety, tone & veining from isolated crop
+    const stage2=classifyStoneFromSig(qSig);
+    S.matchStage=3;
+    renderRes();
+
+    // Stage 3: Match against every photo in the full SlabMatch inventory with stone-type + tone guardrails
+    const inventory=getMatchInventory();
+    let scannedPhotos=0;
+    const results=await Promise.all(inventory.map(async slab=>{
+      const photos=(Array.isArray(slab.imgs)&&slab.imgs.length)?slab.imgs:(slab.img?[slab.img]:[]);
+      let cmp=null,bestImg=slab.img||'',bestSig=null;
+      if(photos.length){
+        for(const p of photos){
+          const norm=String(p).replace(/^\/+/,'');
+          const hasPre=window.SLAB_VISUAL_SIGS&&(window.SLAB_VISUAL_SIGS[p]||window.SLAB_VISUAL_SIGS[norm]);
+          if(!hasPre&&p!==photos[0])continue;
+          const sSig=await getSlabSig(slab,p);
+          if(!sSig)continue;
+          scannedPhotos++;
+          const candCmp=compareVisualSigs(qSig,sSig);
+          if(!cmp||candCmp.raw>cmp.raw){cmp=candCmp;bestImg=p;bestSig=sSig;}
+        }
+      }
+      if(!cmp){
+        const sSig=await getSlabSig(slab);
+        if(!sSig)return null;
+        scannedPhotos++;
+        cmp=compareVisualSigs(qSig,sSig);
+        bestSig=sSig;
+      }
+      const tax=inferClientSlabTaxonomy(slab);
+      let adj=cmp.raw;
+
+      // Keep tone/subtype adjustments gentle so near-exact visual matches are never overridden
+      if(cmp.raw<0.86){
+        if(tax.tone===stage2.toneFamily)adj+=0.05;
+        else if((stage2.toneFamily==='White'&&tax.tone==='Warm')||(stage2.toneFamily==='Warm'&&tax.tone==='White'))adj+=0.01;
+        else adj-=0.10;
+        if(tax.subType===stage2.stoneSubType)adj+=0.03;
+      }
+
+      const toneL=tax.tone.toLowerCase(),grpL=tax.tradeGroup.toLowerCase();
+      const grpPhrase=grpL.includes(toneL)?grpL:`${toneL} ${grpL}`;
+      const reason=(tax.subType===stage2.stoneSubType&&tax.tone===stage2.toneFamily)
+        ?`Matching ${grpPhrase} · ${cmp.reason.toLowerCase()}`
+        :cmp.reason;
+      const slabTone=bestSig?classifyStoneFromSig(bestSig).toneFamily:tax.tone;
+      return{slab,code:slab.c,score:cmp.score,reason,raw:adj,matchedImg:bestImg,slabTone,slabSig:bestSig};
+    }));
+    if(runId!==S.matchRunId)return;
+
+    const allScored=results.filter(Boolean).sort((a,b)=>b.raw-a.raw);
+    const qt=stage2.toneFamily;
+    const locked=allScored.filter(it=>{
+      const st=it.slabTone,ss=it.slabSig||{};
+      if(qt==='Green')return st==='Green'||(ss.greenRatio||0)>=0.14;
+      if(qt==='Grey')return (st==='Grey'||st==='White'||st==='Dark')&&(ss.greenRatio||0)<0.10&&(ss.pinkRatio||0)<0.08&&(ss.warmRatio||0)<0.16&&(ss.meanB||0)<5.8;
+      if(qt==='White')return (st==='White'||st==='Grey')&&(ss.greenRatio||0)<0.10&&(ss.pinkRatio||0)<0.09&&(ss.warmRatio||0)<0.18&&(ss.darkRatio||0)<0.35&&(ss.meanB||0)<6.0;
+      if(qt==='Dark')return (st==='Dark'||st==='Grey')&&(ss.greenRatio||0)<0.14&&(ss.brightWhiteRatio||0)<0.35&&(ss.pinkRatio||0)<0.10&&(ss.warmRatio||0)<0.20;
+      if(qt==='Warm')return (st==='Warm'||(st==='White'&&(ss.warmRatio||0)>=0.08))&&(ss.greenRatio||0)<0.12&&(ss.darkRatio||0)<0.45;
+      return true;
+    });
+    const scored=locked.length>=2?locked:allScored;
+    const topRaw=scored[0]?.raw||0;
+    const minRaw=Math.max(0.45,topRaw-0.14);
+    const shortlisted=[];
+    for(const item of scored){
+      if(shortlisted.length>=2&&item.raw<minRaw)continue;
+      shortlisted.push(item);
+      if(shortlisted.length>=12)break;
+    }
+
+    // Stage 4: Wait for live inventory availability and prioritize available slabs
+    S.matchStage=4;
+    renderRes();
+    const liveChecked=await waitForLiveInventory();
+    if(runId!==S.matchRunId)return;
+
+    const {matches:finalMatches,stage4}=finalizeStage4Availability(shortlisted,null,liveChecked);
+    const fallbackMatches=finalMatches.length
+      ?finalMatches
+      :getMatchLibrary().slice(0,4).map(slab=>({slab,score:0,reason:'Matching stone tone',available:slab.available!==false,availabilityLabel:slab.available!==false?'Available in stock':'Currently unavailable',slabPhotos:Array.isArray(slab.imgs)?slab.imgs.length:1}));
+
+    S.matches=fallbackMatches;
+    S.matchMeta={
+      engine:'4-Stage Visual AI',
+      hasStone:true,
+      surface:stage1.surfaceContext||title,
+      tones:stage2.dominantTones,
+      stage1,
+      stage2,
+      stage3:{
+        scannedPhotos:inventory.reduce((acc,p)=>acc+(Array.isArray(p.imgs)?p.imgs.length:1),0),
+        scannedAlbums:inventory.length,
+        candidateCount:fallbackMatches.length,
+        summary:`Matched ${fallbackMatches.length} closest lots across ${inventory.length} albums`
+      },
+      stage4
+    };
+  }catch{
+    if(runId!==S.matchRunId)return;
+    const avail=getMatchLibrary().slice(0,4);
+    S.matches=avail.map(slab=>({slab,score:0,reason:'Visual match',available:true,availabilityLabel:'Available in stock',slabPhotos:Array.isArray(slab.imgs)?slab.imgs.length:1}));
+    S.matchMeta={
+      engine:'4-Stage Visual AI',
+      hasStone:true,
+      surface:'Reference photo',
+      tones:['ivory','sand','taupe'],
+      stage1:{hasStone:true,regionLabel:'Reference surface',surfaceContext:'Reference photo',reason:'Photo analyzed'},
+      stage2:{stoneType:'Natural Marble',recognizedVariety:'Natural Marble',toneFamily:'Warm',veiningStyle:'Natural veining',dominantTones:['ivory','sand','taupe']},
+      stage3:{scannedPhotos:avail.length,scannedAlbums:avail.length,candidateCount:avail.length},
+      stage4:{checkedLive:liveCatalogueSynced,totalMatched:avail.length,availableCount:avail.length,unavailableCount:0,summary:`${avail.length} available in stock`}
+    };
+  }
+  S.matching=false;
+  S.matchStage=4;
+  renderRes();
+}
+
+function renderPipelineStrip(meta,isLoading,activeStage){
+  const el=$('#resPipeline');
+  if(!el)return;
+  if(isLoading){
+    const steps=[
+      {n:'01',k:'Focus',v:'Locating natural stone…'},
+      {n:'02',k:'Stone',v:'Identifying type & tone…'},
+      {n:'03',k:'Match',v:'Comparing catalogue…'},
+      {n:'04',k:'Stock',v:'Checking availability…'}
+    ];
+    el.classList.add('is-loading');
+    el.innerHTML=steps.map((st,i)=>{
+      const idx=i+1;
+      const cls=idx<activeStage?'is-done':(idx===activeStage?'is-active':'');
+      return`<div class="res-pipe-step ${cls}"><div class="res-pipe-head"><span class="res-pipe-num">${esc(st.n)}</span><b>${esc(st.k)}</b></div><p class="res-pipe-main">${esc(st.v)}</p></div>`;
+    }).join('');
+    return;
+  }
+  el.classList.remove('is-loading');
+  if(!meta)return;
+  const s1=meta.stage1||{};
+  const s3=meta.stage3||{};
+  const s4=meta.stage4||{};
+
+  const st1Main=s1.hasStone===false?'No stone detected':(s1.surfaceContext||s1.regionLabel||'Stone isolated');
+  const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal}:null);
+  const st3Main=s1.hasStone===false
+    ?'0 matches'
+    :(topM&&(topM.slabCode||topM.code)
+        ?((topM.matchedTotal||1)>1?`${topM.code} · #${topM.matchedIndex||1}/${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
+        :`${s3.candidateCount||0} match${(s3.candidateCount||0)===1?'':'es'}`);
+  const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} in stock`:'On request');
+
+  const items=[
+    {k:'Focus',m:st1Main,warn:s1.hasStone===false},
+    {k:'Top match',m:st3Main,warn:false},
+    {k:'Availability',m:st4Main,warn:s1.hasStone!==false&&s4.availableCount===0}
+  ];
+  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><span class="res-pipe-label">${esc(it.k)}</span><p class="res-pipe-main">${esc(it.m)}</p></div>`).join('');
+}
+
+/* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
+export function renderRes(){
+  const grid=$('#resGrid');
+  if(!grid)return;
+  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones'),availBar=$('#resAvailBar');
+
+  if(!S.matches&&!S.matching){
+    runAutoMatch();
+    return;
+  }
+
+  if(S.matching){
+    const stageLabels=[
+      'Studying photo to isolate natural stone…',
+      'Recognizing stone type, tone & veining…',
+      'Matching against available inventory…',
+      'Verifying live slab availability…'
+    ];
+    const active=Math.max(1,Math.min(4,S.matchStage||1));
+    if(kEl)kEl.textContent=`Step ${active} of 4`;
+    if(titleEl)titleEl.textContent='Analyzing reference photo';
+    if(tonesEl)tonesEl.textContent=stageLabels[active-1];
+    if(availBar){availBar.hidden=true;availBar.innerHTML='';}
+    renderPipelineStrip(null,true,active);
+    grid.innerHTML=`<div class="res-loading" role="status" aria-live="polite"><span class="res-bar-loader" aria-hidden="true"></span><span>${esc(stageLabels[active-1])}</span></div>`;
+    return;
+  }
+
+  const allItems=S.matches||[];
+  const meta=S.matchMeta||{engine:'Visual Stone Match',hasStone:true,surface:'Reference photo',tones:['ivory','sand','taupe']};
+  renderPipelineStrip(meta,false,4);
+
+  // Non-stone photo handled cleanly instead of returning random images
+  if(meta.hasStone===false){
+    if(kEl)kEl.textContent='Stone check';
+    if(titleEl)titleEl.textContent='No natural stone detected';
+    if(tonesEl)tonesEl.textContent=meta.stage1?.reason||'Frame the marble or stone surface closer so we can recognize it accurately.';
+    if(availBar){availBar.hidden=true;availBar.innerHTML='';}
+    grid.innerHTML=`<div class="res-empty"><p class="res-empty-k">Stone check</p><h3>No natural stone surface detected</h3><p>${esc(meta.stage1?.reason||'We studied your photo and could not find a clear natural stone surface. Drag the focus frame directly onto the stone area or upload a closer photo of the marble/stone.')}</p><div class="res-empty-actions"><button type="button" class="btn s" data-go="review">Adjust stone crop →</button><button type="button" class="btn o s" id="resUploadNew">Upload another photo</button></div></div>`;
+    const upBtn=$('#resUploadNew');
+    if(upBtn)upBtn.onclick=()=>$('#file').click();
+    const selEl=$('#resSel');
+    if(selEl){
+      const n=S.sel.length;
+      selEl.innerHTML=n
+        ?`<strong>${n} material${n===1?'':'s'} selected</strong> <span class="mu">· ${esc(S.sel.map(s=>s.n).join(', '))}</span>`
+        :`<strong>No materials selected</strong> <span class="mu">· Adjust your photo to view matching slabs</span>`;
+    }
+    return;
+  }
+
+  const availCount=allItems.filter(x=>x.available!==false).length;
+  const unavailCount=allItems.length-availCount;
+  const visibleItems=(S.matchAvailOnly&&availCount>0)?allItems.filter(x=>x.available!==false):allItems;
+
+  const s2=meta.stage2;
+  if(kEl)kEl.textContent=s2?.stoneType||'Natural Stone';
+  if(titleEl){
+    const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
+    titleEl.textContent=recLabel;
+  }
+  if(tonesEl){
+    const parts=[];
+    if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
+    if(s2?.veiningStyle)parts.push(s2.veiningStyle);
+    if(meta.tones?.length)parts.push(meta.tones.join(', '));
+    tonesEl.textContent=parts.join(' · ')||`Tones: ${(meta.tones||[]).join(', ')}`;
+  }
+
+  if(availBar){
+    if(unavailCount>0){
+      availBar.hidden=false;
+      availBar.innerHTML=`<span class="res-avail-summary">${esc(meta.stage4?.summary||`${availCount} available · ${unavailCount} unavailable`)}</span><div class="res-avail-tabs" role="group" aria-label="Filter by stock availability"><button type="button" class="res-avail-tab${!S.matchAvailOnly?' is-on':''}" data-avail-filter="all">All (${allItems.length})</button><button type="button" class="res-avail-tab${S.matchAvailOnly?' is-on':''}" data-avail-filter="avail">In stock (${availCount})</button></div>`;
+    }else{
+      availBar.hidden=true;
+      availBar.innerHTML='';
+    }
+  }
+
+  grid.innerHTML=visibleItems.map((item)=>{
+    const {slab:s,available}=item;
+    const on=isSelected(s);
+    const isAvail=available!==false&&s.available!==false;
+    const st=isAvail?'In stock':'On request';
+    const albumCode=item.albumCode||s.baseCode||s.c;
+    const childIdx=item.matchedIndex||s.variantIdx||1;
+    const childTotal=item.matchedTotal||s.variantTotal||(Array.isArray(s.imgs)?s.imgs.length:1);
+    const codeMeta=childTotal>1?`${albumCode} #${childIdx}/${childTotal}`:s.c;
+    const detailLine=`${esc(codeMeta)} · ${esc(s.w)} × ${esc(s.h)} cm · <span class="res-st${isAvail?' is-ok':' is-out'}">${esc(st)}</span>`;
+    return`<article class="cat-card res-card${on?' is-picked':''}${isAvail?'':' is-unavail'}" data-slab="${esc(s.c)}" role="button" tabindex="0" aria-label="View ${esc(s.n)} (${esc(s.c)})"><div class="res-card-media"><div class="cat-card-bg ${stoneBgClass(s)}"${stoneBgStyle(s)} role="img" aria-label="${esc(s.n)}"></div></div><div class="res-card-info"><div class="res-card-top"><h3>${esc(s.n)}</h3><button type="button" class="res-pick-btn${on?' is-on':''}" data-pick="${esc(s.c)}" aria-pressed="${on}">${on?'✓ Selected':(isAvail?'+ Select':'+ Request')}</button></div><p class="res-card-meta">${detailLine}</p></div></article>`;
+  }).join('');
+
+  const n=S.sel.length;
+  const selEl=$('#resSel');
+  if(selEl){
+    selEl.innerHTML=n
+      ?`<strong>${n} material${n===1?'':'s'} selected</strong> <span class="mu">· ${esc(S.sel.map(s=>s.n).join(', '))}</span>`
+      :`<strong>No materials selected</strong> <span class="mu">· Select any matched slab to inquire</span>`;
+  }
+}
+
+export function initMatcherListeners() {
+(()=>{
+  const stage=$('#revCropStage'),lens=$('#revLens'),resetBtn=$('#revCropReset'),autoBtn=$('#revCropAuto');
+  if(!stage||!lens)return;
+  const MIN=0.14;
+  let mode=null,startX=0,startY=0,startCrop=null,rect=null;
+
+  function onDown(e){
+    const h=e.target.closest('[data-handle]');
+    mode=h?h.dataset.handle:'move';
+    rect=stage.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    startX=e.clientX;startY=e.clientY;
+    startCrop={...(S.crop||{x0:0.14,y0:0.16,x1:0.86,y1:0.84})};
+    e.preventDefault();
+    try{lens.setPointerCapture(e.pointerId)}catch{}
+  }
+  function onMove(e){
+    if(!mode||!rect||!startCrop)return;
+    const dx=(e.clientX-startX)/rect.width;
+    const dy=(e.clientY-startY)/rect.height;
+    let {x0,y0,x1,y1}=startCrop;
+    if(mode==='move'){
+      const w=x1-x0,h=y1-y0;
+      x0=Math.max(0,Math.min(1-w,x0+dx));
+      y0=Math.max(0,Math.min(1-h,y0+dy));
+      x1=x0+w;y1=y0+h;
+    }else{
+      if(mode.includes('w'))x0=Math.max(0,Math.min(x1-MIN,x0+dx));
+      if(mode.includes('e'))x1=Math.min(1,Math.max(x0+MIN,x1+dx));
+      if(mode.includes('n'))y0=Math.max(0,Math.min(y1-MIN,y0+dy));
+      if(mode.includes('s'))y1=Math.min(1,Math.max(y0+MIN,y1+dy));
+    }
+    S.crop={x0,y0,x1,y1};
+    S.userCropped=true;
+    S.matches=null;
+    applyLensBox();
+    updateCropHint('Custom stone focus locked · Stage 1 will study this area');
+  }
+  function onUp(e){
+    if(!mode)return;
+    mode=null;
+    try{lens.releasePointerCapture(e.pointerId)}catch{}
+  }
+  lens.addEventListener('pointerdown',onDown);
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+  window.addEventListener('pointercancel',onUp);
+  if(resetBtn){
+    resetBtn.addEventListener('click',()=>{
+      S.crop={x0:0.02,y0:0.02,x1:0.98,y1:0.98};
+      S.userCropped=true;
+      S.matches=null;
+      applyLensBox();
+      updateCropHint('Using full photo');
+    });
+  }
+  if(autoBtn){
+    autoBtn.addEventListener('click',()=>{
+      S.matches=null;
+      autoFrameStone($('#revImg'));
+    });
+  }
+  const initImg=$('#revImg');
+  if(initImg){
+    if(initImg.complete&&initImg.naturalWidth)autoFrameStone(initImg);
+    else initImg.addEventListener('load',()=>autoFrameStone(initImg),{once:true});
+  }
+  applyLensBox();
+})();
+$('#pick').onclick=$('#replace').onclick=()=>$('#file').click();
+$('#snap').onclick=()=>$('#cam').click();
+$('#file').onchange=e=>{pick(e.target.files[0]);e.target.value=''};$('#cam').onchange=e=>{pick(e.target.files[0]);e.target.value=''};
+const dz=$('#drop');
+['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('hot')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hot')}));
+dz.addEventListener('drop',e=>pick(e.dataTransfer.files[0]));dz.onclick=()=>$('#file').click();
+$('#resAvailBar')?.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-avail-filter]');
+  if(!btn)return;
+  S.matchAvailOnly=btn.dataset.availFilter==='avail';
+  renderRes();
+});
+$('#resGrid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]');
+  if(!b)return;
+  e.preventDefault();
+  e.stopPropagation();
+  const s=resolveProductByCode(b.dataset.pick)||allProducts.find(x=>x.c===b.dataset.pick);
+  if(!s)return;
+  toggleStone(s);
+});
+$('#resNext').onclick=()=>{if(!S.sel.length)return toast('Select a material first');S.cur=S.sel[0];go('inquiry')};
+}
