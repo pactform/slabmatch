@@ -15,10 +15,13 @@ import {
   cloudCatalogueReady,
   ensureCatalogueData,
   ensureSlabSigs,
+  getInventoryStats,
   getMatchInventory,
   getMatchLibrary,
+  getSlabVariant,
   getTone,
   isSelected,
+  liveCatalogueSynced,
   resolveProductByCode,
   toggleStone,
 } from './state.js';
