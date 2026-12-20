@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Minimal zero-bloat build pipeline for SlabMatch (GitHub Pages compatible).
- * - Bundles & minifies ES modules from `src/js/main.js` into content-hashed `assets/build/app.<hash>.js`
- * - Minifies `styles.css` into content-hashed `assets/build/styles.<hash>.css`
+ * - Bundles & minifies ES modules from `src/js/main.js` into content-hashed `/app.<hash>.js`
+ * - Minifies `styles.css` into content-hashed `/styles.<hash>.css`
+ * - Outputs at repo root (avoiding `build/` folders that GitHub sync/ignores may drop)
  * - Updates asset references across `index.html`, `privacy-policy/index.html`, `404.html`, and all route HTML files
  * - Syncs exact slab & album counts from `catalogue-data.js` and enforces single-H1 + robots directives
  */
@@ -18,7 +19,6 @@ import { readCatalogueStats, syncAllRouteHtml, syncSlabCountsInHtml } from './sy
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT, 'assets', 'build');
 
 function hash8(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 8);
@@ -30,16 +30,36 @@ function fmtBytes(n) {
 
 function rewriteAssetRefs(html, cssHref, jsSrc) {
   return html
-    .replace(/<link rel="stylesheet" href="(?:\/assets\/build\/styles\.[a-f0-9]+\.css|\/styles\.css(?:\?[^"]*)?)">/, `<link rel="stylesheet" href="${cssHref}">`)
-    .replace(/<script defer src="(?:\/assets\/build\/app\.[a-f0-9]+\.js|\/app\.js(?:\?[^"]*)?)"><\/script>/, `<script defer src="${jsSrc}"></script>`);
+    .replace(
+      /<link rel="stylesheet" href="(?:\/assets\/build\/styles\.[a-f0-9]+\.css|\/styles\.[a-f0-9]+\.css|\/styles\.css(?:\?[^"]*)?)">/,
+      `<link rel="stylesheet" href="${cssHref}">`
+    )
+    .replace(
+      /<script defer src="(?:\/assets\/build\/app\.[a-f0-9]+\.js|\/app\.[a-f0-9]+\.js|\/app\.js(?:\?[^"]*)?)"><\/script>/,
+      `<script defer src="${jsSrc}"></script>`
+    );
+}
+
+function cleanOldBundles() {
+  // Remove legacy assets/build/ folder if present
+  fs.rmSync(path.join(ROOT, 'assets', 'build'), { recursive: true, force: true });
+  // Remove previous root content-hashed bundles without touching source styles.css
+  for (const name of fs.readdirSync(ROOT)) {
+    if (/^(?:app|styles)\.[a-f0-9]{8}\.(?:js|css)$/.test(name)) {
+      fs.rmSync(path.join(ROOT, name), { force: true });
+    }
+  }
 }
 
 async function run() {
   // 1. Clean previous hashed build artifacts
-  fs.rmSync(OUT_DIR, { recursive: true, force: true });
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+  cleanOldBundles();
 
-  // 2. Bundle & minify modular JS (keeps catalogue-data.js, slab-sigs.js, globe-data.js external & lazy-loaded)
+  // 2. Ensure GitHub Pages serves static files directly without Jekyll filtering
+  const noJekyllPath = path.join(ROOT, '.nojekyll');
+  if (!fs.existsSync(noJekyllPath)) fs.writeFileSync(noJekyllPath, '', 'utf8');
+
+  // 3. Bundle & minify modular JS (keeps catalogue-data.js, slab-sigs.js, globe-data.js external & lazy-loaded)
   const jsResult = await esbuild.build({
     entryPoints: [path.join(ROOT, 'src', 'js', 'main.js')],
     bundle: true,
@@ -52,10 +72,10 @@ async function run() {
   const jsBuf = Buffer.from(jsResult.outputFiles[0].contents);
   const jsHash = hash8(jsBuf);
   const jsFile = `app.${jsHash}.js`;
-  const jsHref = `/assets/build/${jsFile}`;
-  fs.writeFileSync(path.join(OUT_DIR, jsFile), jsBuf);
+  const jsHref = `/${jsFile}`;
+  fs.writeFileSync(path.join(ROOT, jsFile), jsBuf);
 
-  // 3. Minify CSS with cascade layers intact (no bundling so root-relative image URLs stay untouched)
+  // 4. Minify CSS with cascade layers intact (no bundling so root-relative image URLs stay untouched)
   const cssSource = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   const cssResult = await esbuild.transform(cssSource, {
     loader: 'css',
@@ -65,17 +85,17 @@ async function run() {
   const cssBuf = Buffer.from(cssResult.code, 'utf8');
   const cssHash = hash8(cssBuf);
   const cssFile = `styles.${cssHash}.css`;
-  const cssHref = `/assets/build/${cssFile}`;
-  fs.writeFileSync(path.join(OUT_DIR, cssFile), cssBuf);
+  const cssHref = `/${cssFile}`;
+  fs.writeFileSync(path.join(ROOT, cssFile), cssBuf);
 
-  // 4. Sync root index.html counts + hashed asset references
+  // 5. Sync root index.html counts + hashed asset references
   const stats = readCatalogueStats(ROOT);
   const indexPath = path.join(ROOT, 'index.html');
   const indexRaw = fs.readFileSync(indexPath, 'utf8');
   const indexUpdated = syncSlabCountsInHtml(rewriteAssetRefs(indexRaw, cssHref, jsHref), stats);
   fs.writeFileSync(indexPath, indexUpdated, 'utf8');
 
-  // 5. Sync standalone privacy-policy/index.html stylesheet reference
+  // 6. Sync standalone privacy-policy/index.html stylesheet reference
   const privacyPath = path.join(ROOT, 'privacy-policy', 'index.html');
   if (fs.existsSync(privacyPath)) {
     const privacyRaw = fs.readFileSync(privacyPath, 'utf8');
@@ -83,10 +103,10 @@ async function run() {
     fs.writeFileSync(privacyPath, privacyUpdated, 'utf8');
   }
 
-  // 6. Regenerate 404.html & all pre-rendered sub-route index.html files
+  // 7. Regenerate 404.html & all pre-rendered sub-route index.html files
   const { routes } = syncAllRouteHtml(ROOT, indexUpdated);
 
-  // 7. Report summary metrics
+  // 8. Report summary metrics
   const cssRawBuf = Buffer.from(cssSource, 'utf8');
   console.log(`Built ${jsHref}: raw ${fmtBytes(jsBuf.length)} | gzip ${fmtBytes(zlib.gzipSync(jsBuf).length)}`);
   console.log(`Built ${cssHref}: raw ${fmtBytes(cssBuf.length)} | gzip ${fmtBytes(zlib.gzipSync(cssBuf).length)} (source raw ${fmtBytes(cssRawBuf.length)})`);
