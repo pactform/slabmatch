@@ -348,6 +348,7 @@ export function initAnimations() {
     let craftHovering = false;
     let active = false;
     const craftImg = root.querySelector('#aboutCraftImg');
+    const craftVideo = root.querySelector('#aboutCraftVideo');
     const craftLabel = root.querySelector('#aboutCraftLabel');
     const craftDesc = root.querySelector('#aboutCraftDesc');
     let craftSwapTimer = 0;
@@ -361,11 +362,29 @@ export function initAnimations() {
         el.classList.toggle('is-lit', on);
         el.setAttribute('aria-selected', String(on));
       });
+      const nextVideo = target.dataset.craftVideo;
       const nextSrc = target.dataset.craftImg;
       const labelText = target.textContent.trim();
       const descText = target.dataset.craftDesc || '';
       if (craftLabel) craftLabel.textContent = labelText;
       if (craftDesc) craftDesc.textContent = descText;
+      if (craftVideo && nextVideo) {
+        if (craftVideo.getAttribute('src') !== nextVideo) {
+          clearTimeout(craftSwapTimer);
+          craftVideo.classList.add('is-swapping');
+          craftSwapTimer = setTimeout(() => {
+            if (nextSrc) craftVideo.setAttribute('poster', nextSrc);
+            craftVideo.setAttribute('src', nextVideo);
+            craftVideo.setAttribute('aria-label', `${labelText} stone fabrication`);
+            craftVideo.load();
+            if (!reduced.matches) craftVideo.play().catch(() => {});
+            requestAnimationFrame(() => craftVideo.classList.remove('is-swapping'));
+          }, 120);
+        } else if (!reduced.matches && craftVideo.paused) {
+          craftVideo.play().catch(() => {});
+        }
+        return;
+      }
       if (craftImg && nextSrc && craftImg.getAttribute('src') !== nextSrc) {
         clearTimeout(craftSwapTimer);
         craftImg.classList.add('is-swapping');
@@ -379,6 +398,7 @@ export function initAnimations() {
     const stopCraft = () => {
       clearInterval(craftTimer);
       craftTimer = 0;
+      if (craftVideo && !craftVideo.paused) craftVideo.pause();
     };
     const startCraft = () => {
       stopCraft();
@@ -389,7 +409,7 @@ export function initAnimations() {
         if (craftHovering || craftLocked || document.hidden) return;
         craftIdx = (craftIdx + 1) % craftItems.length;
         setCraft(craftIdx);
-      }, 3400);
+      }, 6500);
     };
     if (craftGrid) {
       craftItems.forEach((el, i) => {
