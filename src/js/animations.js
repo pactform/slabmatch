@@ -512,6 +512,7 @@ export function initAnimations() {
       '.sm-about-body', '.sm-flow-intro', '.sm-flow-list > li', '.sm-prod-head', '.sm-marquee-viewport',
       '.sm-aud-head', '.sm-aud-grid > li', '.sm-home-faq .sm-sec-head', '#homeFaqList .faq-open',
       '.cat-topbar', '.tt-sub-head', '.cases-head', '.prod-head', '.prod-row', '.prod-foot',
+      '.prod-hero', '.prod-sec-head', '.prod-cap', '.prod-reel', '.prod-step', '.prod-drylay-banner', '.prod-cta',
       '.about-head', '.about-icons > li', '.about-trace-top', '.about-map-footer', '.about-chain > li',
       '.about-clients', '.about-foot', '.rev-head', '.rev-steps', '.rev-panel-bar', '.rev-checks > li',
       '.rev-actions', '.rev-note', '.res-ref', '.res-foot', '.inq-head', '.inq-material',
@@ -602,5 +603,52 @@ export function initAnimations() {
       if (reduced.matches) document.body.classList.remove('sm-page-anim');
     });
     requestAnimationFrame(queueScan);
+  })();
+
+  /* Production page: discipline filter tabs & viewport-aware workshop reels */
+  (() => {
+    const view = document.getElementById('production');
+    if (!view) return;
+    const filters = [...view.querySelectorAll('[data-prod-filter]')];
+    const caps = [...view.querySelectorAll('.prod-cap')];
+    filters.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.prodFilter || 'all';
+        filters.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        caps.forEach((card) => {
+          const match = key === 'all' || card.dataset.prodGroup === key;
+          card.hidden = !match;
+          if (match) card.classList.add('sm-anim-in');
+        });
+      });
+    });
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reels = [...view.querySelectorAll('[data-prod-reel] video')];
+    if (reels.length && 'IntersectionObserver' in window) {
+      const reelIO = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            const v = e.target;
+            if (e.isIntersecting && !reduced.matches) v.play().catch(() => {});
+            else if (!v.paused) v.pause();
+          });
+        },
+        { threshold: 0.25 }
+      );
+      reels.forEach((v) => reelIO.observe(v));
+    }
+    reels.forEach((v) => {
+      const fig = v.closest('[data-prod-reel]');
+      if (!fig) return;
+      fig.addEventListener('click', () => {
+        if (v.paused) v.play().catch(() => {});
+        else v.pause();
+      });
+    });
   })();
 }
