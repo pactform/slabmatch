@@ -3442,7 +3442,7 @@ a.chk-link:hover,a.chk-link:focus-visible{
    PRODUCTION PAGE REDESIGN — Editorial Architectural Showcase
    ============================================================ */
 main.wrap:has(#production.on){max-width:none;padding:0 0 64px}
-#production{display:flex;flex-direction:column;gap:clamp(56px,7vw,92px);padding-bottom:24px}
+#production{display:flex;flex-direction:column;gap:clamp(56px,7vw,92px);padding:0 0 24px}
 #production:not(.on){display:none}
 #production>:not(.prod-hero){width:min(1260px,calc(100% - 48px));margin-inline:auto}
 .prod-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:10.5px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
@@ -3560,7 +3560,7 @@ main.wrap:has(#production.on){max-width:none;padding:0 0 64px}
    ABOUT PAGE REDESIGN — Full-bleed Editorial, Borderless, Globe-Centered
    ============================================================ */
 main.wrap:has(#about.on){max-width:none;padding:0 0 72px}
-#about{display:flex;flex-direction:column;gap:0}
+#about{display:flex;flex-direction:column;gap:0;padding:0}
 #about:not(.on){display:none}
 #about>:not(.about-hero){width:min(1260px,calc(100% - 48px));margin-inline:auto}
 
