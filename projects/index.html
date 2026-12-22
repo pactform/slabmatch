@@ -35,7 +35,7 @@
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap"></noscript>
-<link rel="stylesheet" href="/styles.000af69d.css">
+<link rel="stylesheet" href="/styles.50776d75.css">
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to main content</a>
@@ -815,72 +815,78 @@
 
 <!-- 14 ABOUT -->
 <section class="view" id="about">
-  <div class="about-head">
-    <div class="about-head-main">
-      <h2 data-view-heading>About SlabMatch.</h2>
+  <header class="about-hero">
+    <div class="about-photo team" role="img" aria-label="SlabMatch stone fabrication warehouse and slab inventory floor"></div>
+    <div class="about-hero-scrim" aria-hidden="true"></div>
+    <div class="about-head">
+      <div class="about-head-main">
+        <h2 data-view-heading>About SlabMatch.</h2>
+      </div>
+      <p class="lead">Quarry-direct stone. Finished in China. Delivered worldwide.</p>
     </div>
-    <p class="lead">Quarry-direct stone. Finished in China. Delivered worldwide.</p>
-  </div>
-
-  <div class="about-photo team" role="img" aria-label="SlabMatch stone fabrication warehouse and slab inventory floor"></div>
+  </header>
 
   <div class="about-trace" id="aboutTraceSection" aria-labelledby="about-trace-title">
-    <div class="about-trace-top">
-      <div>
-        <h2 id="about-trace-title">Quarry to site, traced.</h2>
-        <p class="about-trace-sub">Raw blocks travel to China for finishing, then ship directly to your project.</p>
+    <div class="about-trace-layout">
+      <div class="about-trace-left">
+        <div class="about-trace-top">
+          <div>
+            <h2 id="about-trace-title">Quarry to site, traced.</h2>
+            <p class="about-trace-sub">Raw blocks travel to China for finishing, then ship directly to your project.</p>
+          </div>
+        </div>
+
+        <ol class="about-chain" aria-label="3-stage supply chain">
+          <li>
+            <span class="about-chain-n">01</span>
+            <div class="about-chain-body">
+              <h3>Quarry Blocks</h3>
+              <p>Stone quarry around the world</p>
+            </div>
+          </li>
+          <li>
+            <span class="about-chain-n">02</span>
+            <div class="about-chain-body">
+              <h3>China Hub</h3>
+              <p>Cut · Polish · Dry-lay QC</p>
+            </div>
+          </li>
+          <li>
+            <span class="about-chain-n">03</span>
+            <div class="about-chain-body">
+              <h3>Global Delivery</h3>
+              <p>Video QC · Export crate</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="about-map-frame">
+        <div class="about-globe-stage" id="aboutGlobeStage">
+          <canvas class="about-globe-canvas" id="aboutGlobeCanvas" role="img" aria-label="Interactive 360-degree gold Earth globe showing China highlighted in solid gold, global quarry routes into China, and worldwide finished slab exports"></canvas>
+          <div class="about-globe-cue" id="aboutGlobeCue" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/>
+              <polyline points="16.5 3.8 16.5 7 13.3 7"/>
+            </svg>
+            <span>Drag to rotate 360°</span>
+          </div>
+        </div>
+
+        <div class="about-map-footer" aria-live="polite">
+          <div class="about-map-legend">
+            <span><i class="leg-china" aria-hidden="true"></i>China Hub</span>
+            <span aria-hidden="true" class="about-sep">·</span>
+            <span><i class="leg-line is-in" aria-hidden="true"></i>Raw blocks → China</span>
+            <span aria-hidden="true" class="about-sep">·</span>
+            <span><i class="leg-line is-out" aria-hidden="true"></i>Finished slabs → Global</span>
+          </div>
+          <div class="about-map-status">
+            <span class="about-map-summary">Comprehensive logistics from China to the world</span>
+          </div>
+        </div>
       </div>
     </div>
-
-    <div class="about-map-frame">
-      <div class="about-globe-stage" id="aboutGlobeStage">
-        <canvas class="about-globe-canvas" id="aboutGlobeCanvas" role="img" aria-label="Interactive 360-degree gold Earth globe showing China highlighted in solid gold, global quarry routes into China, and worldwide finished slab exports"></canvas>
-        <div class="about-globe-cue" id="aboutGlobeCue" aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6"/>
-            <polyline points="16.5 3.8 16.5 7 13.3 7"/>
-          </svg>
-          <span>Drag to rotate 360°</span>
-        </div>
-      </div>
-
-      <div class="about-map-footer" aria-live="polite">
-        <div class="about-map-legend">
-          <span><i class="leg-china" aria-hidden="true"></i>China Hub</span>
-          <span aria-hidden="true" class="about-sep">·</span>
-          <span><i class="leg-line is-in" aria-hidden="true"></i>Raw blocks → China</span>
-          <span aria-hidden="true" class="about-sep">·</span>
-          <span><i class="leg-line is-out" aria-hidden="true"></i>Finished slabs → Global</span>
-        </div>
-        <div class="about-map-status">
-          <span class="about-map-summary">Comprehensive logistics from China to the world</span>
-        </div>
-      </div>
-    </div>
-
-    <ol class="about-chain" aria-label="3-stage supply chain">
-      <li>
-        <span class="about-chain-n">01</span>
-        <div class="about-chain-body">
-          <h3>Quarry Blocks</h3>
-          <p>Stone quarry around the world</p>
-        </div>
-      </li>
-      <li>
-        <span class="about-chain-n">02</span>
-        <div class="about-chain-body">
-          <h3>China Hub</h3>
-          <p>Cut · Polish · Dry-lay QC</p>
-        </div>
-      </li>
-      <li>
-        <span class="about-chain-n">03</span>
-        <div class="about-chain-body">
-          <h3>Global Delivery</h3>
-          <p>Video QC · Export crate</p>
-        </div>
-      </li>
-    </ol>
   </div>
 
   <div class="about-why-infographic" id="aboutWhyInfographic" aria-labelledby="about-why-title">
