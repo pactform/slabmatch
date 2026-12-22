@@ -182,8 +182,11 @@ export function buildRouteHtml(base, route, stats) {
     `<meta name="twitter:description" content="${safeDesc}">`
   );
 
-  // Demote any existing H1[data-view-heading] to H2, then promote ONLY this route's heading to H1
+  // Demote any existing H1[data-view-heading] to H2, then promote ONLY this route's heading to H1,
+  // and activate ONLY this route's <section class="view on"> for instant zero-CLS first paint
   if (route.viewId !== 'home') {
+    html = html.replace(/<link rel="preload" as="image" href="\/hero-intro(?:-mobile)?\.webp"[^>]*>\r?\n?/g, '');
+    html = html.replace('<section class="view on" id="home">', '<section class="view" id="home">');
     html = html.replace(
       /<h1([^>]*\bdata-view-heading\b[^>]*)>([\s\S]*?)<\/h1>/g,
       '<h2$1>$2</h2>'
@@ -192,7 +195,7 @@ export function buildRouteHtml(base, route, stats) {
     const idx = html.indexOf(viewMarker);
     if (idx !== -1) {
       const before = html.slice(0, idx);
-      const after = html.slice(idx);
+      const after = `<section class="view on" id="${route.viewId}">` + html.slice(idx + viewMarker.length);
       const replacedAfter = after.replace(
         /<h2([^>]*\bdata-view-heading\b[^>]*)>([\s\S]*?)<\/h2>/,
         '<h1$1>$2</h1>'

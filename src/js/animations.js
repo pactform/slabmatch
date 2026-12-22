@@ -628,7 +628,7 @@ export function initAnimations() {
     });
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const reels = [...view.querySelectorAll('[data-prod-reel] video')];
+    const reels = [...view.querySelectorAll('[data-prod-reel] video, .prod-hero video')];
     if (reels.length && 'IntersectionObserver' in window) {
       const reelIO = new IntersectionObserver(
         (entries) => {
@@ -638,9 +638,20 @@ export function initAnimations() {
             else if (!v.paused) v.pause();
           });
         },
-        { threshold: 0.25 }
+        { threshold: 0.2 }
       );
       reels.forEach((v) => reelIO.observe(v));
+    }
+    const homeVid = document.querySelector('.sm-about-video');
+    if (homeVid && 'IntersectionObserver' in window) {
+      new IntersectionObserver(
+        (entries) => {
+          const vis = entries.some((e) => e.isIntersecting);
+          if (vis && !reduced.matches) homeVid.play().catch(() => {});
+          else if (!homeVid.paused) homeVid.pause();
+        },
+        { threshold: 0.15 }
+      ).observe(homeVid);
     }
     reels.forEach((v) => {
       const fig = v.closest('[data-prod-reel]');
