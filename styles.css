@@ -3573,7 +3573,7 @@ main.wrap:has(#about.on){max-width:none;padding:0 0 72px}
 .about-hero .about-head .lead{margin:0;max-width:440px;font-size:clamp(14px,1.4vw,16.5px);line-height:1.6;color:rgba(245,244,240,.82)}
 
 /* Split Supply Chain + 360° Globe (borderless) */
-#about .about-trace{padding:clamp(48px,6.5vw,84px) 0;border-bottom:1px solid rgba(255,255,255,.08)}
+#about .about-trace{padding:clamp(48px,6.5vw,84px) 0;border:0}
 .about-trace-layout{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:clamp(32px,5vw,72px);align-items:center}
 .about-trace-left{display:flex;flex-direction:column;gap:clamp(28px,3.5vw,44px)}
 #about .about-trace-top{margin:0}
@@ -3582,8 +3582,8 @@ main.wrap:has(#about.on){max-width:none;padding:0 0 72px}
 
 /* Borderless 3-stage vertical timeline */
 #about .about-chain{display:flex;flex-direction:column;margin:0;padding:0;border:0;background:transparent;gap:0}
-#about .about-chain li{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:baseline;gap:14px;padding:18px 0;border:0;border-top:1px solid rgba(255,255,255,.09);background:transparent}
-#about .about-chain li:last-child{border-bottom:1px solid rgba(255,255,255,.09)}
+#about .about-chain li{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:baseline;gap:14px;padding:16px 0;border:0;background:transparent}
+#about .about-chain li:last-child{border:0}
 #about .about-chain li::after{display:none}
 #about .about-chain li:hover{background:transparent}
 #about .about-chain-n{font-size:11.5px;font-weight:600;letter-spacing:.14em;color:var(--gold)}
@@ -3592,23 +3592,23 @@ main.wrap:has(#about.on){max-width:none;padding:0 0 72px}
 
 #about .about-map-frame{min-width:0}
 #about .about-globe-stage{height:clamp(380px,42vw,520px)}
-#about .about-map-footer{padding:14px 0 0;border-top:1px solid rgba(255,255,255,.07);margin-top:8px}
+#about .about-map-footer{padding:14px 0 0;border:0;margin-top:8px}
 
 /* Why China Finishing — open borderless editorial metrics + craft videos */
-#about .about-why-infographic{padding:clamp(48px,6.5vw,84px) 0;border-bottom:1px solid rgba(255,255,255,.08)}
+#about .about-why-infographic{padding:clamp(48px,6.5vw,84px) 0;border:0}
 #about .about-why-head{margin-bottom:clamp(28px,3.5vw,44px);display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 #about .about-why-head h2{font-size:clamp(26px,3.2vw,38px);font-weight:400;letter-spacing:-.026em;line-height:1.12;margin:0}
 #about .about-why-head p{margin:0;font-size:14px}
 #about .about-why-bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,4.5vw,64px) clamp(32px,5vw,72px)}
-#about .about-stat-card{border:0;border-top:1px solid rgba(255,255,255,.1);background:transparent;padding:26px 0 0;border-radius:0;box-shadow:none}
+#about .about-stat-card{border:0;background:transparent;padding:12px 0 0;border-radius:0;box-shadow:none}
 #about .about-stat-card.is-wide{grid-column:auto}
-#about .about-stat-card.is-craft-showcase{grid-column:1/-1;padding:36px 0 0;border-top:1px solid rgba(255,255,255,.1)}
+#about .about-stat-card.is-craft-showcase{grid-column:1/-1;padding:24px 0 0;border:0}
 #about .about-stat-num{font-size:clamp(36px,4.4vw,54px);font-weight:300;letter-spacing:-.03em}
 #about .about-craft-layout{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(28px,4.5vw,56px);align-items:center}
 #about .about-craft-preview{border:0;aspect-ratio:16/10;min-height:280px}
 
 /* Built for + Footer — borderless horizontal strip */
-#about .about-clients{padding:clamp(32px,4.5vw,48px) 0;border:0;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+#about .about-clients{padding:clamp(32px,4.5vw,48px) 0;border:0;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
 #about .about-who{gap:14px clamp(20px,3vw,42px)}
 #about .about-foot{padding:clamp(32px,4.5vw,48px) 0 0;border:0;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 
