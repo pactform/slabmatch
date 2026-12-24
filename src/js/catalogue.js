@@ -63,6 +63,23 @@ function renderSpecRows(container, rows) {
     .join('');
 }
 
+let invOrderMode = 'random';
+const invShuffleRank = new Map();
+
+function ensureShuffleRanks(list) {
+  const missing = [];
+  for (let i = 0; i < list.length; i++) {
+    const key = list[i].c || String(i);
+    if (!invShuffleRank.has(key)) missing.push(key);
+  }
+  if (!missing.length) return;
+  for (let i = missing.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [missing[i], missing[j]] = [missing[j], missing[i]];
+  }
+  missing.forEach((key) => invShuffleRank.set(key, Math.random()));
+}
+
 export function renderInv(keepCount) {
   const grid = $('#invGrid');
   if (!grid) return;
@@ -78,12 +95,12 @@ export function renderInv(keepCount) {
   }
   const qEl = $('#q');
   const q = qEl ? qEl.value.trim().toLowerCase() : '';
-  const filterKey = `${q}|${invFilter.avail}|${invFilter.type}|${invFilter.tone}|${invFilter.origin}|${invFilter.size}`;
+  const filterKey = `${invOrderMode}|${q}|${invFilter.avail}|${invFilter.type}|${invFilter.tone}|${invFilter.origin}|${invFilter.size}`;
   if (!keepCount && filterKey !== invLastFilterKey) {
     invVisibleCount = INV_PAGE_SIZE;
     invLastFilterKey = filterKey;
   }
-  const l = allProducts.filter((s) => {
+  let l = allProducts.filter((s) => {
     if (q && !(s.n + s.c + s.k + (s.origin || '')).toLowerCase().includes(q)) return false;
     if (invFilter.avail === 'available' && s.available === false) return false;
     if (invFilter.avail === 'unavailable' && s.available !== false) return false;
@@ -98,6 +115,10 @@ export function renderInv(keepCount) {
     if (invFilter.size === 'large' && s.w < 300) return false;
     return true;
   });
+  if (invOrderMode === 'random' && l.length > 1) {
+    ensureShuffleRanks(allProducts);
+    l = l.slice().sort((a, b) => (invShuffleRank.get(a.c) ?? 0) - (invShuffleRank.get(b.c) ?? 0));
+  }
   const activeCount = Object.values(invFilter).filter((v) => v !== 'all').length;
   const fBtn = $('#catFilterBtn');
   const fCount = $('#catFilterCount');
@@ -426,6 +447,23 @@ export function renderCases() {
 export function initCatalogueListeners() {
   const qEl = $('#q');
   if (qEl) qEl.oninput = () => renderInv();
+
+  const orderToggle = $('#catOrderToggle');
+  if (orderToggle) {
+    orderToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-order]');
+      if (!btn) return;
+      const next = btn.dataset.order === 'sorted' ? 'sorted' : 'random';
+      if (next === invOrderMode) return;
+      invOrderMode = next;
+      orderToggle.querySelectorAll('[data-order]').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      renderInv();
+    });
+  }
 
   const catFilterBtn = $('#catFilterBtn');
   const catFilterPanel = $('#catFilterPanel');
