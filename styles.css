@@ -2775,7 +2775,7 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){
   inset:0;
   z-index:0;
   pointer-events:none;
-  background:linear-gradient(to top,rgba(0,0,0,.88) 0%,rgba(0,0,0,.46) 36%,rgba(0,0,0,.08) 64%,transparent 100%);
+  background:linear-gradient(to top,#000 0%,#000 22%,rgba(0,0,0,.88) 34%,rgba(0,0,0,.38) 52%,transparent 72%);
 }
 #invGrid .cat-card-overlay::after{display:none}
 #invGrid .cat-card-inner{position:relative;z-index:1;text-shadow:0 1px 10px rgba(0,0,0,.55)}
