@@ -182,9 +182,21 @@ export function updateContactLinks(view, forceRecalcArea = false) {
   }
   let message;
   if (selected.length) {
-    const descriptions = selected.map(
-      (s) => `${s.n} (${s.c}), ${s.k}, ${s.w} × ${s.h} cm × 20 mm, ${quantity} slab${quantity > 1 ? 's' : ''}`
-    );
+    const origin =
+      typeof location !== 'undefined' && /^https?:/i.test(location.origin)
+        ? location.origin
+        : 'https://slabmatch.online';
+    const photoUrlFor = (s) => {
+      const raw = s?.img || (Array.isArray(s?.imgs) && s.imgs[0]) || '';
+      if (!raw) return '';
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return origin + (raw.startsWith('/') ? raw : '/' + raw);
+    };
+    const descriptions = selected.map((s) => {
+      const line = `• ${s.n} (${s.c}), ${s.k}, ${s.w} × ${s.h} cm × 20 mm, ${quantity} slab${quantity > 1 ? 's' : ''}`;
+      const pUrl = photoUrlFor(s);
+      return pUrl ? `${line}\n  Photo: ${pUrl}` : line;
+    });
     const areaLine = areaText ? `\nEstimated slab area: ${areaText}.` : '';
     message = `Hello SlabMatch, I would like to ${sample ? 'request a sample of' : 'inquire about'}:\n${descriptions.join('\n')}${areaLine}${noteLine}\nPlease share ${sample ? 'sample and courier options' : 'pricing and availability'}.`;
   } else {
