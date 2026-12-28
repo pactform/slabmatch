@@ -226,19 +226,42 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const parsed = parseDataUrl(body.imageDataUrl);
-    if (!parsed) {
+    const mode = String(body.mode || 'submit_lead').trim().toLowerCase();
+    const existingPhotoUrl = typeof body.existingPhotoUrl === 'string' && body.existingPhotoUrl.startsWith('https://')
+      ? body.existingPhotoUrl.trim()
+      : '';
+    const parsed = body.imageDataUrl ? parseDataUrl(body.imageDataUrl) : null;
+    if (!parsed && !existingPhotoUrl) {
       return res.status(400).json({ ok: false, error: 'Invalid or missing stone image' });
     }
 
     const now = Date.now();
     cleanOldHashes(now);
-    const imgHash = crypto.createHash('sha1').update(parsed.buf).digest('hex').slice(0, 16);
 
-    // 1. Always upload the customer's searched stone photo to get a public URL
-    const photoUrl = await uploadPhotoToMediaHost(parsed);
+    // 1. Upload the customer's searched stone photo (or reuse existing uploaded URL)
+    const photoUrl = existingPhotoUrl || (parsed ? await uploadPhotoToMediaHost(parsed) : null);
 
-    // 2. Deduplicate background WA alerts for the same image within 10 minutes
+    if (mode === 'upload_only') {
+      return res.status(200).json({
+        ok: true,
+        photoUrl,
+        notified: false,
+        provider: detectProvider() || null,
+        detail: 'uploaded_only',
+      });
+    }
+
+    const customerName = String(body.customerName || '').trim().slice(0, 80);
+    const customerPhone = String(body.customerPhone || '').trim().slice(0, 40);
+    const customerPhoneDigits = customerPhone.replace(/[^\d]/g, '');
+    const customerWaLink = customerPhoneDigits.length >= 7
+      ? `https://wa.me/${customerPhoneDigits}`
+      : '';
+
+    const dedupSeed = `${photoUrl || ''}|${customerPhoneDigits || customerName}`;
+    const imgHash = crypto.createHash('sha1').update(dedupSeed).digest('hex').slice(0, 16);
+
+    // 2. Deduplicate background WA alerts for the same lead + image within 10 minutes
     const alreadySent = recentHashes.has(imgHash);
     if (!alreadySent) recentHashes.set(imgHash, now);
 
@@ -253,10 +276,12 @@ export default async function handler(req, res) {
       : '';
 
     const lines = [
-      `[SlabMatch Auto-Alert · ${statusLabel}]`,
-      `Customer searched a stone not currently available in our inventory.`,
-      `Identified: ${stoneName}${stoneType && stoneType.toLowerCase() !== stoneName.toLowerCase() ? ` (${stoneType})` : ''}`,
+      `[SlabMatch Sourcing Request · ${statusLabel}]`,
     ];
+    if (customerName) lines.push(`Customer: ${customerName}`);
+    if (customerPhone) lines.push(`WhatsApp / Phone: ${customerPhone}`);
+    if (customerWaLink) lines.push(`Chat customer: ${customerWaLink}`);
+    lines.push(`Stone: ${stoneName}${stoneType && stoneType.toLowerCase() !== stoneName.toLowerCase() ? ` (${stoneType})` : ''}`);
     if (details) lines.push(`Characteristics: ${details}`);
     if (alts) lines.push(`Closest shown: ${alts}`);
     if (photoUrl) lines.push(`Searched stone photo: ${photoUrl}`);
@@ -268,7 +293,16 @@ export default async function handler(req, res) {
 
     if (provider && !alreadySent) {
       const target = process.env.ZIQI_WA_NUMBER || DEFAULT_ZIQI_WA;
-      const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl, { stoneName, details, alts });
+      const templateDetails = [
+        customerName ? `Customer: ${customerName}` : '',
+        customerPhone ? `WA: ${customerPhone}` : '',
+        details,
+      ].filter(Boolean).join(' · ');
+      const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl, {
+        stoneName,
+        details: templateDetails,
+        alts: customerWaLink ? `Chat: ${customerWaLink}` : alts,
+      });
       notified = Boolean(sendRes.sent);
       notifyDetail = sendRes.sent ? 'sent' : (sendRes.detail || 'send_failed');
     } else if (alreadySent) {
@@ -278,6 +312,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       photoUrl,
+      customerWaLink,
       notified,
       provider: provider || null,
       detail: notifyDetail,
