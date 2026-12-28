@@ -1002,8 +1002,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       </select>
       <div class="cat-filter-row" id="catFilterRow">
         <button type="button" class="cat-pill is-active" data-cat-filter="all">All</button>
+        <button type="button" class="cat-pill" data-cat-filter="from_map" id="catFilterFromMapBtn">From Maps</button>
         <button type="button" class="cat-pill" data-cat-filter="custom">Added / Edited</button>
         <button type="button" class="cat-pill" data-cat-filter="has_sup">Has Factory</button>
+        <button type="button" class="cat-pill" data-cat-filter="hidden_slab">Hidden Slabs</button>
+        <button type="button" class="cat-pill" data-cat-filter="hidden_factory">Hidden Factory</button>
       </div>
     </div>
   </div>
@@ -1035,6 +1038,16 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       </div>
 
       <div class="f-group">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <label class="f-label" for="catHidden">Slab Visibility (Public Website)</label>
+          <button type="button" class="cat-eye-btn is-vis" id="catSlabVisBtn" aria-pressed="true" title="Show or hide this slab on slabmatch.online">
+            <span id="catSlabVisLabel">Visible</span>
+          </button>
+        </div>
+        <input type="hidden" id="catHidden" value="0">
+      </div>
+
+      <div class="f-group">
         <label class="f-label" for="catNameEn">English Name *</label>
         <input type="text" id="catNameEn" class="f-in" placeholder="e.g. Calacatta Viola" required>
       </div>
@@ -1061,6 +1074,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
         <div class="f-group">
           <label class="f-label" for="catKind">Stone Type</label>
           <select id="catKind" class="f-sel">
+            <option value="">— Select —</option>
             <option value="Marble">Marble</option>
             <option value="Travertine">Travertine</option>
             <option value="Quartzite">Quartzite</option>
@@ -1072,6 +1086,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
         <div class="f-group">
           <label class="f-label" for="catTone">Color Tone</label>
           <select id="catTone" class="f-sel">
+            <option value="">— Select —</option>
             <option value="White">White</option>
             <option value="Warm">Warm</option>
             <option value="Dark">Dark</option>
@@ -1087,11 +1102,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       <div class="f-row-2">
         <div class="f-group">
           <label class="f-label" for="catW">Width (cm)</label>
-          <input type="number" id="catW" class="f-in" value="300" min="10" max="600">
+          <input type="number" id="catW" class="f-in" placeholder="e.g. 300" min="10" max="600">
         </div>
         <div class="f-group">
           <label class="f-label" for="catH">Height (cm)</label>
-          <input type="number" id="catH" class="f-in" value="180" min="10" max="400">
+          <input type="number" id="catH" class="f-in" placeholder="e.g. 180" min="10" max="400">
         </div>
       </div>
 
@@ -1206,6 +1221,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=7"></script>
-<script src="suppliers.js?v=39"></script>
+<script src="suppliers.js?v=40"></script>
 </body>
 </html>

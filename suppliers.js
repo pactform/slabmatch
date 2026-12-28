@@ -578,7 +578,11 @@
   function getFilteredSuppliers() {
     const q = ($('#dirSearch')?.value || '').trim().toLowerCase();
     return visibleSuppliers().filter((s) => {
-      if (activeCatFilter !== 'all' && s.category !== activeCatFilter) return false;
+      if (activeCatFilter === 'hidden_sup') {
+        if (!s.hidden) return false;
+      } else if (activeCatFilter !== 'all' && s.category !== activeCatFilter) {
+        return false;
+      }
       if (!q) return true;
       const hay = guestMode
         ? [s.code, (CATEGORIES[s.category] || {}).full].join(' ').toLowerCase()
@@ -599,6 +603,10 @@
       const c = counts[key] || 0;
       html += `<button type="button" class="atlas-cat${activeCatFilter === key ? ' is-active' : ''}" data-cat="${key}"><i style="background:${cfg.color}"></i>${cfg.label}${c ? ' (' + c + ')' : ''}</button>`;
     });
+    if (!guestMode) {
+      const hidCnt = suppliers.filter((s) => s.hidden).length;
+      html += `<button type="button" class="atlas-cat${activeCatFilter === 'hidden_sup' ? ' is-active' : ''}" data-cat="hidden_sup"><i style="background:#8a7250"></i>Hidden (${hidCnt})</button>`;
+    }
     wrap.innerHTML = html;
     wrap.querySelectorAll('.atlas-cat').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2258,6 +2266,10 @@
           </div>
         </div>`;
     });
+    if (!guestMode) {
+      const hidCnt = suppliers.filter((s) => s.hidden).length;
+      html += `<button type="button" class="atlas-cat${activeCatFilter === 'hidden_sup' ? ' is-active' : ''}" data-cat="hidden_sup"><i style="background:#8a7250"></i>Hidden (${hidCnt})</button>`;
+    }
     wrap.innerHTML = html;
 
     wrap.querySelectorAll('[data-trip-day]').forEach((sel) => {
@@ -3097,19 +3109,24 @@
     } else if (r.meta && typeof r.meta === 'object') {
       meta = r.meta;
     }
+    const isMapDraft = Boolean(meta.fromMap || r.fromMap);
     return {
       id: String(r.id || ('cat-' + Date.now())),
       code: String(r.code || '').trim(),
       name: String(r.name || '').trim(),
-      k: String(meta.k || r.k || 'Marble'),
-      tone: String(meta.tone || r.tone || 'White'),
-      w: Number(meta.w || r.w) || 300,
-      h: Number(meta.h || r.h) || 180,
+      k: meta.k !== undefined ? String(meta.k) : (r.k !== undefined ? String(r.k) : (isMapDraft ? '' : 'Marble')),
+      tone: meta.tone !== undefined ? String(meta.tone) : (r.tone !== undefined ? String(r.tone) : (isMapDraft ? '' : 'White')),
+      w: meta.w !== undefined ? (Number(meta.w) || 0) : (r.w !== undefined ? (Number(r.w) || 0) : (isMapDraft ? 0 : 300)),
+      h: meta.h !== undefined ? (Number(meta.h) || 0) : (r.h !== undefined ? (Number(r.h) || 0) : (isMapDraft ? 0 : 180)),
       available: meta.available !== false,
       supplier: String(meta.supplier || r.supplier || '').trim(),
       supplierVisible: Boolean(meta.supplierVisible === true || r.supplierVisible === true),
       photos: Array.isArray(r.photos) ? r.photos.filter(Boolean) : [],
       hidden: Boolean(r.hidden),
+      fromMap: isMapDraft,
+      sourceSupplierId: String(meta.sourceSupplierId || r.sourceSupplierId || ''),
+      sourceSupplierName: String(meta.sourceSupplierName || r.sourceSupplierName || ''),
+      isMapDraftOnly: Boolean(r.isMapDraftOnly),
       isBuiltIn: Boolean(r.isBuiltIn),
       isOverridden: Boolean(r.isOverridden)
     };
@@ -3130,7 +3147,10 @@
         h: item.h,
         available: item.available !== false,
         supplier: item.supplier || '',
-        supplierVisible: Boolean(item.supplierVisible)
+        supplierVisible: Boolean(item.supplierVisible),
+        fromMap: Boolean(item.fromMap),
+        sourceSupplierId: item.sourceSupplierId || '',
+        sourceSupplierName: item.sourceSupplierName || ''
       }),
       address: '',
       lat: 0,
@@ -3139,6 +3159,53 @@
       videos: [],
       hidden: Boolean(item.hidden)
     };
+  }
+
+  function hashMapPhotoKey(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function getMapPhotoDrafts(existingUrls, existingIds) {
+    const drafts = [];
+    const seen = new Set(existingUrls);
+    suppliers.forEach((sup) => {
+      if (!sup || sup.category === CAT_CATEGORY || !Array.isArray(sup.photos) || !sup.photos.length) return;
+      sup.photos.forEach((rawUrl) => {
+        const u = String(rawUrl || '').trim();
+        if (!u) return;
+        const normU = u.replace(/^\/+/, '');
+        const draftId = `cat-map-${hashMapPhotoKey(`${sup.id}|${normU}`)}`;
+        if (existingIds.has(draftId) || seen.has(normU)) return;
+        seen.add(normU);
+        drafts.push(normCatalogueRow({
+          id: draftId,
+          code: '',
+          name: '',
+          k: '',
+          tone: '',
+          w: 0,
+          h: 0,
+          available: true,
+          supplier: '',
+          supplierVisible: false,
+          photos: [u],
+          hidden: true,
+          fromMap: true,
+          sourceSupplierId: sup.id,
+          sourceSupplierName: sup.name || '',
+          isMapDraftOnly: true,
+          isBuiltIn: false,
+          isOverridden: false
+        }));
+      });
+    });
+    return drafts;
   }
 
   function getBuiltInCatalogue() {
@@ -3166,15 +3233,27 @@
     const builtInCodes = new Set(builtIn.map((b) => b.code));
     const overrideByCode = new Map();
     const customAdded = [];
+    const existingUrls = new Set();
+    const existingIds = new Set();
+
+    builtIn.forEach((b) => {
+      existingIds.add(b.id);
+      (b.photos || []).forEach((u) => existingUrls.add(String(u).replace(/^\/+/, '')));
+    });
+
     catalogueItems.forEach((it) => {
-      if (builtInCodes.has(it.code)) {
+      existingIds.add(it.id);
+      (it.photos || []).forEach((u) => existingUrls.add(String(u).replace(/^\/+/, '')));
+      if (it.code && builtInCodes.has(it.code)) {
         overrideByCode.set(it.code, { ...it, isBuiltIn: true, isOverridden: true });
       } else {
         customAdded.push({ ...it, isBuiltIn: false, isOverridden: true });
       }
     });
+
+    const mapDrafts = getMapPhotoDrafts(existingUrls, existingIds);
     const mergedBuiltIn = builtIn.map((b) => overrideByCode.get(b.code) || b);
-    return [...customAdded, ...mergedBuiltIn];
+    return [...mapDrafts, ...customAdded, ...mergedBuiltIn];
   }
 
   function loadCatalogueItems() {
@@ -3217,6 +3296,22 @@
   $('#catSupplierVisBtn')?.addEventListener('click', () => {
     const cur = $('#catSupplierVis')?.value === '1';
     syncCatSupplierVisUI(!cur);
+  });
+
+  function syncCatSlabVisUI(isHidden) {
+    const btn = $('#catSlabVisBtn');
+    const hid = $('#catHidden');
+    if (hid) hid.value = isHidden ? '1' : '0';
+    if (!btn) return;
+    const isVis = !isHidden;
+    btn.classList.toggle('is-vis', isVis);
+    btn.setAttribute('aria-pressed', isVis ? 'true' : 'false');
+    btn.innerHTML = `${isVis ? EYE_ON_SVG : EYE_OFF_SVG}<span id="catSlabVisLabel">${isVis ? 'Visible' : 'Hidden'}</span>`;
+  }
+
+  $('#catSlabVisBtn')?.addEventListener('click', () => {
+    const curHidden = $('#catHidden')?.value === '1';
+    syncCatSlabVisUI(!curHidden);
   });
 
   function renderCatAdminPhotos() {
@@ -3333,6 +3428,7 @@
     if ($('#catAvail')) $('#catAvail').value = 'true';
     if ($('#catSupplier')) $('#catSupplier').value = '';
     syncCatSupplierVisUI(false);
+    syncCatSlabVisUI(false);
     syncCatSupplierList();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
     if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Add Catalogue Product';
@@ -3373,9 +3469,9 @@
   });
 
   function openEditCatItem(codeOrId) {
-    const it = getMergedCatalogue().find((x) => x.id === codeOrId || x.code === codeOrId);
+    const it = getMergedCatalogue().find((x) => x.id === codeOrId || (x.code && x.code === codeOrId));
     if (!it) return;
-    const parts = it.name.split('|').map((s) => s.trim());
+    const parts = (it.name || '').split('|').map((s) => s.trim());
     syncCatSupplierList();
     $('#catEditId').value = it.id;
     $('#catCode').value = it.code || nextCatalogueCode();
@@ -3383,20 +3479,21 @@
     $('#catNameZh').value = parts[1] || '';
     $('#catSupplier').value = it.supplier || '';
     syncCatSupplierVisUI(Boolean(it.supplierVisible));
-    $('#catKind').value = it.k || 'Marble';
-    $('#catTone').value = it.tone || 'White';
-    $('#catW').value = String(it.w || 300);
-    $('#catH').value = String(it.h || 180);
+    syncCatSlabVisUI(Boolean(it.hidden));
+    $('#catKind').value = it.k || '';
+    $('#catTone').value = it.tone || '';
+    $('#catW').value = it.w ? String(it.w) : '';
+    $('#catH').value = it.h ? String(it.h) : '';
     $('#catAvail').value = it.available === false ? 'false' : 'true';
     pendingCatPhotos = [...(it.photos || [])];
     renderCatAdminPhotos();
-    $('#catAdminTitle').textContent = `Edit ${it.code}`;
+    $('#catAdminTitle').textContent = it.code ? `Edit ${it.code}` : (it.fromMap ? 'Complete Map Slab Details' : 'Edit Slab');
     $('#catSaveBtn').textContent = 'Save Changes';
     openCatEditDialog(true);
   }
 
   async function upsertCatalogueItem(item, msg) {
-    const idx = catalogueItems.findIndex((x) => x.id === item.id || x.code === item.code);
+    const idx = catalogueItems.findIndex((x) => x.id === item.id || (item.code && x.code === item.code));
     if (idx !== -1) catalogueItems[idx] = item;
     else catalogueItems.unshift(item);
     saveCatalogueItems();
@@ -3405,17 +3502,36 @@
     if (msg) toast(synced && synced.ok ? msg : 'Saved locally (will sync when online).');
   }
 
+  function isFactoryHiddenForItem(it) {
+    if (!it.supplierVisible && (it.supplier || it.sourceSupplierName)) return true;
+    if (it.sourceSupplierId) {
+      const sup = suppliers.find((s) => s.id === it.sourceSupplierId);
+      if (sup && sup.hidden) return true;
+    }
+    if (it.supplier) {
+      const supByName = suppliers.find((s) => s.name && s.name.toLowerCase() === it.supplier.toLowerCase());
+      if (supByName && supByName.hidden) return true;
+    }
+    return false;
+  }
+
   function renderCatAdminList() {
     const list = $('#catAdminList');
     const countEl = $('#catAdminCount');
     const all = getMergedCatalogue();
+    const mapCount = all.filter((it) => it.fromMap).length;
+    const fromMapBtn = $('#catFilterFromMapBtn');
+    if (fromMapBtn) fromMapBtn.textContent = mapCount > 0 ? `From Maps (${mapCount})` : 'From Maps';
     const q = ($('#catAdminSearch')?.value || '').trim().toLowerCase();
     const typeVal = ($('#catTypeFilter')?.value || 'all');
     const filtered = all.filter((it) => {
       if (typeVal !== 'all' && it.k !== typeVal) return false;
+      if (catAdminFilter === 'from_map' && !it.fromMap) return false;
       if (catAdminFilter === 'custom' && !it.isOverridden) return false;
       if (catAdminFilter === 'has_sup' && !it.supplier) return false;
-      if (q && ![it.code, it.name, it.k, it.tone, it.supplier].join(' ').toLowerCase().includes(q)) return false;
+      if (catAdminFilter === 'hidden_slab' && !it.hidden) return false;
+      if (catAdminFilter === 'hidden_factory' && !isFactoryHiddenForItem(it)) return false;
+      if (q && ![it.code, it.name, it.k, it.tone, it.supplier, it.sourceSupplierName].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     if (countEl) countEl.textContent = `${filtered.length} of ${all.length} products`;
@@ -3427,28 +3543,34 @@
     list.innerHTML = filtered.map((it) => {
       const cover = it.photos[0] || '';
       const coverSrc = resolveCatImg(cover);
+      const displayCode = it.code || 'FROM MAP';
+      const displayName = it.name || 'Untitled slab (fill details)';
+      const dims = (it.w && it.h) ? `${it.w}×${it.h} cm` : 'Size not set';
+      const subParts = [it.k || 'Type not set', it.tone || 'Tone not set', dims];
+      const facHidden = isFactoryHiddenForItem(it);
+      const facName = it.supplier || it.sourceSupplierName || '';
       return `
-      <div class="gal-card${it.hidden ? ' is-hidden' : ''}" style="${it.hidden ? 'opacity:.55' : ''}">
+      <div class="gal-card${it.hidden ? ' is-hidden' : ''}" style="${it.hidden ? 'opacity:.58' : ''}">
         <div class="gal-media" data-cat-lb="${esc(it.id)}" title="Click to view all ${it.photos.length} photo(s)">
           ${coverSrc
-            ? `<img src="${esc(coverSrc)}"${catImgFallbackAttr(cover)} alt="${esc(it.name)}" loading="lazy">`
+            ? `<img src="${esc(coverSrc)}"${catImgFallbackAttr(cover)} alt="${esc(displayName)}" loading="lazy">`
             : '<div class="gal-media-empty">No photo</div>'}
           <span class="gal-cnt">${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</span>
         </div>
         <div class="gal-body">
-          <div class="gal-cat">${esc(it.code)}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn ? ' · NEW' : '')}${it.hidden ? ' · HIDDEN' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
-          <div class="gal-name" title="${esc(it.name)}">${esc(it.name)}</div>
-          <div class="gal-sub">${esc(it.k)} · ${esc(it.tone)} · ${it.w}×${it.h} cm</div>
+          <div class="gal-cat">${esc(displayCode)}${it.fromMap ? ' · FROM MAP' : ''}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn && !it.fromMap ? ' · NEW' : '')}${it.hidden ? ' · HIDDEN SLAB' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
+          <div class="gal-name" title="${esc(displayName)}">${it.name ? esc(displayName) : `<em style="color:var(--mu)">${esc(displayName)}</em>`}</div>
+          <div class="gal-sub">${esc(subParts.join(' · '))}</div>
           <div class="cat-admin-sup">
             <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Click to hide factory name' : 'Click to reveal factory name'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
-            <span>Factory: ${it.supplierVisible ? (it.supplier ? esc(it.supplier) : '<em>Not set</em>') : '<em>Hidden</em>'}</span>
+            <span>Factory: ${it.supplierVisible ? (facName ? esc(facName) : '<em>Not set</em>') : `<em>Hidden${facHidden && facName ? ' (Factory hidden)' : ''}</em>`}</span>
           </div>
           <div class="cat-admin-ops">
             <button type="button" class="btn is-sm" data-cat-edit="${esc(it.id)}">Edit</button>
-            <button type="button" class="btn is-sm" data-cat-hide="${esc(it.id)}">${it.hidden ? 'Show' : 'Hide'}</button>
-            ${!it.isBuiltIn
+            <button type="button" class="btn is-sm" data-cat-hide="${esc(it.id)}">${it.hidden ? 'Show Slab' : 'Hide Slab'}</button>
+            ${!it.isBuiltIn && !it.isMapDraftOnly
               ? `<button type="button" class="btn is-sm is-danger" data-cat-del="${esc(it.id)}">Delete</button>`
-              : (it.isOverridden ? `<button type="button" class="btn is-sm" data-cat-reset="${esc(it.id)}" title="Revert edits to default">Reset</button>` : '')}
+              : (it.isOverridden && it.isBuiltIn ? `<button type="button" class="btn is-sm" data-cat-reset="${esc(it.id)}" title="Revert edits to default">Reset</button>` : '')}
           </div>
         </div>
       </div>`;
@@ -3473,7 +3595,7 @@
         const it = getMergedCatalogue().find((x) => x.id === b.dataset.catEye);
         if (!it) return;
         const nextVis = !it.supplierVisible;
-        const updated = normCatalogueRow({ ...it, supplierVisible: nextVis });
+        const updated = normCatalogueRow({ ...it, supplierVisible: nextVis, isMapDraftOnly: false });
         await upsertCatalogueItem(updated, nextVis ? 'Factory name shown (internal only).' : 'Factory name hidden.');
       });
     });
@@ -3481,7 +3603,7 @@
       b.addEventListener('click', async () => {
         const it = getMergedCatalogue().find((x) => x.id === b.dataset.catHide);
         if (!it) return;
-        const updated = normCatalogueRow({ ...it, hidden: !it.hidden });
+        const updated = normCatalogueRow({ ...it, hidden: !it.hidden, isMapDraftOnly: false });
         await upsertCatalogueItem(updated, updated.hidden ? 'Hidden from public catalogue.' : 'Visible on public catalogue.');
       });
     });
@@ -3548,15 +3670,19 @@
       id: editId || ('cat-' + Date.now()),
       code,
       name: zh ? `${en} | ${zh}` : en,
-      k: $('#catKind').value || 'Marble',
-      tone: $('#catTone').value || 'White',
-      w: parseInt($('#catW').value, 10) || 300,
-      h: parseInt($('#catH').value, 10) || 180,
+      k: $('#catKind').value || '',
+      tone: $('#catTone').value || '',
+      w: parseInt($('#catW').value, 10) || 0,
+      h: parseInt($('#catH').value, 10) || 0,
       available: $('#catAvail').value !== 'false',
       supplier: ($('#catSupplier')?.value || '').trim(),
       supplierVisible: $('#catSupplierVis')?.value === '1',
       photos: [...pendingCatPhotos],
-      hidden: existing ? Boolean(existing.hidden) : false
+      hidden: $('#catHidden')?.value === '1',
+      fromMap: existing ? Boolean(existing.fromMap) : false,
+      sourceSupplierId: existing ? (existing.sourceSupplierId || '') : '',
+      sourceSupplierName: existing ? (existing.sourceSupplierName || '') : '',
+      isMapDraftOnly: false
     });
 
     resetCatAdminForm();
