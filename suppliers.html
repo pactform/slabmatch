@@ -1059,11 +1059,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
       <div class="f-row-2">
         <div class="f-group">
           <label class="f-label" for="catCode">Product Code *</label>
-          <input type="text" id="catCode" class="f-in" value="SM-163" maxlength="16" required>
+          <input type="text" id="catCode" class="f-in" placeholder="e.g. SM-163" maxlength="16" required>
         </div>
         <div class="f-group">
           <label class="f-label" for="catAvail">Status</label>
           <select id="catAvail" class="f-sel">
+            <option value="">— Select —</option>
             <option value="true">Available</option>
             <option value="false">Unavailable</option>
           </select>
@@ -1254,6 +1255,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=7"></script>
-<script src="suppliers.js?v=43"></script>
+<script src="suppliers.js?v=44"></script>
 </body>
 </html>

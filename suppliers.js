@@ -3474,7 +3474,7 @@
     const parts = (it.name || '').split('|').map((s) => s.trim());
     syncCatSupplierList();
     $('#catEditId').value = it.id;
-    $('#catCode').value = it.code || nextCatalogueCode();
+    $('#catCode').value = it.code || (it.isMapDraftOnly ? '' : nextCatalogueCode());
     $('#catNameEn').value = parts[0] || '';
     $('#catNameZh').value = parts[1] || '';
     $('#catSupplier').value = it.supplier || '';
@@ -3484,7 +3484,7 @@
     $('#catTone').value = it.tone || '';
     $('#catW').value = it.w ? String(it.w) : '';
     $('#catH').value = it.h ? String(it.h) : '';
-    $('#catAvail').value = it.available === false ? 'false' : 'true';
+    $('#catAvail').value = it.isMapDraftOnly ? '' : (it.available === false ? 'false' : 'true');
     pendingCatPhotos = [...(it.photos || [])];
     renderCatAdminPhotos();
     $('#catAdminTitle').textContent = it.code ? `Edit ${it.code}` : (it.fromMap ? 'Complete Map Slab Details' : 'Edit Slab');
