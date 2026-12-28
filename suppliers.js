@@ -3519,14 +3519,15 @@
     const list = $('#catAdminList');
     const countEl = $('#catAdminCount');
     const all = getMergedCatalogue();
-    const mapCount = all.filter((it) => it.fromMap).length;
+    const mapDrafts = all.filter((it) => it.isMapDraftOnly);
+    const catalogOnly = all.filter((it) => !it.isMapDraftOnly);
     const fromMapBtn = $('#catFilterFromMapBtn');
-    if (fromMapBtn) fromMapBtn.textContent = mapCount > 0 ? `From Maps (${mapCount})` : 'From Maps';
+    if (fromMapBtn) fromMapBtn.textContent = mapDrafts.length > 0 ? `From Maps (${mapDrafts.length})` : 'From Maps';
     const q = ($('#catAdminSearch')?.value || '').trim().toLowerCase();
     const typeVal = ($('#catTypeFilter')?.value || 'all');
-    const filtered = all.filter((it) => {
+    const pool = catAdminFilter === 'from_map' ? mapDrafts : catalogOnly;
+    const filtered = pool.filter((it) => {
       if (typeVal !== 'all' && it.k !== typeVal) return false;
-      if (catAdminFilter === 'from_map' && !it.fromMap) return false;
       if (catAdminFilter === 'custom' && !it.isOverridden) return false;
       if (catAdminFilter === 'has_sup' && !it.supplier) return false;
       if (catAdminFilter === 'hidden_slab' && !it.hidden) return false;
@@ -3534,7 +3535,11 @@
       if (q && ![it.code, it.name, it.k, it.tone, it.supplier, it.sourceSupplierName].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
-    if (countEl) countEl.textContent = `${filtered.length} of ${all.length} products`;
+    if (countEl) {
+      countEl.textContent = catAdminFilter === 'from_map'
+        ? `${filtered.length} of ${mapDrafts.length} map photos`
+        : `${filtered.length} of ${catalogOnly.length} products`;
+    }
     if (!list) return;
     if (!filtered.length) {
       list.innerHTML = '<p class="f-note" style="grid-column:1/-1">No matching catalogue products.</p>';
