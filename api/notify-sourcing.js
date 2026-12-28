@@ -93,18 +93,34 @@ async function sendWhatsAppAlert(provider, targetRaw, caption, photoUrl, metaFie
     if (provider === 'fonnte') {
       const token = process.env.FONNTE_TOKEN;
       if (!token) return { sent: false, detail: 'missing_fonnte_token' };
-      const body = new URLSearchParams();
-      body.set('target', target);
-      body.set('message', caption);
-      if (photoUrl) body.set('url', photoUrl);
-      const r = await fetch('https://api.fonnte.com/send', {
-        method: 'POST',
-        headers: { Authorization: token },
-        body,
-        signal: ctrl ? ctrl.signal : undefined,
-      });
-      const txt = await r.text().catch(() => '');
-      return { sent: r.ok, status: r.status, detail: txt.slice(0, 140) };
+      const sendFonnte = async (attachUrl) => {
+        const body = new URLSearchParams();
+        body.set('target', target);
+        body.set('message', caption);
+        if (attachUrl) body.set('url', attachUrl);
+        const r = await fetch('https://api.fonnte.com/send', {
+          method: 'POST',
+          headers: { Authorization: token },
+          body,
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+        const txt = await r.text().catch(() => '');
+        let parsed = null;
+        try { parsed = JSON.parse(txt); } catch {}
+        const ok = r.ok && (parsed ? parsed.status === true : true);
+        return { ok, status: r.status, reason: parsed?.reason || parsed?.detail || txt.slice(0, 140) };
+      };
+      // Try with image attachment first; if Fonnte Free plan rejects file/url attachments,
+      // automatically fall back to text message (which already contains the photo URL!)
+      let res1 = await sendFonnte(photoUrl || '');
+      if (!res1.ok && photoUrl) {
+        const res2 = await sendFonnte('');
+        if (res2.ok) {
+          return { sent: true, status: res2.status, detail: 'sent_text_fallback' };
+        }
+        return { sent: false, status: res2.status, detail: `media:${res1.reason} | text:${res2.reason}`.slice(0, 180) };
+      }
+      return { sent: res1.ok, status: res1.status, detail: res1.ok ? 'sent' : res1.reason };
     }
 
     if (provider === 'meta') {
