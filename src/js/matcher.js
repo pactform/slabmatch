@@ -560,8 +560,8 @@ function buildApiCandidates(img,candList){
       lab:compactLabStats(sig)
     }]:[];
   }
-  // Ensure spatially diverse zones (center slab, lower island/tabletop, upper wall, tight center, full + top extra)
-  const mustIds=['center-slab','lower-island','upper-wall','center-tight','full'];
+  // Ensure spatially diverse zones (center slab, left/right waterfall panels, lower island, upper wall, full)
+  const mustIds=['center-slab','left-panel','right-panel','lower-island','upper-wall','full'];
   const picked=[];
   const seenIds=new Set();
   for(const id of mustIds){

@@ -367,12 +367,12 @@ function compareLabSigs(q, s) {
 
     score =
       baseProx * 0.24 +
-      histPart * 0.20 +
-      veinColorProx * 0.14 +
+      veinColorProx * 0.18 +
+      histPart * 0.16 +
+      dirProx * 0.15 +
       densityProx * 0.14 +
-      dirProx * 0.12 +
       texProx * 0.10 +
-      lSpreadProx * 0.06;
+      lSpreadProx * 0.03;
   } else {
     score = histInter !== null
       ? (histInter * 0.30 + colorProx * 0.25 + ratioProx * 0.23 + veinProx * 0.10 + strongProx * 0.08 + lSpreadProx * 0.04)
@@ -394,6 +394,26 @@ function compareLabSigs(q, s) {
   if (qWarm > 0.38 && sWarm < 0.04 && sNeutral > 0.85) penalty += 0.12;
   if (hasStrong && Number(q.strongRatio) > 0.28 && Number(s.strongRatio) < 0.08) penalty += 0.09;
   if (dL > 38) penalty += 0.08;
+
+  // Vein-color & veining-pattern guardrails (prevents linear gold-veined white marble matching dark brecciated Pandora)
+  if (hasV2Base && hasV2Vein) {
+    const qBaseL = Number(q.baseL);
+    const qVeinL = Number(q.veinL);
+    const qVeinB = Number(q.veinB);
+    const sVeinL = Number(s.veinL);
+    const sVeinB = Number(s.veinB);
+    const qAniso = Number(q.aniso) || 0;
+    const sAniso = Number(s.aniso) || 0;
+    // Bright white/cream base with warm gold/amber veins must NOT match heavy dark/charcoal-chunked slabs
+    if (qBaseL >= 72 && qDark < 0.14 && qVeinB >= 7.5 && qVeinL >= 40 && (sDark >= 0.22 || sVeinL < 30)) {
+      penalty += 0.18;
+    }
+    // Warm gold/amber veins vs pure cool grey veins (and vice versa)
+    if (qVeinB >= 9.0 && sVeinB < 2.2) penalty += 0.08;
+    if (qVeinB < 2.2 && sVeinB >= 10.0) penalty += 0.08;
+    // Directional linear veining vs non-directional dark chunky/brecciated texture
+    if (qAniso >= 0.18 && sAniso < 0.08 && sDark >= 0.18) penalty += 0.08;
+  }
 
   return { score, penalty, dE, histInter };
 }
@@ -736,17 +756,49 @@ function boxIoU(a, b) {
 
 function describeVeiningFromLab(lab, subType) {
   if (subType === 'travertine') return 'Linear layered banding';
-  if (subType === 'pandora-crystalline') return 'Crystalline brecciated structure';
-  if (subType === 'jadeite-emerald') return 'Organic mineral veining & waves';
   if (lab) {
     const lSpread = Number(lab.lSpread) || 0;
     const horiz = Number(lab.horizRatio) || 0.5;
     const edgeMean = Number(lab.edgeMean) || 0;
-    if (horiz > 0.58 && lSpread < 30) return 'Linear layered banding';
-    if (lSpread > 42 && edgeMean > 0.09) return 'Bold high-contrast veining';
-    if (lSpread > 28) return 'Natural dramatic veining';
-    return 'Fine delicate veining';
+    const strongRatio = Number(lab.strongRatio) || 0;
+    const aniso = Number(lab.aniso) || 0;
+    const ori4 = Array.isArray(lab.ori4) && lab.ori4.length === 4 ? lab.ori4 : null;
+
+    // Infer vein color directly from high-gradient vein pixels (veinL, veinA, veinB)
+    let veinColor = '';
+    if (Number.isFinite(Number(lab.veinL))) {
+      const vL = Number(lab.veinL);
+      const vA = Number(lab.veinA) || 0;
+      const vB = Number(lab.veinB) || 0;
+      if (vA <= -5.0) veinColor = 'emerald/jade';
+      else if (vA >= 6.5 && vB < 10) veinColor = 'rose/violet';
+      else if (vB >= 9.0 && vL >= 36) veinColor = 'gold/amber';
+      else if (vB >= 5.0 && vL < 58) veinColor = 'warm taupe';
+      else if (vL < 34 && Math.abs(vB) < 7) veinColor = 'charcoal';
+      else veinColor = 'grey';
+    }
+
+    if (subType === 'pandora-crystalline') {
+      return veinColor ? `Crystalline brecciated · ${veinColor} minerals` : 'Crystalline brecciated structure';
+    }
+    if (subType === 'jadeite-emerald') {
+      return veinColor ? `Organic ${veinColor} mineral veining` : 'Organic mineral veining & waves';
+    }
+
+    // Infer veining direction & pattern from 4-bin Sobel orientation + anisotropy
+    const diagEnergy = ori4 ? (Number(ori4[1]) + Number(ori4[3])) : 0;
+    const horizEnergy = ori4 ? Number(ori4[0]) : horiz;
+    let pattern = 'Natural';
+    if (diagEnergy >= 0.54 && aniso >= 0.12) pattern = 'Diagonal';
+    else if ((horizEnergy >= 0.34 && aniso >= 0.15) || (horiz > 0.58 && lSpread < 30)) pattern = 'Linear horizontal';
+    else if (lSpread > 42 && (edgeMean > 0.09 || strongRatio > 0.13)) pattern = 'Bold high-contrast';
+    else if (lSpread > 28) pattern = 'Flowing';
+    else pattern = 'Fine delicate';
+
+    return veinColor ? `${pattern} ${veinColor} veining` : `${pattern} veining`;
   }
+  if (subType === 'pandora-crystalline') return 'Crystalline brecciated structure';
+  if (subType === 'jadeite-emerald') return 'Organic mineral veining & waves';
   return 'Natural mineral veining';
 }
 
@@ -1105,13 +1157,23 @@ export default async function handler(req, res) {
     const rankedLots = colorLocked.length >= 2 ? colorLocked : allRanked;
 
     // Refine Stage 2 recognized stone type & variety using Visual Prototype Confirmation.
-    // Always report the geological stone type (never a color description). Only name a specific
-    // catalogue stone variety when visual similarity strongly confirms it (>= 0.84).
+    // Always report the geological stone type (never a color description).
+    // Only confirm "Available in our inventory" when visual similarity + perceptual Lab match
+    // genuinely prove it is a direct match (showroom slab >= 0.90, interior scene >= 0.925)
+    // so non-inventory interior photos honestly show "No exact match in our catalogue."
     const topVisualMatch = rankedLots[0] || null;
+    const minConfirmSim = isQueryRawSlab ? 0.90 : 0.925;
+    const labConfirmOk = !topVisualMatch
+      ? false
+      : (
+          (topVisualMatch.labPenalty || 0) < (isQueryRawSlab ? 0.08 : 0.05)
+          && (topVisualMatch.labScore == null || topVisualMatch.labScore >= (isQueryRawSlab ? 0.72 : 0.78))
+        );
     const isConfirmedInCatalogue = Boolean(
       topVisualMatch
-      && topVisualMatch.visualSim >= 0.84
-      && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.88)
+      && topVisualMatch.visualSim >= minConfirmSim
+      && labConfirmOk
+      && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.93)
     );
     let recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim()) || '';
     if (!recognizedVariety) {
