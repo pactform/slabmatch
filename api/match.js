@@ -732,9 +732,15 @@ Rules:
   try {
     if (geminiKey) {
       const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash').trim();
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(visionModel)}:generateContent`,
-        {
+      const extractJson = (raw) => {
+        if (!raw) return null;
+        const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+        return JSON.parse(cleaned);
+      };
+
+      // Primary: Gemini Interactions API (gemini-3.8-flash)
+      try {
+        const iResp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -742,26 +748,73 @@ Rules:
           },
           signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: mimeType, data: base64Data } },
-                ],
-              },
+            model: visionModel,
+            store: false,
+            input: [
+              { type: 'text', text: prompt },
+              { type: 'image', data: base64Data, mime_type: mimeType },
             ],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.15,
-            },
+            generation_config: { temperature: 0.15 },
           }),
+        });
+        if (iResp.ok) {
+          const iJson = await iResp.json();
+          let rawText = '';
+          const steps = Array.isArray(iJson?.steps) ? iJson.steps : [];
+          for (let s = steps.length - 1; s >= 0; s--) {
+            if (steps[s]?.type === 'model_output' && Array.isArray(steps[s].content)) {
+              rawText = steps[s].content.filter((c) => c?.type === 'text').map((c) => c.text).join('');
+              if (rawText) break;
+            }
+          }
+          if (!rawText && Array.isArray(iJson?.outputs)) {
+            rawText = iJson.outputs.filter((c) => c?.type === 'text' || typeof c?.text === 'string').map((c) => c.text).join('');
+          }
+          const parsed = extractJson(rawText);
+          if (parsed) return { provider: visionModel, data: parsed };
         }
-      );
-      if (!resp.ok) return null;
-      const payload = await resp.json();
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) return null;
-      return { provider: visionModel, data: JSON.parse(rawText) };
+      } catch {
+        // Fall through to generateContent fallback
+      }
+
+      // Fallback: generateContent endpoint
+      for (const fallbackModel of [visionModel, 'gemini-2.5-flash']) {
+        try {
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fallbackModel)}:generateContent`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': geminiKey,
+              },
+              signal: ctrl ? ctrl.signal : undefined,
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: prompt },
+                      { inline_data: { mime_type: mimeType, data: base64Data } },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.15,
+                },
+              }),
+            }
+          );
+          if (!resp.ok) continue;
+          const payload = await resp.json();
+          const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parsed = extractJson(rawText);
+          if (parsed) return { provider: fallbackModel, data: parsed };
+        } catch {
+          // Try next fallback model
+        }
+      }
+      return null;
     }
 
     const baseUrl = process.env.OPENAI_BASE_URL
