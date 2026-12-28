@@ -1876,28 +1876,30 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 #results .res-pipe-main{margin:0;font-size:13px;font-weight:500;color:var(--tx);line-height:1.35;font-variant-numeric:tabular-nums}
 #results .res-pipe-step.is-warn .res-pipe-main{color:#c97b63}
 
-/* Architectural Inventory Status Band — sharp left accent rule, zero gradients, zero boxes */
-#results .res-inv-notice{display:flex;align-items:center;justify-content:space-between;gap:20px 40px;flex-wrap:wrap;padding:6px 0 28px 20px;margin:0 0 32px;border:0;border-left:2px solid var(--gold);border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
+/* Architectural 2-Column Inventory Status & Sourcing Band — hairline inputs, balanced editorial grid */
+#results .res-inv-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 56px;align-items:end;padding:6px 0 32px;margin:0 0 36px;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
 #results .res-inv-notice[hidden]{display:none}
-#results .res-inv-notice.is-in{border-left-color:#7fb892;padding:4px 0 22px 20px}
-#results .res-inv-copy{display:grid;gap:6px;min-width:0;flex:1 1 340px}
-#results .res-inv-title{margin:0;font-size:clamp(18px,2.1vw,22px);font-weight:400;letter-spacing:-.02em;line-height:1.22;color:var(--tx);display:block}
+#results .res-inv-notice.is-in{grid-template-columns:1fr;padding:4px 0 24px}
+#results .res-inv-copy{display:grid;gap:8px;min-width:0}
+#results .res-inv-k{font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);line-height:1.2}
+#results .res-inv-title{margin:0;font-size:clamp(21px,2.4vw,26px);font-weight:400;letter-spacing:-.025em;line-height:1.18;color:var(--tx);display:block}
 #results .res-inv-title::before{display:none!important}
-#results .res-inv-sub{margin:0;font-size:13px;color:var(--mu);line-height:1.55;max-width:56ch}
-#results .res-inv-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;flex:none}
-#results .res-inv-chat{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:10px 20px;background:var(--gold);border:1px solid var(--gold);color:#0a0a09;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background-color .16s ease,border-color .16s ease}
-#results .res-inv-chat svg{width:15px;height:15px;flex:none}
+#results .res-inv-sub{margin:0;font-size:13px;color:var(--mu);line-height:1.55;max-width:44ch}
+#results .res-inv-form-col{display:grid;gap:8px;min-width:0}
+#results .res-lead-form{display:grid;gap:18px;width:100%}
+#results .res-lead-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#results .res-lead-fields input{min-height:40px;padding:8px 0;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.22);color:var(--tx);font:inherit;font-size:13.5px;outline:none;transition:border-color .18s ease}
+#results .res-lead-fields input::placeholder{color:#6f6c65}
+#results .res-lead-fields input:focus{border-bottom-color:var(--gold)}
+#results .res-inv-action-row{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
+#results .res-inv-chat{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:9px 20px;background:var(--gold);border:1px solid var(--gold);color:#0a0a09;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background-color .16s ease,border-color .16s ease}
+#results .res-inv-chat svg{width:14px;height:14px;flex:none}
 #results .res-inv-chat:hover{background:#d4b67a;border-color:#d4b67a}
 #results .res-inv-chat:disabled{opacity:.65;cursor:wait}
-#results .res-inv-inq{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 0;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.28);color:var(--tx);font-size:12px;font-weight:500;letter-spacing:.03em;text-decoration:none;cursor:pointer;transition:border-color .16s ease,color .16s ease}
+#results .res-inv-inq{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 0;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.22);color:var(--mu);font-size:12px;font-weight:500;letter-spacing:.02em;text-decoration:none;cursor:pointer;transition:border-color .16s ease,color .16s ease}
 #results .res-inv-inq:hover{border-bottom-color:var(--gold);color:var(--gold)}
-#results .res-lead-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;margin-top:10px;max-width:700px;width:100%}
-#results .res-lead-form input{min-height:42px;padding:10px 12px;background:#0c0c0b;border:1px solid rgba(255,255,255,.16);color:var(--tx);font:inherit;font-size:13px;outline:none;transition:border-color .16s ease}
-#results .res-lead-form input::placeholder{color:#76736c}
-#results .res-lead-form input:focus{border-color:var(--gold)}
-#results .res-lead-err{margin:4px 0 0;font-size:12px;color:#d6836b}
+#results .res-lead-err{margin:2px 0 0;font-size:12px;color:#d6836b}
 #results .res-lead-err[hidden]{display:none}
-#results .res-inv-alt-row{margin-top:6px;display:flex;align-items:center;gap:16px}
 
 /* Editorial section heading above matched / suggested stones */
 #results .res-sug-head{display:grid;gap:5px;margin:0 0 20px}
@@ -1970,12 +1972,13 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
  #results .res-pipe-label{font-size:9.5px}
  #results .res-pipe-main{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
- #results .res-inv-notice{padding:4px 0 20px 16px;margin-bottom:24px;gap:14px}
- #results .res-inv-title{font-size:17.5px}
+ #results .res-inv-notice{grid-template-columns:1fr;padding:4px 0 24px;margin-bottom:26px;gap:20px}
+ #results .res-inv-title{font-size:20px}
  #results .res-inv-sub{font-size:12.5px}
- #results .res-lead-form{grid-template-columns:1fr;gap:8px}
- #results .res-inv-actions{width:100%;gap:14px}
+ #results .res-lead-fields{grid-template-columns:1fr;gap:12px}
+ #results .res-inv-action-row{flex-direction:column;align-items:stretch;gap:12px}
  #results .res-inv-chat{width:100%}
+ #results .res-inv-inq{align-self:flex-start}
 
  #results .res-sug-head{margin-bottom:16px}
  #results .res-sug-head h3{font-size:18px}
