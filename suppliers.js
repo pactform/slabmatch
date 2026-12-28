@@ -3550,15 +3550,16 @@
       const facHidden = isFactoryHiddenForItem(it);
       const facName = it.supplier || it.sourceSupplierName || '';
       return `
-      <div class="gal-card${it.hidden ? ' is-hidden' : ''}" style="${it.hidden ? 'opacity:.58' : ''}">
+      <div class="gal-card${it.hidden ? ' is-hidden' : ''}">
         <div class="gal-media" data-cat-lb="${esc(it.id)}" title="Click to view all ${it.photos.length} photo(s)">
           ${coverSrc
             ? `<img src="${esc(coverSrc)}"${catImgFallbackAttr(cover)} alt="${esc(displayName)}" loading="lazy">`
             : '<div class="gal-media-empty">No photo</div>'}
           <span class="gal-cnt">${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</span>
+          ${it.hidden ? '<span class="gal-hidden-badge">Hidden</span>' : ''}
         </div>
         <div class="gal-body">
-          <div class="gal-cat">${esc(displayCode)}${it.fromMap ? ' · FROM MAP' : ''}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn && !it.fromMap ? ' · NEW' : '')}${it.hidden ? ' · HIDDEN SLAB' : ''}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
+          <div class="gal-cat">${esc(displayCode)}${it.code && it.fromMap ? ' · FROM MAP' : ''}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn && !it.fromMap ? ' · NEW' : '')}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
           <div class="gal-name" title="${esc(displayName)}">${it.name ? esc(displayName) : `<em style="color:var(--mu)">${esc(displayName)}</em>`}</div>
           <div class="gal-sub">${esc(subParts.join(' · '))}</div>
           <div class="cat-admin-sup">
