@@ -194,6 +194,35 @@ function computeSobelStats(gray,N){
   return{edgeMean,strongRatio,horizRatio,ori4,aniso,edgeUniformity};
 }
 
+function estimateGentleWbGains(data){
+  const samples=[];
+  for(let i=0;i<data.length;i+=16){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    const lum=0.299*r+0.587*g+0.114*b;
+    if(lum>45&&mx<252)samples.push([lum,r,g,b,(mx-mn)/Math.max(1,mx)]);
+  }
+  if(samples.length<32)return null;
+  samples.sort((a,b)=>b[0]-a[0]);
+  const topN=Math.max(12,Math.floor(samples.length*0.12));
+  let sr=0,sg=0,sb=0,satSum=0;
+  for(let i=0;i<topN;i++){sr+=samples[i][1];sg+=samples[i][2];sb+=samples[i][3];satSum+=samples[i][4];}
+  const r95=sr/topN,g95=sg/topN,b95=sb/topN,hiSat=satSum/topN;
+  // Never wash out genuinely saturated stones (green jadeite, blue marble, rose/amber stones)
+  if(hiSat>0.24)return null;
+  if(g95>r95*1.07&&g95>b95*1.05)return null;
+  const avg=(r95+g95+b95)/3;
+  const drift=Math.max(Math.abs(r95-avg),Math.abs(g95-avg),Math.abs(b95-avg))/Math.max(1,avg);
+  if(drift<0.035)return null;
+  const blend=0.65;
+  const cl=(v)=>Math.max(0.84,Math.min(1.18,v));
+  return[
+    cl(1+((avg/Math.max(1,r95))-1)*blend),
+    cl(1+((avg/Math.max(1,g95))-1)*blend),
+    cl(1+((avg/Math.max(1,b95))-1)*blend)
+  ];
+}
+
 function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   const N=128;
   const cv=document.createElement('canvas');
@@ -205,6 +234,7 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   const sw=Math.max(1,Math.floor(W*(rx1-rx0))),sh=Math.max(1,Math.floor(H*(ry1-ry0)));
   ctx.drawImage(img,sx,sy,sw,sh,0,0,N,N);
   const data=ctx.getImageData(0,0,N,N).data;
+  const wb=estimateGentleWbGains(data);
 
   const gray128=new Float32Array(N*N);
   for(let i=0;i<N*N;i++)gray128[i]=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
@@ -226,7 +256,10 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
     const row=y*N;
     for(let x=0;x<N;x+=2){
       const p=(row+x)*4;
-      const [L,a,bb]=rgbToLab(data[p],data[p+1],data[p+2]);
+      const r=wb?Math.min(255,data[p]*wb[0]):data[p];
+      const g=wb?Math.min(255,data[p+1]*wb[1]):data[p+1];
+      const b=wb?Math.min(255,data[p+2]*wb[2]):data[p+2];
+      const [L,a,bb]=rgbToLab(r,g,b);
       labs.push([L,a,bb]);
       if(L>55)brightCount++;
     }
@@ -541,8 +574,22 @@ function prepareQueryDataUrl(img,crop,maxPx=448,quality=0.80){
     const dh=Math.max(1,Math.round(sh*scale));
     const cv=document.createElement('canvas');
     cv.width=dw;cv.height=dh;
-    const ctx=cv.getContext('2d');
+    const ctx=cv.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(img,sx,sy,sw,sh,0,0,dw,dh);
+    try{
+      const imgData=ctx.getImageData(0,0,dw,dh);
+      const wb=estimateGentleWbGains(imgData.data);
+      if(wb){
+        const d=imgData.data;
+        const gr=wb[0],gg=wb[1],gb=wb[2];
+        for(let i=0;i<d.length;i+=4){
+          d[i]=Math.min(255,d[i]*gr);
+          d[i+1]=Math.min(255,d[i+1]*gg);
+          d[i+2]=Math.min(255,d[i+2]*gb);
+        }
+        ctx.putImageData(imgData,0,0);
+      }
+    }catch{}
     return cv.toDataURL('image/jpeg',quality);
   }catch{return null}
 }
