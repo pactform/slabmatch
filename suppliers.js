@@ -3192,7 +3192,7 @@
           w: 0,
           h: 0,
           available: true,
-          supplier: '',
+          supplier: sup.name || '',
           supplierVisible: false,
           photos: [u],
           hidden: true,
