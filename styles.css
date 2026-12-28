@@ -759,6 +759,10 @@ main.wrap:has(#home.on){max-width:none;padding-inline:0}
 .res-ref-title{margin:0;font-size:15px;font-weight:600;color:var(--tx);line-height:1.3}
 .res-ref-title span:not(.res-ref-dot){font-weight:500;color:var(--mu)}
 .res-ref-dot{color:#4d4a44;margin:0 4px}
+.res-ref-stock{margin:2px 0 0;font-size:12.5px;font-weight:500;line-height:1.35;display:inline-flex;align-items:center;gap:7px}
+.res-ref-stock::before{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:currentColor}
+.res-ref-stock.is-in{color:#7fb892}
+.res-ref-stock.is-out{color:#d4a36a}
 .res-ref-tones{margin:0;font-size:12px;color:var(--mu);line-height:1.4}
 .res-change-btn{flex:none;min-height:40px}
 

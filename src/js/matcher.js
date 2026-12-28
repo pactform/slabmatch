@@ -400,42 +400,36 @@ function classifyStoneFromSig(sig){
   }
 
   if(toneFamily==='Green'){
-    stoneType='Jadeite & Emerald Stone';
+    stoneType='Natural Jadeite';
     stoneSubType='jadeite-emerald';
-    recognizedVariety=sig.meanL<42?'Prada Green / Emerald':'Blue Jade / Jadeite';
+    recognizedVariety='Natural Jadeite';
   }else if(toneFamily==='Dark'){
     if(sig.lSpread>42&&sig.strongRatio>0.14){
-      stoneType='Luxury Crystalline Stone';
+      stoneType='Natural Quartzite';
       stoneSubType='pandora-crystalline';
-      recognizedVariety='Black Diamond Pandora';
+      recognizedVariety='Natural Quartzite';
     }else{
-      stoneType='Dark Natural Marble';
+      stoneType='Natural Marble';
       stoneSubType='dark-marble';
-      recognizedVariety='Versace Black / Dark Marble';
+      recognizedVariety='Natural Marble';
     }
   }else if(toneFamily==='White'){
     stoneType='Natural Marble';
     stoneSubType='white-marble';
-    if(sig.darkRatio>0.16&&sig.lSpread>50)recognizedVariety='Panda White';
-    else if(sig.warmRatio>0.10&&sig.meanB>4)recognizedVariety='Calacatta Gold';
-    else recognizedVariety='Arabescato / Fendi White';
+    recognizedVariety='Natural Marble';
   }else{
     if(sig.horizRatio>0.58&&sig.strongRatio<0.14&&sig.meanC<18){
       stoneType='Natural Travertine';
       stoneSubType='travertine';
-      recognizedVariety='Ivory Travertine';
-    }else if(sig.pinkRatio>0.22){
-      stoneType='Exotic Accent Marble';
-      stoneSubType='accent-marble';
-      recognizedVariety='Fendi Pink / Bulgari Purple';
+      recognizedVariety='Natural Travertine';
     }else if(sig.lSpread>36&&sig.strongRatio>0.12){
-      stoneType='Luxury Crystalline Stone';
+      stoneType='Natural Quartzite';
       stoneSubType='pandora-crystalline';
-      recognizedVariety='Pandora / Patagonia';
+      recognizedVariety='Natural Quartzite';
     }else{
-      stoneType='Exotic Accent Marble';
+      stoneType='Natural Marble';
       stoneSubType='accent-marble';
-      recognizedVariety='Warm Luxury Marble';
+      recognizedVariety='Natural Marble';
     }
   }
 
@@ -682,18 +676,33 @@ function finalizeStage4Availability(rawRanked,apiStage4,liveChecked){
   const unavailCount=ordered.length-availCount;
   const isLive=Boolean(liveChecked||apiStage4?.checkedLive);
 
+  const topRaw=rawRanked[0]?.raw||0;
+  let inventoryStatus=apiStage4?.inventoryStatus;
+  if(!inventoryStatus){
+    if(topRaw>=0.78&&ordered[0]?.available&&availCount>0)inventoryStatus='in_stock';
+    else if(topRaw>=0.78&&ordered[0]&&!ordered[0].available)inventoryStatus='out_of_stock';
+    else inventoryStatus='not_in_inventory';
+  }
+  const inInventory=inventoryStatus==='in_stock';
+  const inventoryLabel=apiStage4?.inventoryLabel||(
+    inventoryStatus==='in_stock'
+      ?'In our inventory — available in stock'
+      :inventoryStatus==='out_of_stock'
+        ?(availCount>0?'Currently out of stock — showing closest available alternatives':'Currently out of stock — sourcing on request available')
+        :(availCount>0?'Not in our inventory — showing closest available visual alternatives':'Not in our inventory — sourcing on request available')
+  );
+
   return{
     matches:ordered,
     stage4:{
       checkedLive:isLive,
+      inInventory,
+      inventoryStatus,
+      inventoryLabel,
       totalMatched:ordered.length,
       availableCount:availCount,
       unavailableCount:unavailCount,
-      summary:availCount>0
-        ?(unavailCount>0
-            ?`${availCount} available in stock · ${unavailCount} currently unavailable`
-            :`${availCount} of ${ordered.length} matched lots available in stock`)
-        :'Closest visual matches are currently out of stock — sourcing on request'
+      summary:inventoryLabel
     }
   };
 }
@@ -1050,12 +1059,18 @@ function renderPipelineStrip(meta,isLoading,activeStage){
     :(topM&&(topM.slabCode||topM.code)
         ?((topM.matchedTotal||1)>1?`${topM.code} · #${topM.matchedIndex||1}/${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
         :`${s3.candidateCount||0} match${(s3.candidateCount||0)===1?'':'es'}`);
-  const st4Main=s1.hasStone===false?'Not checked':(s4.availableCount>0?`${s4.availableCount} in stock`:'On request');
+  const st4Main=s1.hasStone===false
+    ?'Not checked'
+    :(s4.inventoryStatus==='in_stock'
+        ?`In stock · ${s4.availableCount} slab${s4.availableCount===1?'':'s'}`
+        :s4.inventoryStatus==='out_of_stock'
+          ?(s4.availableCount>0?`Out of stock · ${s4.availableCount} alternatives`:'Out of stock · On request')
+          :(s4.availableCount>0?`Not in stock · ${s4.availableCount} alternatives`:'Not in inventory'));
 
   const items=[
     {k:'Focus',m:st1Main,warn:s1.hasStone===false},
-    {k:'Top match',m:st3Main,warn:false},
-    {k:'Availability',m:st4Main,warn:s1.hasStone!==false&&s4.availableCount===0}
+    {k:s4.inventoryStatus==='in_stock'?'Top match':'Closest match',m:st3Main,warn:false},
+    {k:'Inventory',m:st4Main,warn:s1.hasStone!==false&&s4.inventoryStatus!=='in_stock'}
   ];
   el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><span class="res-pipe-label">${esc(it.k)}</span><p class="res-pipe-main">${esc(it.m)}</p></div>`).join('');
 }
@@ -1064,7 +1079,7 @@ function renderPipelineStrip(meta,isLoading,activeStage){
 export function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
-  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones'),availBar=$('#resAvailBar');
+  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),stockEl=$('#resRefStock'),tonesEl=$('#resRefTones'),availBar=$('#resAvailBar');
 
   if(!S.matches&&!S.matching){
     runAutoMatch();
@@ -1081,6 +1096,7 @@ export function renderRes(){
     const active=Math.max(1,Math.min(4,S.matchStage||1));
     if(kEl)kEl.textContent=`Step ${active} of 4`;
     if(titleEl)titleEl.textContent='Analyzing reference photo';
+    if(stockEl){stockEl.hidden=true;stockEl.textContent='';stockEl.className='res-ref-stock';}
     if(tonesEl)tonesEl.textContent=stageLabels[active-1];
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
     renderPipelineStrip(null,true,active);
@@ -1096,6 +1112,7 @@ export function renderRes(){
   if(meta.hasStone===false){
     if(kEl)kEl.textContent='Stone check';
     if(titleEl)titleEl.textContent='No natural stone detected';
+    if(stockEl){stockEl.hidden=true;stockEl.textContent='';stockEl.className='res-ref-stock';}
     if(tonesEl)tonesEl.textContent=meta.stage1?.reason||'Frame the marble or stone surface closer so we can recognize it accurately.';
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
     grid.innerHTML=`<div class="res-empty"><p class="res-empty-k">Stone check</p><h3>No natural stone surface detected</h3><p>${esc(meta.stage1?.reason||'We studied your photo and could not find a clear natural stone surface. Drag the focus frame directly onto the stone area or upload a closer photo of the marble/stone.')}</p><div class="res-empty-actions"><button type="button" class="btn s" data-go="review">Adjust stone crop →</button><button type="button" class="btn o s" id="resUploadNew">Upload another photo</button></div></div>`;
@@ -1116,16 +1133,25 @@ export function renderRes(){
   const visibleItems=(S.matchAvailOnly&&availCount>0)?allItems.filter(x=>x.available!==false):allItems;
 
   const s2=meta.stage2;
-  if(kEl)kEl.textContent=s2?.stoneType||'Natural Stone';
+  const s4=meta.stage4||{};
+  const stoneType=s2?.stoneType||'Natural Stone';
+  const variety=s2?.recognizedVariety||'';
+  const showVariety=Boolean(variety&&variety.toLowerCase()!==stoneType.toLowerCase());
+  if(kEl)kEl.textContent='Identified stone';
   if(titleEl){
-    const recLabel=s2?.recognizedVariety||meta.surface||'Reference stone';
-    titleEl.textContent=recLabel;
+    titleEl.textContent=showVariety?`${variety} · ${stoneType}`:stoneType;
+  }
+  if(stockEl){
+    const isIn=s4.inventoryStatus==='in_stock';
+    const label=s4.inventoryLabel||(isIn?'In our inventory — available in stock':'Not in our inventory — showing closest available visual alternatives');
+    stockEl.hidden=false;
+    stockEl.className=`res-ref-stock ${isIn?'is-in':'is-out'}`;
+    stockEl.textContent=label;
   }
   if(tonesEl){
     const parts=[];
     if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
     if(s2?.veiningStyle)parts.push(s2.veiningStyle);
-    if(meta.tones?.length)parts.push(meta.tones.join(', '));
     tonesEl.textContent=parts.join(' · ')||`Tones: ${(meta.tones||[]).join(', ')}`;
   }
 

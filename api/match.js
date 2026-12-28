@@ -163,22 +163,22 @@ function inferSlabTaxonomy(code, name, staticItem, slabSig) {
   let tradeGroup = 'Natural Marble';
   if (/\bpandora\b/.test(lower)) {
     subType = 'pandora-crystalline';
-    tradeGroup = 'Luxury Crystalline Stone';
+    tradeGroup = 'Natural Quartzite';
   } else if (/\b(jade|jadeite|aquamarine|emerald|peacock|amazon|prada|avocado|mica|blue crystal|blue goldstone|snow mountain blue)\b/.test(lower)) {
     subType = 'jadeite-emerald';
-    tradeGroup = 'Jadeite & Emerald Stone';
+    tradeGroup = 'Natural Jadeite';
   } else if (/\b(travertine)\b/.test(lower)) {
     subType = 'travertine';
     tradeGroup = 'Natural Travertine';
   } else if (/\b(bulgari|fendi pink|rouge pink|monet|picasso|brescia|patek|venice brown)\b/.test(lower)) {
     subType = 'accent-marble';
-    tradeGroup = 'Exotic Accent Marble';
+    tradeGroup = 'Natural Marble';
   } else if (/\b(versace black|black)\b/.test(lower)) {
     subType = 'dark-marble';
-    tradeGroup = 'Dark Natural Marble';
+    tradeGroup = 'Natural Marble';
   } else if (/\b(calacatta|arabescato|fendi white|panda white|ice age|snow|carrara)\b/.test(lower)) {
     subType = 'white-marble';
-    tradeGroup = 'White Marble';
+    tradeGroup = 'Natural Marble';
   }
 
   return {
@@ -431,43 +431,43 @@ const STAGE2_STONE_TYPE_PROMPTS = [
   {
     id: 'white-marble',
     stoneType: 'Natural Marble',
-    category: 'White & Veined Marble',
+    category: 'Natural Marble',
     prompt: 'white or light grey natural marble stone with grey, gold, or black veining',
   },
   {
     id: 'pandora-crystalline',
-    stoneType: 'Luxury Crystalline Stone',
-    category: 'Quartzite / Pandora Brecciated Stone',
+    stoneType: 'Natural Quartzite',
+    category: 'Natural Quartzite',
     prompt: 'luxury crystalline brecciated quartzite stone with large translucent quartz crystals and contrasting mineral chunks',
   },
   {
     id: 'jadeite-emerald',
-    stoneType: 'Jadeite & Emerald Stone',
-    category: 'Green / Aqua Luxury Marble & Jadeite',
+    stoneType: 'Natural Jadeite',
+    category: 'Natural Jadeite',
     prompt: 'emerald green, jade green, turquoise, or glacial blue natural luxury stone with mineral veining',
   },
   {
     id: 'accent-marble',
-    stoneType: 'Exotic Accent Marble',
-    category: 'Warm / Pink / Violet Luxury Marble',
+    stoneType: 'Natural Marble',
+    category: 'Natural Marble',
     prompt: 'warm beige, rose pink, blush, caramel, or violet purple veined natural marble',
   },
   {
     id: 'dark-marble',
-    stoneType: 'Dark Natural Marble',
-    category: 'Black & Charcoal Marble',
+    stoneType: 'Natural Marble',
+    category: 'Natural Marble',
     prompt: 'jet black, obsidian, or dark charcoal natural marble with white or gold veins',
   },
   {
     id: 'travertine',
     stoneType: 'Natural Travertine',
-    category: 'Limestone & Travertine',
+    category: 'Natural Travertine',
     prompt: 'warm beige, ivory, or sand natural travertine limestone with horizontal linear stripes and matte porous texture',
   },
   {
     id: 'granite',
     stoneType: 'Natural Granite',
-    category: 'Speckled Granular Stone',
+    category: 'Natural Granite',
     prompt: 'speckled coarse-grained natural granite rock slab with uniform crystals',
   },
 ];
@@ -1011,10 +1011,10 @@ export default async function handler(req, res) {
     // Cross-check geological type against strong Lab cues so e.g. emerald green stone isn't labeled white marble
     if (!visionRes?.data?.stoneSubType && activeLab) {
       if (Number(activeLab.greenRatio) > 0.25) {
-        recognizedStoneType = 'Jadeite & Emerald Stone';
+        recognizedStoneType = 'Natural Jadeite';
         recognizedSubType = 'jadeite-emerald';
       } else if (Number(activeLab.darkRatio) > 0.65 && recognizedSubType === 'white-marble') {
-        recognizedStoneType = 'Dark Natural Marble';
+        recognizedStoneType = 'Natural Marble';
         recognizedSubType = 'dark-marble';
       } else if (Number(activeLab.brightWhiteRatio) > 0.45 && recognizedSubType === 'dark-marble') {
         recognizedStoneType = 'Natural Marble';
@@ -1104,25 +1104,30 @@ export default async function handler(req, res) {
     );
     const rankedLots = colorLocked.length >= 2 ? colorLocked : allRanked;
 
-    // Refine Stage 2 recognized variety using Visual Prototype Confirmation from the top real slab match!
-    // If top match has strong visual similarity (>= 0.80), report that real visually confirmed stone family;
-    // otherwise report the honest geological type (e.g. Natural Travertine) without fabricating a wrong factory name.
+    // Refine Stage 2 recognized stone type & variety using Visual Prototype Confirmation.
+    // Always report the geological stone type (never a color description). Only name a specific
+    // catalogue stone variety when visual similarity strongly confirms it (>= 0.84).
     const topVisualMatch = rankedLots[0] || null;
+    const isConfirmedInCatalogue = Boolean(
+      topVisualMatch
+      && topVisualMatch.visualSim >= 0.84
+      && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.88)
+    );
     let recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim()) || '';
     if (!recognizedVariety) {
-      if (recognizedSubType === 'travertine' && (!topVisualMatch || topVisualMatch.visualSim < 0.84)) {
-        recognizedVariety = 'Ivory / Roman Travertine';
-      } else if (topVisualMatch && topVisualMatch.visualSim >= 0.80) {
+      if (recognizedSubType === 'travertine' && !isConfirmedInCatalogue) {
+        recognizedVariety = 'Natural Travertine';
+        recognizedStoneType = 'Natural Travertine';
+      } else if (isConfirmedInCatalogue) {
         recognizedVariety = topVisualMatch.tax.familyName;
-        // Also refine tone/type if visual match is near-exact (>= 0.88) and no Lab was sent
+        if (!visionRes?.data?.stoneType) {
+          recognizedStoneType = topVisualMatch.tax.tradeGroup;
+        }
         if (!activeLab && topVisualMatch.visualSim >= 0.88) {
           recognizedTone = topVisualMatch.effTone;
-          if (!visionRes?.data?.stoneType) {
-            recognizedStoneType = topVisualMatch.tax.tradeGroup;
-          }
         }
       } else {
-        recognizedVariety = topGeo.category;
+        recognizedVariety = recognizedStoneType;
       }
     }
 
@@ -1268,16 +1273,35 @@ export default async function handler(req, res) {
         : `Matched ${orderedMatches.length} closest lots across ${bestByCode.size} albums (${scannedPhotos} slab photos)`,
     };
 
+    const topVisualAvailable = topVisualMatch
+      ? (topVisualMatch.liveOverride ? topVisualMatch.liveOverride.available !== false : true)
+      : false;
+    let inventoryStatus = 'not_in_inventory';
+    if (isConfirmedInCatalogue && topVisualAvailable && availInTop > 0) {
+      inventoryStatus = 'in_stock';
+    } else if (isConfirmedInCatalogue && !topVisualAvailable) {
+      inventoryStatus = 'out_of_stock';
+    }
+    const inInventory = inventoryStatus === 'in_stock';
+    const inventoryLabel = inventoryStatus === 'in_stock'
+      ? 'In our inventory — available in stock'
+      : inventoryStatus === 'out_of_stock'
+        ? (availInTop > 0
+            ? 'Currently out of stock — showing closest available alternatives'
+            : 'Currently out of stock — sourcing on request available')
+        : (availInTop > 0
+            ? 'Not in our inventory — showing closest available visual alternatives'
+            : 'Not in our inventory — sourcing on request available');
+
     const stage4 = {
       checkedLive: liveAvail.live,
+      inInventory,
+      inventoryStatus,
+      inventoryLabel,
       totalMatched: orderedMatches.length,
       availableCount: availInTop,
       unavailableCount: unavailInTop,
-      summary: availInTop > 0
-        ? (unavailInTop > 0
-            ? `${availInTop} available in stock · ${unavailInTop} currently unavailable`
-            : `${availInTop} of ${orderedMatches.length} matched lots available in stock`)
-        : 'Closest visual matches are currently out of stock — sourcing on request available',
+      summary: inventoryLabel,
     };
 
     if (!orderedMatches.length) {
