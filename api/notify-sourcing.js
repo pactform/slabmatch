@@ -237,6 +237,71 @@ async function sendWhatsAppAlert(provider, targetRaw, caption, photoUrl, metaFie
   }
 }
 
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function sendEmailAlert({ toRaw, customerName, customerPhone, customerWaLink, stoneName, stoneType, details, statusLabel, alts, photoUrl }) {
+  const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+  const toList = String(toRaw || process.env.ALERT_EMAIL_TO || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.includes('@'));
+  if (!apiKey || !toList.length) {
+    return { sent: false, detail: !apiKey ? 'missing_resend_api_key' : 'missing_alert_email_to' };
+  }
+  const from = String(process.env.ALERT_EMAIL_FROM || 'SlabMatch Sourcing <onboarding@resend.dev>').trim();
+  const subject = `[SlabMatch] Sourcing Request: ${stoneName}${customerName ? ` — ${customerName}` : ''}`;
+  const replyText = encodeURIComponent(
+    `Hello ${customerName || 'there'}, this is the SlabMatch sourcing team following up on the ${stoneName} stone you searched on slabmatch.online.`
+  );
+  const waBtnHref = customerWaLink ? `${customerWaLink}?text=${replyText}` : '';
+
+  const html = `
+  <div style="background:#0a0a09;color:#f3f0ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:28px 20px;">
+    <div style="max-width:580px;margin:0 auto;border:1px solid #262420;background:#11100e;padding:28px;">
+      <p style="margin:0 0 8px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#bfa066;">SLABMATCH · ${escapeHtml(statusLabel)}</p>
+      <h2 style="margin:0 0 18px;font-size:22px;font-weight:500;color:#ffffff;">New Stone Sourcing Request</h2>
+      ${photoUrl ? `<div style="margin:0 0 20px;"><img src="${escapeHtml(photoUrl)}" alt="Searched stone" style="display:block;width:100%;max-height:360px;object-fit:cover;border:1px solid #2a2722;"></div>` : ''}
+      <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.55;margin-bottom:22px;">
+        ${customerName ? `<tr><td style="padding:7px 0;color:#9b968d;width:140px;border-bottom:1px solid #1e1c19;">Customer</td><td style="padding:7px 0;color:#ffffff;font-weight:600;border-bottom:1px solid #1e1c19;">${escapeHtml(customerName)}</td></tr>` : ''}
+        ${customerPhone ? `<tr><td style="padding:7px 0;color:#9b968d;border-bottom:1px solid #1e1c19;">WhatsApp / Phone</td><td style="padding:7px 0;color:#ffffff;border-bottom:1px solid #1e1c19;">${escapeHtml(customerPhone)}</td></tr>` : ''}
+        <tr><td style="padding:7px 0;color:#9b968d;border-bottom:1px solid #1e1c19;">Identified Stone</td><td style="padding:7px 0;color:#ffffff;border-bottom:1px solid #1e1c19;">${escapeHtml(stoneName)}${stoneType && stoneType.toLowerCase() !== stoneName.toLowerCase() ? ` (${escapeHtml(stoneType)})` : ''}</td></tr>
+        ${details ? `<tr><td style="padding:7px 0;color:#9b968d;border-bottom:1px solid #1e1c19;">Characteristics</td><td style="padding:7px 0;color:#d6d2c9;border-bottom:1px solid #1e1c19;">${escapeHtml(details)}</td></tr>` : ''}
+        ${alts ? `<tr><td style="padding:7px 0;color:#9b968d;border-bottom:1px solid #1e1c19;">Closest Shown</td><td style="padding:7px 0;color:#d6d2c9;border-bottom:1px solid #1e1c19;">${escapeHtml(alts)}</td></tr>` : ''}
+      </table>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        ${waBtnHref ? `<a href="${escapeHtml(waBtnHref)}" style="display:inline-block;background:#bfa066;color:#0a0a09;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:12px 20px;">Chat Customer on WhatsApp →</a>` : ''}
+        ${photoUrl ? `<a href="${escapeHtml(photoUrl)}" style="display:inline-block;border:1px solid #3a362f;color:#e5e1d8;text-decoration:none;font-size:12px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;padding:12px 18px;">Open Full Photo</a>` : ''}
+      </div>
+    </div>
+  </div>`;
+
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: toList, subject, html }),
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    const txt = await r.text().catch(() => '');
+    return { sent: r.ok, status: r.status, detail: r.ok ? 'email_sent' : txt.slice(0, 140) };
+  } catch (err) {
+    return { sent: false, detail: String(err?.message || err).slice(0, 120) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -306,25 +371,48 @@ export default async function handler(req, res) {
     const caption = lines.join('\n');
 
     const provider = detectProvider();
+    const hasEmailConfig = Boolean(process.env.RESEND_API_KEY && process.env.ALERT_EMAIL_TO);
     let notified = false;
-    let notifyDetail = 'whatsapp_api_not_configured';
+    let emailNotified = false;
+    let notifyDetail = 'notification_not_configured';
 
-    if (provider && !alreadySent) {
-      const target = process.env.ZIQI_WA_NUMBER || DEFAULT_ZIQI_WA;
-      const templateDetails = [
-        customerName ? `Customer: ${customerName}` : '',
-        customerPhone ? `WA: ${customerPhone}` : '',
-        details,
-      ].filter(Boolean).join(' · ');
-      const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl, {
-        stoneName,
-        details: templateDetails,
-        alts: customerWaLink ? `Chat: ${customerWaLink}` : alts,
-      });
-      notified = Boolean(sendRes.sent);
-      notifyDetail = sendRes.sent ? 'sent' : (sendRes.detail || 'send_failed');
-    } else if (alreadySent) {
+    if (alreadySent) {
       notifyDetail = 'deduplicated';
+    } else {
+      const detailsParts = [];
+      if (hasEmailConfig) {
+        const emailRes = await sendEmailAlert({
+          toRaw: process.env.ALERT_EMAIL_TO,
+          customerName,
+          customerPhone,
+          customerWaLink,
+          stoneName,
+          stoneType,
+          details,
+          statusLabel,
+          alts,
+          photoUrl,
+        });
+        emailNotified = Boolean(emailRes.sent);
+        if (emailNotified) notified = true;
+        detailsParts.push(`email:${emailRes.detail}`);
+      }
+      if (provider) {
+        const target = process.env.ZIQI_WA_NUMBER || DEFAULT_ZIQI_WA;
+        const templateDetails = [
+          customerName ? `Customer: ${customerName}` : '',
+          customerPhone ? `WA: ${customerPhone}` : '',
+          details,
+        ].filter(Boolean).join(' · ');
+        const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl, {
+          stoneName,
+          details: templateDetails,
+          alts: customerWaLink ? `Chat: ${customerWaLink}` : alts,
+        });
+        if (sendRes.sent) notified = true;
+        detailsParts.push(`wa:${sendRes.sent ? 'sent' : (sendRes.detail || 'send_failed')}`);
+      }
+      if (detailsParts.length) notifyDetail = detailsParts.join(' | ');
     }
 
     return res.status(200).json({
@@ -332,6 +420,8 @@ export default async function handler(req, res) {
       photoUrl,
       customerWaLink,
       notified,
+      emailNotified,
+      emailConfigured: hasEmailConfig,
       provider: provider || null,
       detail: notifyDetail,
     });
