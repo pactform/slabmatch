@@ -1272,6 +1272,7 @@ export function renderRes(){
       const leadSent=Boolean(s4.leadSubmitted);
       invNoticeEl.className='res-inv-notice is-out';
       if(leadSent){
+        invNoticeEl.className='res-inv-notice is-out is-sent';
         const doneHref=buildSourcingWaUrl(displayStoneTitle,stoneType,waDetails,invStatus,refPhotoUrl,s4.leadName||'',s4.leadPhone||'');
         invNoticeEl.innerHTML=`<div class="res-inv-copy"><span class="res-inv-k">Direct sourcing</span><h3 class="res-inv-title">Sourcing request sent.</h3><p class="res-inv-sub">Our team received your details and stone photo and will message you on WhatsApp shortly.</p></div><div class="res-inv-form-col"><div class="res-inv-action-row"><a class="res-inv-chat" href="${doneHref}" target="_blank" rel="noopener">${chatSvg}<span>Open WhatsApp chat →</span></a></div></div>`;
       }else{
