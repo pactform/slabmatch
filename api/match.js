@@ -575,7 +575,82 @@ async function fetchJinaEmbeddings(apiKey, model, dims, inputs) {
   throw lastErr || new Error('Jina embeddings request failed');
 }
 
-async function getTextPromptBank(apiKey, model, dims) {
+async function fetchGeminiEmbeddings(apiKey, model, dims, inputs) {
+  const modelPath = model.startsWith('models/') ? model : `models/${model}`;
+  const requests = inputs.map((inp) => {
+    let parts;
+    if (inp.text) {
+      parts = [{ text: inp.text }];
+    } else if (inp.image) {
+      const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i.exec(String(inp.image));
+      const mimeType = m ? (m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase()) : 'image/jpeg';
+      const data = m ? m[2] : String(inp.image);
+      parts = [{ inline_data: { mime_type: mimeType, data } }];
+    } else {
+      parts = [{ text: '' }];
+    }
+    return {
+      model: modelPath,
+      content: { parts },
+      outputDimensionality: dims,
+    };
+  });
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(450 * attempt);
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 12_000) : null;
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${modelPath}:batchEmbedContents`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify({ requests }),
+        }
+      );
+      if (resp.status === 429 || resp.status >= 500) {
+        const detail = await resp.text().catch(() => '');
+        lastErr = new Error(`Gemini Embed HTTP ${resp.status}: ${detail.slice(0, 120)}`);
+        continue;
+      }
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => '');
+        throw new Error(`Gemini Embed HTTP ${resp.status}: ${detail.slice(0, 140)}`);
+      }
+      const json = await resp.json();
+      const rows = Array.isArray(json?.embeddings) ? json.embeddings : [];
+      if (rows.length !== inputs.length) {
+        throw new Error(`Expected ${inputs.length} Gemini embeddings, got ${rows.length}`);
+      }
+      return rows.map((row) => l2Normalize(row.values || [], dims));
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('Gemini embeddings request failed');
+}
+
+async function fetchEmbeddingsUnified(embModel, dims, inputs) {
+  const isGemini = String(embModel || '').toLowerCase().includes('gemini');
+  if (isGemini) {
+    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!geminiKey) throw new Error('missing_gemini_api_key');
+    return fetchGeminiEmbeddings(geminiKey, embModel, dims, inputs);
+  }
+  const jinaKey = (process.env.JINA_API_KEY || '').trim();
+  if (!jinaKey) throw new Error('missing_jina_api_key');
+  return fetchJinaEmbeddings(jinaKey, embModel, dims, inputs);
+}
+
+async function getTextPromptBank(model, dims) {
   if (cachedTextBank && cachedTextBank.model === model && cachedTextBank.dims === dims) {
     return cachedTextBank.bank;
   }
@@ -586,8 +661,7 @@ async function getTextPromptBank(apiKey, model, dims) {
     ...STAGE2_STONE_TYPE_PROMPTS.map((x) => x.prompt),
     ...STAGE2_TONE_PROMPTS.map((x) => x.prompt),
   ];
-  const vecs = await fetchJinaEmbeddings(
-    apiKey,
+  const vecs = await fetchEmbeddingsUnified(
     model,
     dims,
     allTexts.map((text) => ({ text }))
@@ -628,8 +702,8 @@ async function runVisionLLMStage12(imageDataUrl) {
 
   const prompt = `You are a senior natural stone geologist & SlabMatch architectural specialist.
 Follow these two steps carefully before any inventory matching:
-STAGE 1 — Study the image to identify WHERE the primary natural stone surface is (marble, quartzite, luxury crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). Exclude people, wood floors, wooden cabinets, fabric sofas, plants, steel racks, and unrelated background. If there is NO clear foreground natural stone surface visible (e.g., portrait, car, food, wood, fabric, screenshot, plain painted wall, or wide warehouse view with people), set hasStone to false.
-STAGE 2 — Analyze ONLY that isolated natural stone surface to recognize its geological stone type, trade variety/style, color tone family, veining pattern, and finish.
+STAGE 1 — Study the image to identify WHERE the primary natural stone surface is (marble, quartzite, crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). Exclude people, wood floors, wooden cabinets, fabric sofas, plants, steel racks, and unrelated background. If there is NO clear foreground natural stone surface visible (e.g., portrait, car, food, wood, fabric, screenshot, plain painted wall, or wide warehouse view with people), set hasStone to false.
+STAGE 2 — Analyze ONLY that isolated natural stone surface. Mentally compensate for warm yellow indoor bulbs (2700K) or cool blue shadows (7000K) so you identify the TRUE physical base color and vein color of the stone. Recognize its geological stone type (NEVER a color description), real trade variety if recognizable, true color tone family, veining pattern AND vein color, and finish.
 
 Return ONLY valid JSON with this exact schema:
 {
@@ -638,29 +712,34 @@ Return ONLY valid JSON with this exact schema:
   "notStoneReason": "",
   "box": [0.15, 0.20, 0.85, 0.80],
   "surfaceContext": "Kitchen island countertop",
-  "stoneType": "Natural Marble | Luxury Crystalline Stone | Jadeite & Emerald Stone | Exotic Accent Marble | Dark Natural Marble | Natural Travertine | Natural Granite",
+  "stoneType": "Natural Marble | Natural Quartzite | Natural Jadeite | Natural Travertine | Natural Granite",
   "stoneSubType": "white-marble | pandora-crystalline | jadeite-emerald | accent-marble | dark-marble | travertine | granite",
-  "recognizedVariety": "e.g. Calacatta Gold, Pandora / Patagonia, Prada Green, Panda White, Fendi White, Arabescato, Blue Jade, Bulgari Purple, Ivory Travertine",
-  "toneFamily": "White | Warm | Green | Dark",
-  "veiningStyle": "short phrase describing veining or crystal structure",
+  "recognizedVariety": "e.g. Calacatta White, Calacatta Gold, Arabescato Vagli, Pandora, Patagonia, Prada Green, Panda White, Fendi White, Blue Jade, Bulgari Purple, Roman Travertine (or leave empty if unsure)",
+  "toneFamily": "White | Grey | Warm | Green | Dark",
+  "veiningStyle": "short phrase describing BOTH veining pattern and vein color, e.g. Diagonal gold & amber linear veining, Flowing grey & violet brecciated veining, Fine charcoal veining",
   "finish": "Polished | Honed / Matte | Leathered / Textured | Rough / Unfinished",
   "dominantTones": ["tone1", "tone2", "tone3"],
   "summary": "concise 1-sentence expert description of the isolated natural stone"
 }
 Rules:
-- box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing the natural stone surface.
-- toneFamily MUST be one of: White, Warm, Green, Dark.`;
+- box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing ONLY the natural stone surface (exclude cabinets/furniture).
+- stoneType MUST be one of the 5 geological stone types above — NEVER a color description.
+- toneFamily MUST be one of: White, Grey, Warm, Green, Dark (reflecting the stone's TRUE physical color, not warm/cool room lighting).`;
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 7500) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
 
   try {
     if (geminiKey) {
+      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash').trim();
       const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(visionModel)}:generateContent`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': geminiKey,
+          },
           signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify({
             contents: [
@@ -682,7 +761,7 @@ Rules:
       const payload = await resp.json();
       const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) return null;
-      return { provider: 'gemini-vision', data: JSON.parse(rawText) };
+      return { provider: visionModel, data: JSON.parse(rawText) };
     }
 
     const baseUrl = process.env.OPENAI_BASE_URL
@@ -821,17 +900,23 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
 
-  const apiKey = (process.env.JINA_API_KEY || '').trim();
+  const embData = loadEmbeddings();
+  const model = embData?.model || 'jina-clip-v2';
+  const isGeminiEmb = String(model).toLowerCase().includes('gemini');
+  const apiKey = isGeminiEmb
+    ? (process.env.GEMINI_API_KEY || '').trim()
+    : (process.env.JINA_API_KEY || '').trim();
   const hasVisionLLM = Boolean(
     (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY || process.env.DASHSCOPE_API_KEY || '').trim()
   );
-  const embData = loadEmbeddings();
 
   if (req.method === 'GET') {
     const count = embData ? embData.slabs.length : 0;
     return res.status(200).json({
       ok: Boolean(apiKey && count > 0),
-      engine: 'slabmatch-4stage-ai',
+      engine: isGeminiEmb ? 'slabmatch-4stage-gemini' : 'slabmatch-4stage-ai',
+      embeddingModel: model,
+      visionModel: (process.env.GEMINI_API_KEY || '').trim() ? (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash') : null,
       pipeline: ['locate-stone', 'recognize-type', 'match-inventory', 'check-availability'],
       hasApiKey: Boolean(apiKey),
       hasVisionLLM,
@@ -893,17 +978,15 @@ export default async function handler(req, res) {
     });
   }
 
-  const dims = Number(embData.dimensions) || 512;
-  const model = embData.model || 'jina-clip-v2';
+  const dims = Number(embData.dimensions || embData.dims) || 512;
   const staticCatalog = loadStaticCatalogMap();
   const slabSigs = loadSlabVisualSigs();
 
   try {
-    // Load text bank first if cold (avoids firing two simultaneous Jina bursts on cold start -> prevents 429)
-    const textBank = await getTextPromptBank(apiKey, model, dims);
+    // Load text bank first if cold (avoids firing two simultaneous embedding bursts on cold start -> prevents 429)
+    const textBank = await getTextPromptBank(model, dims);
     const [candVecs, visionRes, liveAvail] = await Promise.all([
-      fetchJinaEmbeddings(
-        apiKey,
+      fetchEmbeddingsUnified(
         model,
         dims,
         candidates.map((c) => ({ image: c.imageDataUrl }))
@@ -1052,7 +1135,7 @@ export default async function handler(req, res) {
     // Stage 2 Tone: prioritize real pixel CIELAB of the isolated stone crop over noisy CLIP text
     const labTone = inferToneFromLab(activeLab);
     let recognizedTone = labTone || toneScores[0].tone;
-    if (visionRes?.data?.toneFamily && ['White', 'Warm', 'Green', 'Dark'].includes(visionRes.data.toneFamily)) {
+    if (visionRes?.data?.toneFamily && ['White', 'Grey', 'Warm', 'Green', 'Dark'].includes(visionRes.data.toneFamily)) {
       recognizedTone = visionRes.data.toneFamily;
     }
 
