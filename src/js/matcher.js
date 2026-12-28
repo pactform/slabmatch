@@ -726,17 +726,18 @@ function finalizeStage4Availability(rawRanked,apiStage4,liveChecked){
   const topRaw=rawRanked[0]?.raw||0;
   let inventoryStatus=apiStage4?.inventoryStatus;
   if(!inventoryStatus){
-    if(topRaw>=0.78&&ordered[0]?.available&&availCount>0)inventoryStatus='in_stock';
-    else if(topRaw>=0.78&&ordered[0]&&!ordered[0].available)inventoryStatus='out_of_stock';
+    // Client-side fallback cannot prove exact quarry match unless near-identical pixel match (>= 0.94)
+    if(topRaw>=0.94&&ordered[0]?.available&&availCount>0)inventoryStatus='in_stock';
+    else if(topRaw>=0.94&&ordered[0]&&!ordered[0].available)inventoryStatus='out_of_stock';
     else inventoryStatus='not_in_inventory';
   }
   const inInventory=inventoryStatus==='in_stock';
   const inventoryLabel=apiStage4?.inventoryLabel||(
     inventoryStatus==='in_stock'
-      ?'In our inventory — available in stock'
+      ?'Available in our inventory'
       :inventoryStatus==='out_of_stock'
-        ?(availCount>0?'Currently out of stock — showing closest available alternatives':'Currently out of stock — sourcing on request available')
-        :(availCount>0?'Not in our inventory — showing closest available visual alternatives':'Not in our inventory — sourcing on request available')
+        ?(availCount>0?'Currently out of stock — showing closest matching slabs in stock':'Currently out of stock — sourcing on request available')
+        :(availCount>0?'Not available in our inventory — showing closest matching slabs in stock':'Not available in our inventory — sourcing on request available')
   );
 
   return{
@@ -1186,11 +1187,11 @@ export function renderRes(){
       invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">Available in our inventory.</h3><p class="res-inv-sub">Matching slabs are ready in stock below. Select any slab to inspect or request samples.</p></div>`;
     }else{
       const heading=invStatus==='out_of_stock'
-        ?'Currently out of stock in our catalogue.'
-        :'No exact match in our catalogue.';
+        ?'Currently out of stock in our inventory.'
+        :'Not available in our inventory.';
       const subtext=invStatus==='out_of_stock'
-        ?'Our sourcing team can check upcoming quarry lots or recommend suitable alternatives for your project.'
-        :'Our sourcing team can help you find this stone or recommend suitable alternatives for your project.';
+        ?'Our sourcing team can check upcoming quarry lots or help you select from the closest matching slabs in stock below.'
+        :'Our sourcing team can help you source this stone, or explore the closest matching slabs in stock below.';
       const waMsg=encodeURIComponent(`Hello SlabMatch, I'm looking for a ${displayStoneTitle} (${stoneType}) from my reference photo and would like help sourcing it.`);
       invNoticeEl.className='res-inv-notice is-out';
       invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">${esc(heading)}</h3><p class="res-inv-sub">${esc(subtext)}</p></div><div class="res-inv-actions"><a class="res-inv-chat" href="https://wa.me/8613660311316?text=${waMsg}" target="_blank" rel="noopener">${chatSvg}<span>Chat with our sourcing team</span></a><button type="button" class="res-inv-inq" data-go="inquiry">Special inquiry →</button></div>`;
@@ -1201,7 +1202,7 @@ export function renderRes(){
     if(invStatus==='in_stock'){
       sugHeadEl.innerHTML=`<h3>Matching slabs in stock.</h3><p>Select slabs for your inquiry, or open any slab to inspect.</p>`;
     }else{
-      sugHeadEl.innerHTML=`<h3>Similar stones you may like.</h3><p>Explore alternative materials with similar visual characteristics.</p>`;
+      sugHeadEl.innerHTML=`<h3>Matching slabs in stock.</h3><p>Closest available alternatives with similar visual characteristics.</p>`;
     }
   }
 

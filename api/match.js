@@ -1159,21 +1159,20 @@ export default async function handler(req, res) {
     // Refine Stage 2 recognized stone type & variety using Visual Prototype Confirmation.
     // Always report the geological stone type (never a color description).
     // Only confirm "Available in our inventory" when visual similarity + perceptual Lab match
-    // genuinely prove it is a direct match (showroom slab >= 0.90, interior scene >= 0.925)
-    // so non-inventory interior photos honestly show "No exact match in our catalogue."
+    // genuinely prove it is the exact same stone slab in our catalogue (>= 0.935 showroom / >= 0.95 interior).
     const topVisualMatch = rankedLots[0] || null;
-    const minConfirmSim = isQueryRawSlab ? 0.90 : 0.925;
+    const minConfirmSim = isQueryRawSlab ? 0.935 : 0.95;
     const labConfirmOk = !topVisualMatch
       ? false
       : (
-          (topVisualMatch.labPenalty || 0) < (isQueryRawSlab ? 0.08 : 0.05)
-          && (topVisualMatch.labScore == null || topVisualMatch.labScore >= (isQueryRawSlab ? 0.72 : 0.78))
+          (topVisualMatch.labPenalty || 0) < 0.05
+          && (topVisualMatch.labScore == null || topVisualMatch.labScore >= 0.76)
         );
     const isConfirmedInCatalogue = Boolean(
       topVisualMatch
       && topVisualMatch.visualSim >= minConfirmSim
       && labConfirmOk
-      && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.93)
+      && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.95)
     );
     let recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim()) || '';
     if (!recognizedVariety) {
@@ -1346,14 +1345,14 @@ export default async function handler(req, res) {
     }
     const inInventory = inventoryStatus === 'in_stock';
     const inventoryLabel = inventoryStatus === 'in_stock'
-      ? 'In our inventory — available in stock'
+      ? 'Available in our inventory'
       : inventoryStatus === 'out_of_stock'
         ? (availInTop > 0
-            ? 'Currently out of stock — showing closest available alternatives'
+            ? 'Currently out of stock — showing closest matching slabs in stock'
             : 'Currently out of stock — sourcing on request available')
         : (availInTop > 0
-            ? 'Not in our inventory — showing closest available visual alternatives'
-            : 'Not in our inventory — sourcing on request available');
+            ? 'Not available in our inventory — showing closest matching slabs in stock'
+            : 'Not available in our inventory — sourcing on request available');
 
     const stage4 = {
       checkedLive: liveAvail.live,
