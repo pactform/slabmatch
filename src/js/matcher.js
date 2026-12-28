@@ -559,6 +559,52 @@ async function getSlabSig(slab,imgOverride){
 }
 
 const CLOUD_MATCH_API='https://api.slabmatch.online/api/match';
+const CLOUD_NOTIFY_API='https://api.slabmatch.online/api/notify-sourcing';
+const notifiedPhotoCache=new Map();
+
+async function notifySourcingNoMatch(refImg,meta,matches){
+  if(!S.photo||!refImg||!meta||meta.hasStone===false)return;
+  const invStatus=meta.stage4?.inventoryStatus||'not_in_inventory';
+  if(invStatus==='in_stock')return;
+  const key=String(S.photo).slice(0,96)+'::'+String(S.photo).length;
+  if(notifiedPhotoCache.has(key)){
+    const cachedUrl=notifiedPhotoCache.get(key);
+    if(cachedUrl&&meta.stage4)meta.stage4.refPhotoUrl=cachedUrl;
+    return;
+  }
+  notifiedPhotoCache.set(key,'pending');
+  try{
+    const imgUrl=prepareQueryDataUrl(refImg,S.userCropped?S.crop:null,800,0.82);
+    if(!imgUrl)return;
+    const s2=meta.stage2||{};
+    const stoneType=s2.stoneType||'Natural Stone';
+    const stoneName=(s2.recognizedVariety&&s2.recognizedVariety.toLowerCase()!==stoneType.toLowerCase())?s2.recognizedVariety:stoneType;
+    const details=[s2.toneFamily?`${s2.toneFamily} tone`:'',s2.veiningStyle||''].filter(Boolean).join(' · ');
+    const alternatives=(matches||[]).slice(0,3).map(m=>`${m.albumCode||m.slab?.c||''} (${m.albumName||m.slab?.n||''})`).filter(Boolean);
+    const resp=await fetch(CLOUD_NOTIFY_API,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({
+        imageDataUrl:imgUrl,
+        stoneName,
+        stoneType,
+        details,
+        inventoryStatus:invStatus,
+        alternatives
+      })
+    });
+    if(!resp.ok)return;
+    const data=await resp.json().catch(()=>null);
+    if(data&&data.photoUrl){
+      notifiedPhotoCache.set(key,data.photoUrl);
+      if(S.matchMeta&&S.matchMeta.stage4){
+        S.matchMeta.stage4.refPhotoUrl=data.photoUrl;
+        S.matchMeta.stage4.autoNotified=Boolean(data.notified);
+        renderRes();
+      }
+    }
+  }catch{}
+}
 
 function prepareQueryDataUrl(img,crop,maxPx=448,quality=0.80){
   try{
@@ -907,6 +953,7 @@ async function runAutoMatch(){
               S.matching=false;
               S.matchStage=4;
               renderRes();
+              notifySourcingNoMatch(refImg,S.matchMeta,finalMatches);
               return;
             }
           }
@@ -1074,6 +1121,7 @@ async function runAutoMatch(){
   S.matching=false;
   S.matchStage=4;
   renderRes();
+  notifySourcingNoMatch(refImg,S.matchMeta,S.matches);
 }
 
 function renderPipelineStrip(meta,isLoading,activeStage){
@@ -1192,7 +1240,12 @@ export function renderRes(){
       const subtext=invStatus==='out_of_stock'
         ?'Our sourcing team can check upcoming quarry lots or help you select from the closest matching slabs in stock below.'
         :'Our sourcing team can help you source this stone, or explore the closest matching slabs in stock below.';
-      const waMsg=encodeURIComponent(`Hello SlabMatch, I'm looking for a ${displayStoneTitle} (${stoneType}) from my reference photo and would like help sourcing it.`);
+      const refPhotoUrl=s4.refPhotoUrl||'';
+      const waLines=[
+        `Hello SlabMatch, I'm looking for a ${displayStoneTitle} (${stoneType}) from my reference photo and would like help sourcing it.`
+      ];
+      if(refPhotoUrl)waLines.push(`Searched stone photo: ${refPhotoUrl}`);
+      const waMsg=encodeURIComponent(waLines.join('\n'));
       invNoticeEl.className='res-inv-notice is-out';
       invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">${esc(heading)}</h3><p class="res-inv-sub">${esc(subtext)}</p></div><div class="res-inv-actions"><a class="res-inv-chat" href="https://wa.me/8613660311316?text=${waMsg}" target="_blank" rel="noopener">${chatSvg}<span>Chat with our sourcing team</span></a><button type="button" class="res-inv-inq" data-go="inquiry">Special inquiry →</button></div>`;
     }

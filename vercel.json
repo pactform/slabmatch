@@ -4,6 +4,9 @@
     "api/match.js": {
       "includeFiles": "{cpanel-api/slab-embeddings.json,catalogue-data.js,slab-sigs.js}",
       "maxDuration": 25
+    },
+    "api/notify-sourcing.js": {
+      "maxDuration": 15
     }
   }
 }
