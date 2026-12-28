@@ -70,9 +70,11 @@ async function uploadPhotoToMediaHost(parsed) {
   }
 }
 
+const VALID_PROVIDERS = new Set(['fonnte', 'meta', 'twilio', 'wablas']);
+
 function detectProvider() {
   const explicit = String(process.env.WHATSAPP_PROVIDER || '').trim().toLowerCase();
-  if (explicit) return explicit;
+  if (VALID_PROVIDERS.has(explicit)) return explicit;
   if (process.env.FONNTE_TOKEN) return 'fonnte';
   if (process.env.META_WA_TOKEN && process.env.META_WA_PHONE_ID) return 'meta';
   if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_WA_FROM) return 'twilio';
