@@ -731,65 +731,27 @@ Rules:
 
   try {
     if (geminiKey) {
-      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash').trim();
+      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim();
       const extractJson = (raw) => {
         if (!raw) return null;
         const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         return JSON.parse(cleaned);
       };
 
-      // Primary: Gemini Interactions API (gemini-3.8-flash)
-      try {
-        const iResp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': geminiKey,
-          },
-          signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify({
-            model: visionModel,
-            store: false,
-            input: [
-              { type: 'text', text: prompt },
-              { type: 'image', data: base64Data, mime_type: mimeType },
-            ],
-            generation_config: { temperature: 0.15 },
-          }),
-        });
-        if (iResp.ok) {
-          const iJson = await iResp.json();
-          let rawText = '';
-          const steps = Array.isArray(iJson?.steps) ? iJson.steps : [];
-          for (let s = steps.length - 1; s >= 0; s--) {
-            if (steps[s]?.type === 'model_output' && Array.isArray(steps[s].content)) {
-              rawText = steps[s].content.filter((c) => c?.type === 'text').map((c) => c.text).join('');
-              if (rawText) break;
-            }
-          }
-          if (!rawText && Array.isArray(iJson?.outputs)) {
-            rawText = iJson.outputs.filter((c) => c?.type === 'text' || typeof c?.text === 'string').map((c) => c.text).join('');
-          }
-          const parsed = extractJson(rawText);
-          if (parsed) return { provider: visionModel, data: parsed };
-        }
-      } catch {
-        // Fall through to generateContent fallback
-      }
-
-      // Fallback: generateContent endpoint with current high-availability Gemini 3.x models
-      const fallbackModels = Array.from(new Set([visionModel, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']));
-      for (const fallbackModel of fallbackModels) {
+      const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
+      for (const m of modelsToTry) {
+        const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 5500) : null;
         try {
           const resp = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fallbackModel)}:generateContent`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
             {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
                 'x-goog-api-key': geminiKey,
               },
-              signal: ctrl ? ctrl.signal : undefined,
+              signal: mCtrl ? mCtrl.signal : undefined,
               body: JSON.stringify({
                 contents: [
                   {
@@ -810,9 +772,11 @@ Rules:
           const payload = await resp.json();
           const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
           const parsed = extractJson(rawText);
-          if (parsed) return { provider: fallbackModel, data: parsed };
+          if (parsed) return { provider: m, data: parsed };
         } catch {
-          // Try next fallback model
+          // Try next Gemini 3.x model
+        } finally {
+          if (mTimer) clearTimeout(mTimer);
         }
       }
       return null;
