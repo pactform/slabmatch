@@ -80,7 +80,7 @@ function detectProvider() {
   return null;
 }
 
-async function sendWhatsAppAlert(provider, targetRaw, caption, photoUrl) {
+async function sendWhatsAppAlert(provider, targetRaw, caption, photoUrl, metaFields = {}) {
   const target = String(targetRaw || DEFAULT_ZIQI_WA).replace(/[^\d]/g, '');
   if (!target) return { sent: false, detail: 'missing_target' };
 
@@ -109,19 +109,50 @@ async function sendWhatsAppAlert(provider, targetRaw, caption, photoUrl) {
       const token = process.env.META_WA_TOKEN;
       const phoneId = process.env.META_WA_PHONE_ID;
       if (!token || !phoneId) return { sent: false, detail: 'missing_meta_credentials' };
-      const payload = photoUrl
-        ? {
-            messaging_product: 'whatsapp',
-            to: target,
-            type: 'image',
-            image: { link: photoUrl, caption },
-          }
-        : {
-            messaging_product: 'whatsapp',
-            to: target,
-            type: 'text',
-            text: { body: caption },
-          };
+      const templateName = String(process.env.META_WA_TEMPLATE_NAME || '').trim();
+      const templateLang = String(process.env.META_WA_TEMPLATE_LANG || 'en_US').trim();
+      let payload;
+      if (templateName) {
+        const components = [];
+        if (photoUrl) {
+          components.push({
+            type: 'header',
+            parameters: [{ type: 'image', image: { link: photoUrl } }],
+          });
+        }
+        components.push({
+          type: 'body',
+          parameters: [
+            { type: 'text', text: String(metaFields.stoneName || 'Natural Stone').slice(0, 80) },
+            { type: 'text', text: String(metaFields.details || 'Reference photo').slice(0, 140) },
+            { type: 'text', text: String(metaFields.alts || 'Closest slabs shown on website').slice(0, 140) },
+          ],
+        });
+        payload = {
+          messaging_product: 'whatsapp',
+          to: target,
+          type: 'template',
+          template: {
+            name: templateName,
+            language: { code: templateLang },
+            components,
+          },
+        };
+      } else {
+        payload = photoUrl
+          ? {
+              messaging_product: 'whatsapp',
+              to: target,
+              type: 'image',
+              image: { link: photoUrl, caption },
+            }
+          : {
+              messaging_product: 'whatsapp',
+              to: target,
+              type: 'text',
+              text: { body: caption },
+            };
+      }
       const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`, {
         method: 'POST',
         headers: {
@@ -237,7 +268,7 @@ export default async function handler(req, res) {
 
     if (provider && !alreadySent) {
       const target = process.env.ZIQI_WA_NUMBER || DEFAULT_ZIQI_WA;
-      const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl);
+      const sendRes = await sendWhatsAppAlert(provider, target, caption, photoUrl, { stoneName, details, alts });
       notified = Boolean(sendRes.sent);
       notifyDetail = sendRes.sent ? 'sent' : (sendRes.detail || 'send_failed');
     } else if (alreadySent) {
