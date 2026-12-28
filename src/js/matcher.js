@@ -157,8 +157,45 @@ function binAB(v){
   return 4;
 }
 
+function computeSobelStats(gray,N){
+  let edgeSum=0,strongEdges=0,gxSum=0,gySum=0,eCount=0;
+  const ori=[0,0,0,0],quadEdge=[0,0,0,0],quadCnt=[0,0,0,0];
+  const half=N>>1,pi4=Math.PI/4;
+  for(let y=1;y<N-1;y++){
+    for(let x=1;x<N-1;x++){
+      const idx=y*N+x;
+      const gx=-gray[idx-N-1]-2*gray[idx-1]-gray[idx+N-1]+gray[idx-N+1]+2*gray[idx+1]+gray[idx+N+1];
+      const gy=-gray[idx-N-1]-2*gray[idx-N]-gray[idx-N+1]+gray[idx+N-1]+2*gray[idx+N]+gray[idx+N+1];
+      const mag=Math.hypot(gx,gy)/1020;
+      edgeSum+=mag;
+      if(mag>0.10){
+        strongEdges++;
+        let ang=Math.atan2(gy,gx);
+        if(ang<0)ang+=Math.PI;
+        ori[Math.floor((ang+pi4/2)/pi4)%4]+=mag;
+      }
+      gxSum+=Math.abs(gx);
+      gySum+=Math.abs(gy);
+      const q=(y<half?0:2)+(x<half?0:1);
+      quadEdge[q]+=mag;
+      quadCnt[q]++;
+      eCount++;
+    }
+  }
+  const edgeMean=edgeSum/Math.max(1,eCount);
+  const strongRatio=strongEdges/Math.max(1,eCount);
+  const horizRatio=gySum/(gxSum+gySum+1e-5);
+  const oriTot=ori[0]+ori[1]+ori[2]+ori[3]+1e-6;
+  const ori4=ori.map(v=>Number((v/oriTot).toFixed(3)));
+  const maxO=Math.max(...ori4),minO=Math.min(...ori4);
+  const aniso=oriTot>0.05?Number(((maxO-minO)/(maxO+1e-5)).toFixed(3)):0;
+  const qMeans=quadEdge.map((v,i)=>v/Math.max(1,quadCnt[i]));
+  const edgeUniformity=Math.min(...qMeans)/(Math.max(...qMeans)+1e-5);
+  return{edgeMean,strongRatio,horizRatio,ori4,aniso,edgeUniformity};
+}
+
 function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
-  const N=64;
+  const N=128;
   const cv=document.createElement('canvas');
   cv.width=N;cv.height=N;
   const ctx=cv.getContext('2d',{willReadFrequently:true});
@@ -169,41 +206,48 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   ctx.drawImage(img,sx,sy,sw,sh,0,0,N,N);
   const data=ctx.getImageData(0,0,N,N).data;
 
-  const total=N*N;
-  const gray=new Float32Array(total);
-  const Larr=new Float32Array(total);
-  const Aarr=new Float32Array(total);
-  const Barr=new Float32Array(total);
+  const gray128=new Float32Array(N*N);
+  for(let i=0;i<N*N;i++)gray128[i]=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
+  const s128=computeSobelStats(gray128,N);
+
+  const cv32=document.createElement('canvas');
+  cv32.width=32;cv32.height=32;
+  const ctx32=cv32.getContext('2d',{willReadFrequently:true});
+  ctx32.drawImage(cv,0,0,32,32);
+  const d32=ctx32.getImageData(0,0,32,32).data;
+  const gray32=new Float32Array(1024);
+  for(let i=0;i<1024;i++)gray32[i]=0.299*d32[i*4]+0.587*d32[i*4+1]+0.114*d32[i*4+2];
+  const s32=computeSobelStats(gray32,32);
+  const fineRatio=Number((s128.edgeMean/(s32.edgeMean+0.008)).toFixed(3));
+
+  const labs=[];
   let brightCount=0;
-
-  for(let i=0;i<total;i++){
-    const r=data[i*4],g=data[i*4+1],b=data[i*4+2];
-    const [L,a,bb]=rgbToLab(r,g,b);
-    Larr[i]=L;Aarr[i]=a;Barr[i]=bb;
-    gray[i]=0.299*r+0.587*g+0.114*b;
-    if(L>55)brightCount++;
+  for(let y=0;y<N;y+=2){
+    const row=y*N;
+    for(let x=0;x<N;x+=2){
+      const p=(row+x)*4;
+      const [L,a,bb]=rgbToLab(data[p],data[p+1],data[p+2]);
+      labs.push([L,a,bb]);
+      if(L>55)brightCount++;
+    }
   }
-
+  const total=labs.length;
   const doMask=Boolean(maskDarkRack&&(brightCount/total>0.35));
+  const valid=doMask?labs.filter(t=>t[0]>=20):labs;
+  const useList=valid.length?valid:labs;
+  const used=useList.length;
+
   const hist=new Float32Array(125);
-  const lVals=[];
   const toneCounts=new Map();
   let sumL=0,sumA=0,sumB=0,sumC=0;
-  let neutralCnt=0,pinkCnt=0,warmCnt=0,greenCnt=0,darkCnt=0,brightWhiteCnt=0,highChromaCnt=0,skinCnt=0,used=0;
+  let neutralCnt=0,pinkCnt=0,warmCnt=0,greenCnt=0,darkCnt=0,brightWhiteCnt=0,highChromaCnt=0,skinCnt=0;
 
-  for(let i=0;i<total;i++){
-    const L=Larr[i],a=Aarr[i],bb=Barr[i];
-    if(doMask&&L<20)continue;
-    used++;
+  for(let i=0;i<used;i++){
+    const [L,a,bb]=useList[i];
     const C=Math.hypot(a,bb);
     sumL+=L;sumA+=a;sumB+=bb;sumC+=C;
-    lVals.push(L);
-
     const lb=Math.min(4,Math.max(0,Math.floor(L/20)));
-    const ab=binAB(a);
-    const bbBin=binAB(bb);
-    hist[lb*25+ab*5+bbBin]+=1;
-
+    hist[lb*25+binAB(a)*5+binAB(bb)]+=1;
     if(C<6.0)neutralCnt++;
     if(a>5.0)pinkCnt++;
     if(bb>8.0)warmCnt++;
@@ -212,45 +256,34 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
     if(L>76.0&&C<7.5)brightWhiteCnt++;
     if(C>42&&a>-6)highChromaCnt++;
     if(L>42&&L<82&&a>9&&a<28&&bb>10&&bb<32)skinCnt++;
-
     const tn=classifyToneBucket(L,a,bb);
     toneCounts.set(tn,(toneCounts.get(tn)||0)+1);
   }
-  if(!used)used=1;
   for(let k=0;k<hist.length;k++)hist[k]/=used;
 
-  lVals.sort((x,y)=>x-y);
+  const sorted=useList.slice().sort((x,y)=>x[0]-y[0]);
+  const medL=sorted[used>>1][0];
+  const baseSlice=medL>=48?sorted.slice(Math.floor(used*0.35)):sorted.slice(0,Math.max(1,Math.floor(used*0.65)));
+  const veinSlice=medL>=48?sorted.slice(0,Math.max(1,Math.floor(used*0.20))):sorted.slice(Math.floor(used*0.80));
+  const avg3=sl=>{
+    let sL=0,sA=0,sB=0;
+    for(let i=0;i<sl.length;i++){sL+=sl[i][0];sA+=sl[i][1];sB+=sl[i][2];}
+    const n=Math.max(1,sl.length);
+    return[sL/n,sA/n,sB/n];
+  };
+  const [baseL,baseA,baseB]=avg3(baseSlice);
+  const [veinL,veinA,veinB]=avg3(veinSlice);
   const meanL=sumL/used,meanA=sumA/used,meanB=sumB/used,meanC=sumC/used;
-  const p12=lVals[Math.floor(lVals.length*0.12)]||0;
-  const p88=lVals[Math.floor(lVals.length*0.88)]||0;
+  const p12=sorted[Math.floor(used*0.12)][0]||0;
+  const p88=sorted[Math.floor(used*0.88)][0]||0;
   const lSpread=p88-p12;
-
-  let edgeSum=0,strongEdges=0,gxSum=0,gySum=0,eCount=0;
-  const quadEdge=[0,0,0,0],quadCnt=[0,0,0,0];
-  const half=N>>1;
-  for(let y=1;y<N-1;y++){
-    for(let x=1;x<N-1;x++){
-      const idx=y*N+x;
-      const gx=-gray[idx-N-1]-2*gray[idx-1]-gray[idx+N-1]+gray[idx-N+1]+2*gray[idx+1]+gray[idx+N+1];
-      const gy=-gray[idx-N-1]-2*gray[idx-N]-gray[idx-N+1]+gray[idx+N-1]+2*gray[idx+N]+gray[idx+N+1];
-      const mag=Math.hypot(gx,gy)/1020;
-      edgeSum+=mag;
-      if(mag>0.12)strongEdges++;
-      gxSum+=Math.abs(gx);
-      gySum+=Math.abs(gy);
-      const q=(y<half?0:2)+(x<half?0:1);
-      quadEdge[q]+=mag;
-      quadCnt[q]++;
-      eCount++;
-    }
-  }
-  const qMeans=quadEdge.map((v,i)=>v/Math.max(1,quadCnt[i]));
-  const edgeUniformity=Math.min(...qMeans)/(Math.max(...qMeans)+1e-5);
   const tones=[...toneCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t])=>t);
 
   return{
     hist,
     meanL,meanA,meanB,meanC,
+    baseL,baseA,baseB,
+    veinL,veinA,veinB,
     lSpread,
     neutralRatio:neutralCnt/used,
     pinkRatio:pinkCnt/used,
@@ -260,10 +293,14 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
     brightWhiteRatio:brightWhiteCnt/used,
     highChromaRatio:highChromaCnt/used,
     skinRatio:skinCnt/used,
-    edgeMean:edgeSum/eCount,
-    strongRatio:strongEdges/eCount,
-    horizRatio:gySum/(gxSum+gySum+1e-5),
-    edgeUniformity,
+    edgeMean:s128.edgeMean,
+    edgeCoarse:s32.edgeMean,
+    fineRatio,
+    strongRatio:s128.strongRatio,
+    horizRatio:s128.horizRatio,
+    ori4:s128.ori4,
+    aniso:s128.aniso,
+    edgeUniformity:s128.edgeUniformity,
     maskedRatio:(total-used)/total,
     tones
   };
@@ -310,6 +347,12 @@ function compactLabStats(sig){
     meanL:Number(sig.meanL.toFixed(1)),
     meanA:Number(sig.meanA.toFixed(1)),
     meanB:Number(sig.meanB.toFixed(1)),
+    baseL:Number((sig.baseL??sig.meanL).toFixed(1)),
+    baseA:Number((sig.baseA??sig.meanA).toFixed(1)),
+    baseB:Number((sig.baseB??sig.meanB).toFixed(1)),
+    veinL:Number((sig.veinL??sig.meanL).toFixed(1)),
+    veinA:Number((sig.veinA??sig.meanA).toFixed(1)),
+    veinB:Number((sig.veinB??sig.meanB).toFixed(1)),
     neutralRatio:Number(sig.neutralRatio.toFixed(3)),
     warmRatio:Number(sig.warmRatio.toFixed(3)),
     greenRatio:Number(sig.greenRatio.toFixed(3)),
@@ -317,8 +360,13 @@ function compactLabStats(sig){
     darkRatio:Number(sig.darkRatio.toFixed(3)),
     brightWhiteRatio:Number(sig.brightWhiteRatio.toFixed(3)),
     edgeMean:Number(sig.edgeMean.toFixed(4)),
+    edgeCoarse:Number((sig.edgeCoarse??sig.edgeMean).toFixed(4)),
+    fineRatio:Number((sig.fineRatio??1).toFixed(3)),
     strongRatio:Number(sig.strongRatio.toFixed(3)),
     horizRatio:Number(sig.horizRatio.toFixed(3)),
+    ori4:sig.ori4||null,
+    aniso:Number((sig.aniso??0).toFixed(3)),
+    edgeUniformity:Number((sig.edgeUniformity??0.7).toFixed(3)),
     lSpread:Number(sig.lSpread.toFixed(1)),
     tones:sig.tones||[],
     h
@@ -532,7 +580,7 @@ function buildApiCandidates(img,candList){
   }
   return picked.map(c=>{
     const cropObj={x0:c.box[0],y0:c.box[1],x1:c.box[2],y1:c.box[3]};
-    const url=prepareQueryDataUrl(img,cropObj,320,0.78);
+    const url=prepareQueryDataUrl(img,cropObj,448,0.84);
     if(!url)return null;
     return{
       id:c.id,

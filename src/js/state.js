@@ -250,7 +250,7 @@ export function ensureCatalogueData() {
 
 export function ensureSlabSigs() {
   if (window.SLAB_VISUAL_SIGS) return Promise.resolve(window.SLAB_VISUAL_SIGS);
-  return loadScriptOnce('/slab-sigs.js?v=3')
+  return loadScriptOnce('/slab-sigs.js?v=4')
     .then(() => window.SLAB_VISUAL_SIGS || null)
     .catch((err) => {
       console.warn('[SlabMatch] slab-sigs lazy load failed:', err);

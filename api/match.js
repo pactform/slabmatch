@@ -274,6 +274,14 @@ function sparseHistIntersection(qh, sh) {
   return Math.max(0, Math.min(1, inter));
 }
 
+function oriSim4(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== 4 || b.length !== 4) return null;
+  const direct = 1 - 0.5 * (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3]));
+  // 90°-rotated orientation tolerance (weighted 0.90) for vertical wall/waterfall vs horizontal showroom slabs
+  const rot90 = 1 - 0.5 * (Math.abs(a[0] - b[2]) + Math.abs(a[1] - b[3]) + Math.abs(a[2] - b[0]) + Math.abs(a[3] - b[1]));
+  return Math.max(0, Math.min(1, Math.max(direct, rot90 * 0.90)));
+}
+
 function compareLabSigs(q, s) {
   if (!q || !s || !Number.isFinite(Number(q.meanL)) || !Number.isFinite(Number(s.meanL))) {
     return null;
@@ -309,39 +317,81 @@ function compareLabSigs(q, s) {
   const ratioProx = Math.max(0, 1 - ratioDiff);
 
   const lSpreadProx = (Number.isFinite(Number(q.lSpread)) && Number.isFinite(Number(s.lSpread)))
-    ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 46)
+    ? Math.max(0, 1 - Math.abs(Number(q.lSpread) - Number(s.lSpread)) / 44)
     : 0.7;
 
   const hasEdge = Number.isFinite(Number(q.edgeMean)) && Number.isFinite(Number(s.edgeMean));
   const veinProx = hasEdge
-    ? Math.max(0, 1 - Math.abs(Number(q.edgeMean) - Number(s.edgeMean)) / 0.12)
+    ? Math.max(0, 1 - Math.abs(Number(q.edgeMean) - Number(s.edgeMean)) / 0.10)
     : 0.7;
 
   const hasStrong = Number.isFinite(Number(q.strongRatio)) && Number.isFinite(Number(s.strongRatio));
   const strongProx = hasStrong
-    ? Math.max(0, 1 - Math.abs(Number(q.strongRatio) - Number(s.strongRatio)) / 0.36)
+    ? Math.max(0, 1 - Math.abs(Number(q.strongRatio) - Number(s.strongRatio)) / 0.30)
     : veinProx;
 
   const histInter = sparseHistIntersection(q.h, s.h);
-  const score = histInter !== null
-    ? (histInter * 0.30 + colorProx * 0.25 + ratioProx * 0.23 + veinProx * 0.10 + strongProx * 0.08 + lSpreadProx * 0.04)
-    : (colorProx * 0.34 + ratioProx * 0.32 + veinProx * 0.13 + strongProx * 0.12 + lSpreadProx * 0.09);
+
+  // V2 rich visual characteristics: base-vs-vein color, 4-bin orientation, anisotropy, multi-scale texture, uniformity
+  const hasV2Base = Number.isFinite(Number(q.baseL)) && Number.isFinite(Number(s.baseL));
+  const hasV2Vein = Number.isFinite(Number(q.veinL)) && Number.isFinite(Number(s.veinL));
+  const oriProx = oriSim4(q.ori4, s.ori4);
+
+  let score;
+  if (hasV2Base && hasV2Vein && oriProx !== null) {
+    const dBase = Math.hypot(
+      (Number(q.baseL) - Number(s.baseL)) * 0.85,
+      (Number(q.baseA) - Number(s.baseA)) * 2.4,
+      (Number(q.baseB) - Number(s.baseB)) * 2.1
+    );
+    const baseProx = Math.exp(-dBase / 20);
+    const dVein = Math.hypot(
+      (Number(q.veinL) - Number(s.veinL)) * 0.80,
+      (Number(q.veinA) - Number(s.veinA)) * 2.0,
+      (Number(q.veinB) - Number(s.veinB)) * 1.8
+    );
+    const veinColorProx = Math.exp(-dVein / 26);
+    const densityProx = veinProx * 0.5 + strongProx * 0.5;
+    const anisoProx = (Number.isFinite(Number(q.aniso)) && Number.isFinite(Number(s.aniso)))
+      ? Math.max(0, 1 - Math.abs(Number(q.aniso) - Number(s.aniso)) / 0.65)
+      : 0.75;
+    const dirProx = oriProx * 0.6 + anisoProx * 0.4;
+    const fineProx = (Number.isFinite(Number(q.fineRatio)) && Number.isFinite(Number(s.fineRatio)))
+      ? Math.max(0, 1 - Math.abs(Number(q.fineRatio) - Number(s.fineRatio)) / 0.75)
+      : 0.75;
+    const unifProx = (Number.isFinite(Number(q.edgeUniformity)) && Number.isFinite(Number(s.edgeUniformity)))
+      ? Math.max(0, 1 - Math.abs(Number(q.edgeUniformity) - Number(s.edgeUniformity)) / 0.55)
+      : 0.75;
+    const texProx = fineProx * 0.55 + unifProx * 0.45;
+    const histPart = histInter !== null ? histInter : ratioProx;
+
+    score =
+      baseProx * 0.24 +
+      histPart * 0.20 +
+      veinColorProx * 0.14 +
+      densityProx * 0.14 +
+      dirProx * 0.12 +
+      texProx * 0.10 +
+      lSpreadProx * 0.06;
+  } else {
+    score = histInter !== null
+      ? (histInter * 0.30 + colorProx * 0.25 + ratioProx * 0.23 + veinProx * 0.10 + strongProx * 0.08 + lSpreadProx * 0.04)
+      : (colorProx * 0.34 + ratioProx * 0.32 + veinProx * 0.13 + strongProx * 0.12 + lSpreadProx * 0.09);
+  }
 
   // Hard perceptual guardrails when pixel color/veining evidence is unmistakable
   let penalty = 0;
-  if (qGreen > 0.30 && sGreen < 0.05) penalty += 0.18;
-  if (qGreen < 0.04 && sGreen > 0.32 && qNeutral > 0.55) penalty += 0.16;
+  if (qGreen > 0.26 && sGreen < 0.05) penalty += 0.18;
+  if (qGreen < 0.04 && sGreen > 0.28 && qNeutral > 0.55) penalty += 0.18;
   if (qWhite > 0.45 && qDark < 0.15 && sDark > 0.55) penalty += 0.18;
   if (qDark > 0.55 && qWhite < 0.12 && sWhite > 0.48) penalty += 0.18;
-  // Cool / glacier blue stone must not match warm yellow/amber slabs
   if (qB < -2.0 && sB > 4.5) penalty += 0.16;
   if (qB > 6.0 && sB < -2.5) penalty += 0.14;
   // Pure neutral white/grey stone must not match warm gold/amber or pink/rose slabs
-  if (qNeutral > 0.75 && qWarm < 0.06 && (sWarm > 0.22 || (sNeutral < 0.45 && sB > 6.5))) penalty += 0.20;
-  else if (qNeutral > 0.80 && qWarm < 0.05 && (sWarm > 0.12 || sB > 5.5)) penalty += 0.10;
-  if (qNeutral > 0.75 && qPink < 0.05 && sPink > 0.14) penalty += 0.16;
+  if (qNeutral > 0.72 && qWarm < 0.06 && (sWarm > 0.20 || (sNeutral < 0.45 && sB > 6.2))) penalty += 0.20;
+  else if (qNeutral > 0.78 && qWarm < 0.05 && (sWarm > 0.12 || sB > 5.5)) penalty += 0.10;
+  if (qNeutral > 0.70 && qPink < 0.05 && sPink > 0.12) penalty += 0.18;
   if (qWarm > 0.38 && sWarm < 0.04 && sNeutral > 0.85) penalty += 0.12;
-  // Bold veined stone should not match flat/nearly-veinless surfaces
   if (hasStrong && Number(q.strongRatio) > 0.28 && Number(s.strongRatio) < 0.08) penalty += 0.09;
   if (dL > 38) penalty += 0.08;
 
@@ -1015,8 +1065,8 @@ export default async function handler(req, res) {
         const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
       } else if (labCmp) {
-        // Interior / general photo: blend CLIP structure (58%) + 125-bin CIELAB color/veining (42%) - hard color guardrails
-        combined = visualSim * 0.58 + labCmp.score * 0.42 + subTypeBonus + finishBonus - labCmp.penalty;
+        // Interior / alternative photo: blend Jina CLIP semantics (52%) + v2 6-trait visual descriptor (48%) - color guardrails
+        combined = visualSim * 0.52 + labCmp.score * 0.48 + subTypeBonus + finishBonus - labCmp.penalty;
       } else {
         // Direct API call without clientLab: visual embedding dominates (97%) with gentle tone tiebreaker
         const toneTiebreak = effTone === recognizedTone
@@ -1099,23 +1149,23 @@ export default async function handler(req, res) {
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
 
-    // Strict relevance filter: never pad results with unrelated stones, and cap duplicate angles
-    // from the same folder at 3 unless exact match (>= 0.93) so users see the best matching slab faces
+    // Availability-first deep pool: evaluate up to 40 visually relevant candidates before
+    // separating available vs unavailable, capping duplicate angles from the same folder at 2
+    // for alternatives (or 3 for exact matches >= 0.92) so out-of-stock families yield diverse in-stock alternatives
     const topCombined = rankedLots[0]?.combined || 0;
-    const minCombined = Math.max(0.60, topCombined - 0.11);
+    const minCombined = Math.max(0.58, topCombined - 0.13);
     const albumCounts = new Map();
     const shortlisted = [];
     for (const item of rankedLots) {
-      // Reject slabs that triggered a hard perceptual color-family mismatch (e.g. warm/pink vs neutral white, green vs non-green, blue vs yellow)
       if (shortlisted.length >= 1 && (item.labPenalty || 0) >= 0.14) continue;
-      // Reject weak / unrelated matches instead of forcing 8 cards
-      if (shortlisted.length >= 2 && (item.combined < minCombined || item.visualSim < 0.64)) continue;
+      if (shortlisted.length >= 2 && (item.combined < minCombined || item.visualSim < 0.62)) continue;
       const albKey = String(item.code || '').replace(/-\d{2}$/, '');
       const albCnt = albumCounts.get(albKey) || 0;
-      if (albCnt >= 3 && item.visualSim < 0.93) continue;
+      const maxPerAlb = item.visualSim >= 0.92 ? 3 : 2;
+      if (albCnt >= maxPerAlb) continue;
       albumCounts.set(albKey, albCnt + 1);
       shortlisted.push(item);
-      if (shortlisted.length >= 12) break;
+      if (shortlisted.length >= 40) break;
     }
 
     /* ---------------------------------------------------------------------- */

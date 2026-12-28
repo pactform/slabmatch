@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Builds slab-sigs.js with perceptual CIELAB + Sobel veining signatures for EVERY photo
-listed in catalogue-data.js (all 162 albums / 1,326+ photos), matching app.js extractRegionSig().
+Builds slab-sigs.js (v2, 128x128) with perceptual CIELAB base-vs-vein color,
+4-bin Sobel veining orientation & anisotropy, multi-scale texture, and 125-bin
+color histograms for EVERY photo in catalogue-data.js, matching src/js/matcher.js.
 
 Usage:
   python scripts/build-slab-sigs.py
@@ -16,7 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 CAT_PATH = ROOT / "catalogue-data.js"
 OUT_PATH = ROOT / "slab-sigs.js"
 
-# Precompute sRGB -> linear LUT for speed
 SRGB_LUT = [
     ((v / 255.0 + 0.055) / 1.055) ** 2.4 if (v / 255.0) > 0.04045 else (v / 255.0) / 12.92
     for v in range(256)
@@ -48,98 +48,17 @@ def bin_ab(v: float) -> int:
     return 4
 
 
-def extract_region_sig(img_path: Path, rx0=0.14, ry0=0.22, rx1=0.86, ry1=0.74, mask_dark_rack=True):
-    N = 64
-    with Image.open(img_path) as im:
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        W, H = im.size
-        sx = int(math.floor(W * rx0))
-        sy = int(math.floor(H * ry0))
-        sw = max(1, int(math.floor(W * (rx1 - rx0))))
-        sh = max(1, int(math.floor(H * (ry1 - ry0))))
-        crop = im.crop((sx, sy, sx + sw, sy + sh)).resize((N, N), Image.Resampling.BILINEAR)
-        pixels = list(crop.getdata())
-
-    total = N * N
-    gray = [0.0] * total
-    Larr = [0.0] * total
-    Aarr = [0.0] * total
-    Barr = [0.0] * total
-    bright_count = 0
-
-    for i, (r, g, b) in enumerate(pixels):
-        L, a, bb = rgb_to_lab(r, g, b)
-        Larr[i] = L
-        Aarr[i] = a
-        Barr[i] = bb
-        gray[i] = 0.299 * r + 0.587 * g + 0.114 * b
-        if L > 55.0:
-            bright_count += 1
-
-    do_mask = bool(mask_dark_rack and (bright_count / total > 0.35))
-    hist = [0.0] * 125
-    l_vals = []
-    sumL = sumA = sumB = sumC = 0.0
-    neutral_cnt = pink_cnt = warm_cnt = green_cnt = dark_cnt = bright_white_cnt = used = 0
-
-    for i in range(total):
-        L = Larr[i]
-        a = Aarr[i]
-        bb = Barr[i]
-        if do_mask and L < 20.0:
-            continue
-        used += 1
-        C = math.hypot(a, bb)
-        sumL += L
-        sumA += a
-        sumB += bb
-        sumC += C
-        l_vals.append(L)
-
-        lb = min(4, max(0, int(math.floor(L / 20.0))))
-        ab = bin_ab(a)
-        bb_bin = bin_ab(bb)
-        hist[lb * 25 + ab * 5 + bb_bin] += 1.0
-
-        if C < 6.0:
-            neutral_cnt += 1
-        if a > 5.0:
-            pink_cnt += 1
-        if bb > 8.0:
-            warm_cnt += 1
-        if a < -5.0:
-            green_cnt += 1
-        if L < 35.0:
-            dark_cnt += 1
-        if L > 76.0 and C < 7.5:
-            bright_white_cnt += 1
-
-    if used == 0:
-        used = 1
-
-    sparse_h = []
-    for k in range(125):
-        val = hist[k] / used
-        if val >= 0.002:
-            sparse_h.append([k, round(val, 3)])
-
-    l_vals.sort()
-    meanL = sumL / used
-    meanA = sumA / used
-    meanB = sumB / used
-    meanC = sumC / used
-    p12 = l_vals[int(len(l_vals) * 0.12)] if l_vals else 0.0
-    p88 = l_vals[int(len(l_vals) * 0.88)] if l_vals else 0.0
-    lSpread = p88 - p12
-
+def sobel_stats(gray, N: int):
     edge_sum = 0.0
     strong_edges = 0
     gx_sum = 0.0
     gy_sum = 0.0
-    e_count = 0
+    ori = [0.0, 0.0, 0.0, 0.0]
     quad_edge = [0.0, 0.0, 0.0, 0.0]
     quad_cnt = [0, 0, 0, 0]
     half = N >> 1
+    e_count = 0
+    pi4 = math.pi / 4.0
 
     for y in range(1, N - 1):
         row_prev = (y - 1) * N
@@ -157,8 +76,13 @@ def extract_region_sig(img_path: Path, rx0=0.14, ry0=0.22, rx1=0.86, ry1=0.74, m
             )
             mag = math.hypot(gx, gy) / 1020.0
             edge_sum += mag
-            if mag > 0.12:
+            if mag > 0.10:
                 strong_edges += 1
+                ang = math.atan2(gy, gx)
+                if ang < 0.0:
+                    ang += math.pi
+                b = int((ang + pi4 / 2.0) / pi4) % 4
+                ori[b] += mag
             gx_sum += abs(gx)
             gy_sum += abs(gy)
             q = qy + (0 if x < half else 1)
@@ -166,14 +90,117 @@ def extract_region_sig(img_path: Path, rx0=0.14, ry0=0.22, rx1=0.86, ry1=0.74, m
             quad_cnt[q] += 1
             e_count += 1
 
+    edge_mean = edge_sum / max(1, e_count)
+    strong_ratio = strong_edges / max(1, e_count)
+    horiz_ratio = gy_sum / (gx_sum + gy_sum + 1e-5)
+    ori_tot = sum(ori) + 1e-6
+    ori_norm = [round(v / ori_tot, 3) for v in ori]
+    aniso = round((max(ori_norm) - min(ori_norm)) / (max(ori_norm) + 1e-5), 3) if ori_tot > 0.05 else 0.0
     q_means = [quad_edge[i] / max(1, quad_cnt[i]) for i in range(4)]
     edge_uniformity = min(q_means) / (max(q_means) + 1e-5)
+    return edge_mean, strong_ratio, horiz_ratio, ori_norm, aniso, edge_uniformity
+
+
+def extract_region_sig(img_path: Path, rx0=0.14, ry0=0.20, rx1=0.86, ry1=0.76, mask_dark_rack=True):
+    N = 128
+    with Image.open(img_path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        W, H = im.size
+        sx = int(math.floor(W * rx0))
+        sy = int(math.floor(H * ry0))
+        sw = max(1, int(math.floor(W * (rx1 - rx0))))
+        sh = max(1, int(math.floor(H * (ry1 - ry0))))
+        crop = im.crop((sx, sy, sx + sw, sy + sh))
+        im128 = crop.resize((N, N), Image.Resampling.BILINEAR)
+        im32 = crop.resize((32, 32), Image.Resampling.BILINEAR)
+        px128 = list(im128.getdata())
+        px32 = list(im32.getdata())
+
+    gray128 = [0.299 * r + 0.587 * g + 0.114 * b for r, g, b in px128]
+    gray32 = [0.299 * r + 0.587 * g + 0.114 * b for r, g, b in px32]
+    edge128, strong128, horiz_ratio, ori4, aniso, edge_uniformity = sobel_stats(gray128, N)
+    edge32, _, _, _, _, _ = sobel_stats(gray32, 32)
+    fine_ratio = round(edge128 / (edge32 + 0.008), 3)
+
+    # Sample 64x64 grid (every 2nd pixel) for perceptual Lab stats + base/vein split
+    labs = []
+    bright_count = 0
+    for y in range(0, N, 2):
+        row = y * N
+        for x in range(0, N, 2):
+            r, g, b = px128[row + x]
+            L, a, bb = rgb_to_lab(r, g, b)
+            labs.append((L, a, bb))
+            if L > 55.0:
+                bright_count += 1
+
+    total = len(labs)
+    do_mask = bool(mask_dark_rack and (bright_count / total > 0.35))
+    valid = [t for t in labs if not (do_mask and t[0] < 20.0)]
+    if not valid:
+        valid = labs
+    used = len(valid)
+
+    hist = [0.0] * 125
+    sumL = sumA = sumB = sumC = 0.0
+    neutral_cnt = pink_cnt = warm_cnt = green_cnt = dark_cnt = bright_white_cnt = 0
+
+    for L, a, bb in valid:
+        C = math.hypot(a, bb)
+        sumL += L
+        sumA += a
+        sumB += bb
+        sumC += C
+        lb = min(4, max(0, int(math.floor(L / 20.0))))
+        hist[lb * 25 + bin_ab(a) * 5 + bin_ab(bb)] += 1.0
+        if C < 6.0:
+            neutral_cnt += 1
+        if a > 5.0:
+            pink_cnt += 1
+        if bb > 8.0:
+            warm_cnt += 1
+        if a < -5.0:
+            green_cnt += 1
+        if L < 35.0:
+            dark_cnt += 1
+        if L > 76.0 and C < 7.5:
+            bright_white_cnt += 1
+
+    valid.sort(key=lambda t: t[0])
+    medL = valid[used // 2][0]
+    if medL >= 48.0:
+        base_slice = valid[int(used * 0.35):]
+        vein_slice = valid[:max(1, int(used * 0.20))]
+    else:
+        base_slice = valid[:max(1, int(used * 0.65))]
+        vein_slice = valid[int(used * 0.80):]
+
+    def avg3(sl):
+        n = max(1, len(sl))
+        return (
+            round(sum(x[0] for x in sl) / n, 2),
+            round(sum(x[1] for x in sl) / n, 2),
+            round(sum(x[2] for x in sl) / n, 2),
+        )
+
+    baseL, baseA, baseB = avg3(base_slice)
+    veinL, veinA, veinB = avg3(vein_slice)
+    p12 = valid[int(used * 0.12)][0]
+    p88 = valid[int(used * 0.88)][0]
+    lSpread = p88 - p12
+    sparse_h = [[k, round(hist[k] / used, 3)] for k in range(125) if hist[k] / used >= 0.002]
 
     return {
-        "meanL": round(meanL, 2),
-        "meanA": round(meanA, 2),
-        "meanB": round(meanB, 2),
-        "meanC": round(meanC, 2),
+        "meanL": round(sumL / used, 2),
+        "meanA": round(sumA / used, 2),
+        "meanB": round(sumB / used, 2),
+        "meanC": round(sumC / used, 2),
+        "baseL": baseL,
+        "baseA": baseA,
+        "baseB": baseB,
+        "veinL": veinL,
+        "veinA": veinA,
+        "veinB": veinB,
         "lSpread": round(lSpread, 2),
         "neutralRatio": round(neutral_cnt / used, 3),
         "pinkRatio": round(pink_cnt / used, 3),
@@ -181,9 +208,13 @@ def extract_region_sig(img_path: Path, rx0=0.14, ry0=0.22, rx1=0.86, ry1=0.74, m
         "greenRatio": round(green_cnt / used, 3),
         "darkRatio": round(dark_cnt / used, 3),
         "brightWhiteRatio": round(bright_white_cnt / used, 3),
-        "edgeMean": round(edge_sum / e_count, 4),
-        "strongRatio": round(strong_edges / e_count, 4),
-        "horizRatio": round(gy_sum / (gx_sum + gy_sum + 1e-5), 3),
+        "edgeMean": round(edge128, 4),
+        "edgeCoarse": round(edge32, 4),
+        "fineRatio": fine_ratio,
+        "strongRatio": round(strong128, 4),
+        "horizRatio": round(horiz_ratio, 3),
+        "ori4": ori4,
+        "aniso": aniso,
         "edgeUniformity": round(edge_uniformity, 3),
         "maskedRatio": round((total - used) / total, 3),
         "h": sparse_h,
@@ -198,7 +229,6 @@ def main():
     slabs = json.loads(raw)
 
     sigs = {}
-    missing = []
     for s in slabs:
         imgs = s.get("imgs") or ([s["img"]] if s.get("img") else [])
         for rel in imgs:
@@ -207,16 +237,12 @@ def main():
                 continue
             full = ROOT / norm.replace("/", os.sep)
             if not full.exists():
-                missing.append(norm)
                 continue
             sigs[norm] = extract_region_sig(full)
 
     payload = "window.SLAB_VISUAL_SIGS=" + json.dumps(sigs, separators=(",", ":"), ensure_ascii=False) + ";\n"
     OUT_PATH.write_text(payload, encoding="utf-8")
-    size_kb = OUT_PATH.stat().st_size / 1024.0
-    print(f"Generated {len(sigs)} visual signatures across {len(slabs)} albums -> {OUT_PATH.name} ({size_kb:.1f} KB)")
-    if missing:
-        print(f"WARNING: {len(missing)} missing images: {missing[:10]}")
+    print(f"Generated {len(sigs)} v2 visual signatures -> {OUT_PATH.name} ({OUT_PATH.stat().st_size / 1024.0:.1f} KB)")
 
 
 if __name__ == "__main__":
