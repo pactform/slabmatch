@@ -1038,6 +1038,7 @@ function renderPipelineStrip(meta,isLoading,activeStage){
       {n:'03',k:'Match',v:'Comparing catalogue…'},
       {n:'04',k:'Stock',v:'Checking availability…'}
     ];
+    el.hidden=false;
     el.classList.add('is-loading');
     el.innerHTML=steps.map((st,i)=>{
       const idx=i+1;
@@ -1047,32 +1048,8 @@ function renderPipelineStrip(meta,isLoading,activeStage){
     return;
   }
   el.classList.remove('is-loading');
-  if(!meta)return;
-  const s1=meta.stage1||{};
-  const s3=meta.stage3||{};
-  const s4=meta.stage4||{};
-
-  const st1Main=s1.hasStone===false?'No stone detected':(s1.surfaceContext||s1.regionLabel||'Stone isolated');
-  const topM=s3.topMatch||(S.matches&&S.matches[0]?{code:S.matches[0].albumCode,slabCode:S.matches[0].slabCode,albumName:S.matches[0].albumName,matchedIndex:S.matches[0].matchedIndex,matchedTotal:S.matches[0].matchedTotal}:null);
-  const st3Main=s1.hasStone===false
-    ?'0 matches'
-    :(topM&&(topM.slabCode||topM.code)
-        ?((topM.matchedTotal||1)>1?`${topM.code} · #${topM.matchedIndex||1}/${topM.matchedTotal}`:`${topM.slabCode||topM.code}`)
-        :`${s3.candidateCount||0} match${(s3.candidateCount||0)===1?'':'es'}`);
-  const st4Main=s1.hasStone===false
-    ?'Not checked'
-    :(s4.inventoryStatus==='in_stock'
-        ?`In stock · ${s4.availableCount} slab${s4.availableCount===1?'':'s'}`
-        :s4.inventoryStatus==='out_of_stock'
-          ?(s4.availableCount>0?`Out of stock · ${s4.availableCount} alternatives`:'Out of stock · On request')
-          :(s4.availableCount>0?`Not in stock · ${s4.availableCount} alternatives`:'Not in inventory'));
-
-  const items=[
-    {k:'Focus',m:st1Main,warn:s1.hasStone===false},
-    {k:s4.inventoryStatus==='in_stock'?'Top match':'Closest match',m:st3Main,warn:false},
-    {k:'Inventory',m:st4Main,warn:s1.hasStone!==false&&s4.inventoryStatus!=='in_stock'}
-  ];
-  el.innerHTML=items.map(it=>`<div class="res-pipe-step is-done${it.warn?' is-warn':''}"><span class="res-pipe-label">${esc(it.k)}</span><p class="res-pipe-main">${esc(it.m)}</p></div>`).join('');
+  el.hidden=true;
+  el.innerHTML='';
 }
 
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
@@ -1138,42 +1115,46 @@ export function renderRes(){
   const s4=meta.stage4||{};
   const stoneType=s2?.stoneType||'Natural Stone';
   const variety=s2?.recognizedVariety||'';
-  const showVariety=Boolean(variety&&variety.toLowerCase()!==stoneType.toLowerCase());
-  const displayStoneTitle=showVariety?`${variety} · ${stoneType}`:stoneType;
-  if(kEl)kEl.textContent='Identified stone';
+  const hasDistinctVariety=Boolean(variety&&variety.toLowerCase()!==stoneType.toLowerCase());
+  const displayStoneTitle=hasDistinctVariety?variety:stoneType;
+  if(kEl)kEl.textContent='Likely stone identification';
   if(titleEl){
     titleEl.textContent=displayStoneTitle;
   }
   if(tonesEl){
     const parts=[];
+    if(hasDistinctVariety)parts.push(stoneType);
     if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
     if(s2?.veiningStyle)parts.push(s2.veiningStyle);
     if(meta.tones?.length)parts.push(meta.tones.join(', '));
-    tonesEl.textContent=parts.join(' · ')||`Tones: ${(meta.tones||[]).join(', ')}`;
+    tonesEl.textContent=parts.join(' · ')||stoneType;
   }
 
   const invStatus=s4.inventoryStatus||'not_in_inventory';
+  const chatSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
   if(invNoticeEl){
     invNoticeEl.hidden=false;
     if(invStatus==='in_stock'){
       invNoticeEl.className='res-inv-notice is-in';
-      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">We have this in our inventory.</h3><p class="res-inv-sub">Available slabs are listed below. Select any slab to request samples or a quote.</p></div>`;
+      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">Available in our inventory.</h3><p class="res-inv-sub">Matching slabs are ready in stock below. Select any slab to inspect or request samples.</p></div>`;
     }else{
       const heading=invStatus==='out_of_stock'
-        ?'Currently out of stock in our inventory.'
-        :"We don't have this in our inventory.";
-      const waMsg=encodeURIComponent(`Hello SlabMatch, I'm looking for a ${displayStoneTitle} stone from my reference photo (special sourcing inquiry).`);
+        ?'Currently out of stock in our catalogue.'
+        :'No exact match in our catalogue.';
+      const subtext=invStatus==='out_of_stock'
+        ?'Our sourcing team can check upcoming quarry lots or recommend suitable alternatives for your project.'
+        :'Our sourcing team can help you find this stone or recommend suitable alternatives for your project.';
+      const waMsg=encodeURIComponent(`Hello SlabMatch, I'm looking for a ${displayStoneTitle} (${stoneType}) from my reference photo and would like help sourcing it.`);
       invNoticeEl.className='res-inv-notice is-out';
-      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">${esc(heading)}</h3><p class="res-inv-sub">Contact our agent for more info / special inquiry.</p></div><div class="res-inv-actions"><a class="btn s" href="https://wa.me/8613660311316?text=${waMsg}" target="_blank" rel="noopener">Contact our agent →</a><button type="button" class="btn o s" data-go="inquiry">Special inquiry</button></div>`;
+      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">${esc(heading)}</h3><p class="res-inv-sub">${esc(subtext)}</p></div><div class="res-inv-actions"><a class="res-inv-chat" href="https://wa.me/8613660311316?text=${waMsg}" target="_blank" rel="noopener">${chatSvg}<span>Chat with our sourcing team</span></a><button type="button" class="res-inv-inq" data-go="inquiry">Special inquiry →</button></div>`;
     }
   }
   if(sugHeadEl){
+    sugHeadEl.hidden=false;
     if(invStatus==='in_stock'){
-      sugHeadEl.hidden=true;
-      sugHeadEl.textContent='';
+      sugHeadEl.innerHTML=`<h3>Matching slabs in stock.</h3><p>Select slabs for your inquiry, or open any slab to inspect.</p>`;
     }else{
-      sugHeadEl.hidden=false;
-      sugHeadEl.textContent='Suggested alternatives from our inventory';
+      sugHeadEl.innerHTML=`<h3>Similar stones you may like.</h3><p>Explore alternative materials with similar visual characteristics.</p>`;
     }
   }
 
