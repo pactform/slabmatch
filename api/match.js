@@ -777,8 +777,9 @@ Rules:
         // Fall through to generateContent fallback
       }
 
-      // Fallback: generateContent endpoint
-      for (const fallbackModel of [visionModel, 'gemini-2.5-flash']) {
+      // Fallback: generateContent endpoint with current high-availability Gemini 3.x models
+      const fallbackModels = Array.from(new Set([visionModel, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']));
+      for (const fallbackModel of fallbackModels) {
         try {
           const resp = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fallbackModel)}:generateContent`,
@@ -965,28 +966,6 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     const count = embData ? embData.slabs.length : 0;
-    let geminiProbe = null;
-    if (String(req.query?.probe || '') === 'gemini') {
-      const gKey = (process.env.GEMINI_API_KEY || '').trim();
-      if (!gKey) {
-        geminiProbe = { error: 'missing_key' };
-      } else {
-        geminiProbe = {};
-        for (const m of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
-          try {
-            const pr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gKey },
-              body: JSON.stringify({ contents: [{ parts: [{ text: 'ok' }] }] }),
-            });
-            const pt = await pr.text().catch(() => '');
-            geminiProbe[m] = { status: pr.status, ok: pr.ok, msg: pr.ok ? 'ok' : pt.slice(0, 140) };
-          } catch (e) {
-            geminiProbe[m] = { error: String(e?.message || e).slice(0, 100) };
-          }
-        }
-      }
-    }
     return res.status(200).json({
       ok: Boolean(apiKey && count > 0),
       engine: isGeminiEmb ? 'slabmatch-4stage-gemini' : 'slabmatch-4stage-ai',
@@ -997,7 +976,6 @@ export default async function handler(req, res) {
       hasVisionLLM,
       embeddingsLoaded: count,
       slabSigsLoaded: loadSlabVisualSigs().size,
-      ...(geminiProbe ? { geminiProbe } : {}),
     });
   }
 
