@@ -1079,7 +1079,7 @@ function renderPipelineStrip(meta,isLoading,activeStage){
 export function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
-  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),stockEl=$('#resRefStock'),tonesEl=$('#resRefTones'),availBar=$('#resAvailBar');
+  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones'),invNoticeEl=$('#resInvNotice'),sugHeadEl=$('#resSugHeading'),availBar=$('#resAvailBar');
 
   if(!S.matches&&!S.matching){
     runAutoMatch();
@@ -1096,8 +1096,9 @@ export function renderRes(){
     const active=Math.max(1,Math.min(4,S.matchStage||1));
     if(kEl)kEl.textContent=`Step ${active} of 4`;
     if(titleEl)titleEl.textContent='Analyzing reference photo';
-    if(stockEl){stockEl.hidden=true;stockEl.textContent='';stockEl.className='res-ref-stock';}
     if(tonesEl)tonesEl.textContent=stageLabels[active-1];
+    if(invNoticeEl){invNoticeEl.hidden=true;invNoticeEl.innerHTML='';invNoticeEl.className='res-inv-notice';}
+    if(sugHeadEl){sugHeadEl.hidden=true;sugHeadEl.textContent='';}
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
     renderPipelineStrip(null,true,active);
     grid.innerHTML=`<div class="res-loading" role="status" aria-live="polite"><span class="res-bar-loader" aria-hidden="true"></span><span>${esc(stageLabels[active-1])}</span></div>`;
@@ -1112,7 +1113,8 @@ export function renderRes(){
   if(meta.hasStone===false){
     if(kEl)kEl.textContent='Stone check';
     if(titleEl)titleEl.textContent='No natural stone detected';
-    if(stockEl){stockEl.hidden=true;stockEl.textContent='';stockEl.className='res-ref-stock';}
+    if(invNoticeEl){invNoticeEl.hidden=true;invNoticeEl.innerHTML='';invNoticeEl.className='res-inv-notice';}
+    if(sugHeadEl){sugHeadEl.hidden=true;sugHeadEl.textContent='';}
     if(tonesEl)tonesEl.textContent=meta.stage1?.reason||'Frame the marble or stone surface closer so we can recognize it accurately.';
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
     grid.innerHTML=`<div class="res-empty"><p class="res-empty-k">Stone check</p><h3>No natural stone surface detected</h3><p>${esc(meta.stage1?.reason||'We studied your photo and could not find a clear natural stone surface. Drag the focus frame directly onto the stone area or upload a closer photo of the marble/stone.')}</p><div class="res-empty-actions"><button type="button" class="btn s" data-go="review">Adjust stone crop →</button><button type="button" class="btn o s" id="resUploadNew">Upload another photo</button></div></div>`;
@@ -1137,22 +1139,42 @@ export function renderRes(){
   const stoneType=s2?.stoneType||'Natural Stone';
   const variety=s2?.recognizedVariety||'';
   const showVariety=Boolean(variety&&variety.toLowerCase()!==stoneType.toLowerCase());
+  const displayStoneTitle=showVariety?`${variety} · ${stoneType}`:stoneType;
   if(kEl)kEl.textContent='Identified stone';
   if(titleEl){
-    titleEl.textContent=showVariety?`${variety} · ${stoneType}`:stoneType;
-  }
-  if(stockEl){
-    const isIn=s4.inventoryStatus==='in_stock';
-    const label=s4.inventoryLabel||(isIn?'In our inventory — available in stock':'Not in our inventory — showing closest available visual alternatives');
-    stockEl.hidden=false;
-    stockEl.className=`res-ref-stock ${isIn?'is-in':'is-out'}`;
-    stockEl.textContent=label;
+    titleEl.textContent=displayStoneTitle;
   }
   if(tonesEl){
     const parts=[];
     if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
     if(s2?.veiningStyle)parts.push(s2.veiningStyle);
+    if(meta.tones?.length)parts.push(meta.tones.join(', '));
     tonesEl.textContent=parts.join(' · ')||`Tones: ${(meta.tones||[]).join(', ')}`;
+  }
+
+  const invStatus=s4.inventoryStatus||'not_in_inventory';
+  if(invNoticeEl){
+    invNoticeEl.hidden=false;
+    if(invStatus==='in_stock'){
+      invNoticeEl.className='res-inv-notice is-in';
+      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">We have this in our inventory.</h3><p class="res-inv-sub">Available slabs are listed below. Select any slab to request samples or a quote.</p></div>`;
+    }else{
+      const heading=invStatus==='out_of_stock'
+        ?'Currently out of stock in our inventory.'
+        :"We don't have this in our inventory.";
+      const waMsg=encodeURIComponent(`Hello SlabMatch, I'm looking for a ${displayStoneTitle} stone from my reference photo (special sourcing inquiry).`);
+      invNoticeEl.className='res-inv-notice is-out';
+      invNoticeEl.innerHTML=`<div class="res-inv-copy"><h3 class="res-inv-title">${esc(heading)}</h3><p class="res-inv-sub">Contact our agent for more info / special inquiry.</p></div><div class="res-inv-actions"><a class="btn s" href="https://wa.me/8613660311316?text=${waMsg}" target="_blank" rel="noopener">Contact our agent →</a><button type="button" class="btn o s" data-go="inquiry">Special inquiry</button></div>`;
+    }
+  }
+  if(sugHeadEl){
+    if(invStatus==='in_stock'){
+      sugHeadEl.hidden=true;
+      sugHeadEl.textContent='';
+    }else{
+      sugHeadEl.hidden=false;
+      sugHeadEl.textContent='Suggested alternatives from our inventory';
+    }
   }
 
   if(availBar){
