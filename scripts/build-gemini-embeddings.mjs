@@ -23,8 +23,9 @@ if (!API_KEY) {
 
 const MODEL = 'gemini-embedding-2';
 const DIMS = 768;
-const BATCH_SIZE = 6;
-const CONCURRENCY = 2;
+const BATCH_SIZE = 10;
+const CONCURRENCY = 1;
+const INTER_BATCH_DELAY_MS = 6500;
 const OUT_FILE = path.join(ROOT, 'cpanel-api', 'slab-embeddings.json');
 const PARTIAL_FILE = path.join(ROOT, 'cpanel-api', 'slab-embeddings-gemini.partial.json');
 
@@ -68,7 +69,7 @@ async function embedBatch(items) {
     };
   });
 
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     try {
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:batchEmbedContents`,
@@ -82,8 +83,8 @@ async function embedBatch(items) {
         }
       );
       if (resp.status === 429 || resp.status >= 500) {
-        const wait = 1500 * (attempt + 1);
-        console.warn(`Rate/server HTTP ${resp.status}, retrying in ${wait}ms...`);
+        const wait = resp.status === 429 ? Math.min(65000, 15000 * (attempt + 1)) : 3000 * (attempt + 1);
+        console.warn(`Rate/server HTTP ${resp.status}, waiting ${Math.round(wait / 1000)}s before retry...`);
         await sleep(wait);
         continue;
       }
@@ -96,10 +97,11 @@ async function embedBatch(items) {
       if (rows.length !== items.length) throw new Error(`Count mismatch: ${rows.length} vs ${items.length}`);
       return rows.map((r) => l2Normalize(r.values || []));
     } catch (err) {
-      if (attempt === 4) throw err;
-      await sleep(1200 * (attempt + 1));
+      if (attempt === 11) throw err;
+      await sleep(5000 * (attempt + 1));
     }
   }
+  throw new Error('Exhausted retries on Gemini batchEmbedContents');
 }
 
 async function main() {
@@ -144,11 +146,11 @@ async function main() {
       }
     }
     processed += batches.reduce((s, b) => s + b.length, 0);
-    if (processed % 30 < BATCH_SIZE * CONCURRENCY || i + BATCH_SIZE * CONCURRENCY >= todo.length) {
+    if (processed % 20 < BATCH_SIZE * CONCURRENCY || i + BATCH_SIZE * CONCURRENCY >= todo.length) {
       fs.writeFileSync(PARTIAL_FILE, JSON.stringify({ model: MODEL, dims: DIMS, slabs: Array.from(doneMap.values()) }));
       console.log(`Progress: ${doneMap.size}/${tasks.length} (${Math.round((doneMap.size / tasks.length) * 100)}%)`);
     }
-    await sleep(250);
+    await sleep(INTER_BATCH_DELAY_MS);
   }
 
   const orderedSlabs = tasks.map((t) => doneMap.get(t.img)).filter(Boolean);
