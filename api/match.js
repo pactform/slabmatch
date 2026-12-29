@@ -14,6 +14,7 @@ function isNonSlabDisplayCode(code) {
 let cachedEmb = null;
 let cachedCatalogMap = null;
 let cachedSlabSigs = null;
+let cachedSlabTags = null;
 let cachedTextBank = null; // { model, dims, bank }
 let cachedLiveStatus = { ts: 0, map: null, ok: false };
 
@@ -76,6 +77,105 @@ function loadSlabVisualSigs() {
   }
   cachedSlabSigs = map;
   return map;
+}
+
+function loadSlabTagsMap() {
+  if (cachedSlabTags) return cachedSlabTags;
+  const map = new Map();
+  try {
+    const p = path.join(process.cwd(), 'cpanel-api', 'slab-tags.json');
+    if (fs.existsSync(p)) {
+      const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const obj = raw && raw.tags && typeof raw.tags === 'object' ? raw.tags : null;
+      if (obj) {
+        for (const [k, v] of Object.entries(obj)) {
+          if (v && typeof v === 'object') map.set(String(k), v);
+        }
+      }
+    }
+  } catch {
+    // Optional cache
+  }
+  cachedSlabTags = map;
+  return map;
+}
+
+const BASE_COLOR_CLOSE = {
+  pure_white: new Set(['warm_white_cream', 'light_grey']),
+  warm_white_cream: new Set(['pure_white', 'beige_sand']),
+  light_grey: new Set(['pure_white', 'blue_grey']),
+  beige_sand: new Set(['warm_white_cream', 'brown_bronze']),
+  emerald_green: new Set(['jade_aqua']),
+  jade_aqua: new Set(['emerald_green', 'blue_grey']),
+  blue_grey: new Set(['light_grey', 'jade_aqua']),
+  rose_pink: new Set(['violet_purple', 'warm_white_cream']),
+  violet_purple: new Set(['rose_pink']),
+  brown_bronze: new Set(['beige_sand', 'charcoal_black']),
+  charcoal_black: new Set(['brown_bronze', 'light_grey']),
+};
+
+const VEIN_COLOR_CLOSE = {
+  black_charcoal: new Set(['cool_grey']),
+  cool_grey: new Set(['black_charcoal', 'white']),
+  gold_amber: new Set(['brown_rust']),
+  brown_rust: new Set(['gold_amber']),
+  violet_burgundy: new Set(['pink_rose', 'brown_rust']),
+  pink_rose: new Set(['violet_burgundy']),
+  green_jade: new Set(['multi_color']),
+  white: new Set(['cool_grey']),
+};
+
+const PATTERN_CLOSE = {
+  linear_veined: new Set(['banded_layered', 'webbed_net']),
+  webbed_net: new Set(['linear_veined', 'brecciated_chunky']),
+  brecciated_chunky: new Set(['webbed_net']),
+  cloudy_watercolor: new Set(['banded_layered']),
+  banded_layered: new Set(['linear_veined', 'cloudy_watercolor']),
+};
+
+function compareStructuredTags(q, s) {
+  if (!q || !s || !q.base_color || !s.base_color) return null;
+  const matchField = (qv, sv, closeMap) => {
+    if (!qv || !sv) return 0.5;
+    if (qv === sv) return 1.0;
+    if (closeMap && closeMap[qv] && closeMap[qv].has(sv)) return 0.62;
+    return 0.0;
+  };
+
+  const baseSim = matchField(q.base_color, s.base_color, BASE_COLOR_CLOSE);
+  const veinSim = matchField(q.vein_color, s.vein_color, VEIN_COLOR_CLOSE);
+  const patSim = matchField(q.pattern_type, s.pattern_type, PATTERN_CLOSE);
+  const densSim = q.vein_density === s.vein_density ? 1.0 : 0.45;
+  const dirSim = q.vein_direction === s.vein_direction ? 1.0 : 0.45;
+  const distSim = q.color_distribution === s.color_distribution ? 1.0 : 0.40;
+  const transSim = q.translucency === s.translucency ? 1.0 : 0.35;
+  const contSim = q.contrast_level === s.contrast_level ? 1.0 : 0.45;
+
+  const score =
+    baseSim * 0.24 +
+    veinSim * 0.26 +
+    patSim * 0.18 +
+    densSim * 0.08 +
+    dirSim * 0.07 +
+    distSim * 0.07 +
+    transSim * 0.05 +
+    contSim * 0.05;
+
+  let penalty = 0;
+  // Critical differentiator: white stone with black veins vs white stone with brown/gold veins!
+  const qBlackVein = q.vein_color === 'black_charcoal' || q.vein_color === 'cool_grey';
+  const sBlackVein = s.vein_color === 'black_charcoal' || s.vein_color === 'cool_grey';
+  const qWarmVein = q.vein_color === 'gold_amber' || q.vein_color === 'brown_rust';
+  const sWarmVein = s.vein_color === 'gold_amber' || s.vein_color === 'brown_rust';
+  if (qBlackVein && sWarmVein) penalty += 0.16;
+  if (qWarmVein && sBlackVein) penalty += 0.16;
+  // Linear veins vs chunky brecciated crystal blocks (e.g. Calacatta vs Pandora)
+  if (q.pattern_type === 'linear_veined' && s.pattern_type === 'brecciated_chunky') penalty += 0.10;
+  if (q.pattern_type === 'brecciated_chunky' && s.pattern_type === 'linear_veined') penalty += 0.08;
+  // Opaque stone vs backlit translucent onyx/crystal
+  if (q.translucency === 'opaque' && s.translucency === 'translucent_backlit') penalty += 0.06;
+
+  return { score, penalty };
 }
 
 async function fetchLiveAvailabilityMap() {
@@ -719,7 +819,17 @@ Return ONLY valid JSON with this exact schema:
   "veiningStyle": "short phrase describing BOTH veining pattern and vein color, e.g. Diagonal gold & amber linear veining, Flowing grey & violet brecciated veining, Fine charcoal veining",
   "finish": "Polished | Honed / Matte | Leathered / Textured | Rough / Unfinished",
   "dominantTones": ["tone1", "tone2", "tone3"],
-  "summary": "concise 1-sentence expert description of the isolated natural stone"
+  "summary": "concise 1-sentence expert description of the isolated natural stone",
+  "tags": {
+    "base_color": "pure_white | warm_white_cream | light_grey | charcoal_black | beige_sand | emerald_green | jade_aqua | blue_grey | rose_pink | violet_purple | brown_bronze",
+    "vein_color": "none | black_charcoal | cool_grey | gold_amber | brown_rust | white | green_jade | violet_burgundy | pink_rose | multi_color",
+    "pattern_type": "linear_veined | webbed_net | brecciated_chunky | cloudy_watercolor | banded_layered | speckled_granular",
+    "vein_density": "minimal | moderate | heavy_dramatic",
+    "vein_direction": "diagonal | horizontal | vertical | flowing_organic | chaotic_random",
+    "color_distribution": "uniform_base | soft_gradient | zoned_patches | high_contrast_islands",
+    "translucency": "opaque | semi_translucent_quartz | translucent_backlit",
+    "contrast_level": "low_subtle | medium | high_bold"
+  }
 }
 Rules:
 - box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing ONLY the natural stone surface (exclude cabinets/furniture).
@@ -940,6 +1050,7 @@ export default async function handler(req, res) {
       hasVisionLLM,
       embeddingsLoaded: count,
       slabSigsLoaded: loadSlabVisualSigs().size,
+      slabTagsLoaded: loadSlabTagsMap().size,
     });
   }
 
@@ -999,6 +1110,7 @@ export default async function handler(req, res) {
   const dims = Number(embData.dimensions || embData.dims) || 512;
   const staticCatalog = loadStaticCatalogMap();
   const slabSigs = loadSlabVisualSigs();
+  const slabTags = loadSlabTagsMap();
 
   try {
     // Load text bank first if cold (avoids firing two simultaneous embedding bursts on cold start -> prevents 429)
@@ -1207,6 +1319,10 @@ export default async function handler(req, res) {
       // 2. Real pixel CIELAB comparison (when client sent isolated crop Lab + slab-sigs.js exists)
       const labCmp = compareLabSigs(activeLab, slabSig);
 
+      // 2b. Structured 8-category Gemini visual filter tags (base color, vein color, pattern, gradient, translucency)
+      const sTag = slabTags.get(code) || slabTags.get(albumBase) || null;
+      const tagCmp = compareStructuredTags(visionRes?.data?.tags || null, sTag);
+
       // 3. Subtle geological subtype & finish tie-breakers (kept small so heuristics NEVER override true visual matches!)
       const subTypeMatch = tax.subType === recognizedSubType;
       const subTypeBonus = subTypeMatch ? 0.012 : 0;
@@ -1214,14 +1330,20 @@ export default async function handler(req, res) {
 
       let combined;
       if (visualSim >= 0.945) {
-        // Exact / near-exact slab photo match: let real CLIP visual similarity dominate cleanly
+        // Exact / near-exact slab photo match: let real visual similarity dominate cleanly
         const labTie = labCmp ? (labCmp.score * 0.05 - labCmp.penalty * 0.35) : 0;
         combined = visualSim * 0.95 + labTie;
+      } else if (labCmp && tagCmp) {
+        // Full 3-signal fusion: Gemini multimodal embedding (44%) + v2 6-trait Lab (34%) + 8-category tags (22%)
+        combined = visualSim * 0.44 + labCmp.score * 0.34 + tagCmp.score * 0.22 + subTypeBonus + finishBonus - labCmp.penalty - tagCmp.penalty;
       } else if (labCmp) {
-        // Interior / alternative photo: blend Jina CLIP semantics (52%) + v2 6-trait visual descriptor (48%) - color guardrails
+        // Interior / alternative photo: blend multimodal semantics (52%) + v2 6-trait visual descriptor (48%) - color guardrails
         combined = visualSim * 0.52 + labCmp.score * 0.48 + subTypeBonus + finishBonus - labCmp.penalty;
+      } else if (tagCmp) {
+        // Direct API call without clientLab: embedding (72%) + 8-category structured tags (28%)
+        combined = visualSim * 0.72 + tagCmp.score * 0.28 + subTypeBonus + finishBonus - tagCmp.penalty;
       } else {
-        // Direct API call without clientLab: visual embedding dominates (97%) with gentle tone tiebreaker
+        // Direct API call without clientLab/tags: visual embedding dominates (97%) with gentle tone tiebreaker
         const toneTiebreak = effTone === recognizedTone
           ? 0.015
           : ((recognizedTone === 'White' && effTone === 'Warm') || (recognizedTone === 'Warm' && effTone === 'White') ? 0.008 : 0);
@@ -1312,6 +1434,7 @@ export default async function handler(req, res) {
       veiningStyle: recognizedVeining,
       finish: recognizedFinish,
       dominantTones,
+      tags: visionRes?.data?.tags || null,
       summary: (visionRes?.data?.summary && String(visionRes.data.summary).trim())
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
