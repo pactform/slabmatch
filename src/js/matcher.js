@@ -1174,11 +1174,48 @@ function renderPipelineStrip(meta,isLoading,activeStage){
   el.innerHTML='';
 }
 
+const TAG_LABELS={
+  pure_white:'Pure White',warm_white_cream:'Warm White / Cream',light_grey:'Light Grey',
+  charcoal_black:'Charcoal Black',beige_sand:'Beige / Sand',emerald_green:'Emerald Green',
+  jade_aqua:'Jade / Aqua',blue_grey:'Blue Grey',rose_pink:'Rose Pink',
+  violet_purple:'Violet / Purple',brown_bronze:'Brown / Bronze',
+  none:'Minimal / None',black_charcoal:'Black / Charcoal',cool_grey:'Cool Grey',
+  gold_amber:'Gold & Amber',brown_rust:'Brown / Rust',white:'White',
+  green_jade:'Green / Jade',violet_burgundy:'Violet / Burgundy',pink_rose:'Pink / Rose',
+  multi_color:'Multi-Tone',
+  linear_veined:'Linear Veined',webbed_net:'Webbed Net',brecciated_chunky:'Brecciated Crystal',
+  cloudy_watercolor:'Cloudy / Watercolor',banded_layered:'Banded / Layered',speckled_granular:'Speckled Granular',
+  minimal:'Minimal',moderate:'Moderate',heavy_dramatic:'Heavy Dramatic',
+  diagonal:'Diagonal',horizontal:'Horizontal',vertical:'Vertical',
+  flowing_organic:'Flowing Organic',chaotic_random:'Organic / Random',
+  uniform_base:'Uniform Base',soft_gradient:'Soft Gradient',
+  zoned_patches:'Zoned Color Patches',high_contrast_islands:'High-Contrast Islands',
+  opaque:'Opaque',semi_translucent_quartz:'Semi-Translucent Quartz',translucent_backlit:'Translucent Backlit',
+  low_subtle:'Subtle Contrast',medium:'Medium Contrast',high_bold:'Bold Contrast'
+};
+function fmtTag(v){return TAG_LABELS[v]||(v?String(v).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'');}
+
+function renderStoneDna(el,s2){
+  if(!el)return;
+  const t=s2?.tags;
+  if(!t||!t.base_color){el.hidden=true;el.innerHTML='';return;}
+  const cells=[
+    {k:'Base color',v:fmtTag(t.base_color)},
+    {k:'Vein color',v:fmtTag(t.vein_color)},
+    {k:'Pattern',v:[fmtTag(t.pattern_type),fmtTag(t.vein_direction)].filter(Boolean).join(' · ')},
+    {k:'Gradient',v:[fmtTag(t.color_distribution),fmtTag(t.vein_density)].filter(Boolean).join(' · ')},
+    {k:'Texture',v:[fmtTag(t.translucency),fmtTag(t.contrast_level)].filter(Boolean).join(' · ')}
+  ].filter(c=>c.v);
+  if(!cells.length){el.hidden=true;el.innerHTML='';return;}
+  el.hidden=false;
+  el.innerHTML=cells.map(c=>`<div class="res-dna-item"><span class="res-dna-k">${esc(c.k)}</span><p class="res-dna-v">${esc(c.v)}</p></div>`).join('');
+}
+
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
 export function renderRes(){
   const grid=$('#resGrid');
   if(!grid)return;
-  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones'),invNoticeEl=$('#resInvNotice'),sugHeadEl=$('#resSugHeading'),availBar=$('#resAvailBar');
+  const kEl=$('#resRefK'),titleEl=$('#resRefTitle'),tonesEl=$('#resRefTones'),dnaEl=$('#resStoneDna'),invNoticeEl=$('#resInvNotice'),sugHeadEl=$('#resSugHeading'),availBar=$('#resAvailBar');
 
   if(!S.matches&&!S.matching){
     runAutoMatch();
@@ -1187,15 +1224,16 @@ export function renderRes(){
 
   if(S.matching){
     const stageLabels=[
-      'Studying photo to isolate natural stone…',
-      'Recognizing stone type, tone & veining…',
-      'Matching against available inventory…',
+      'Scanning framed stone surface…',
+      'Reading veins, base color, gradient & texture…',
+      'Matching against 1,257 slabs in inventory…',
       'Verifying live slab availability…'
     ];
     const active=Math.max(1,Math.min(4,S.matchStage||1));
     if(kEl)kEl.textContent=`Step ${active} of 4`;
-    if(titleEl)titleEl.textContent='Analyzing reference photo';
+    if(titleEl)titleEl.textContent='Scanning stone surface';
     if(tonesEl)tonesEl.textContent=stageLabels[active-1];
+    if(dnaEl){dnaEl.hidden=true;dnaEl.innerHTML='';}
     if(invNoticeEl){invNoticeEl.hidden=true;invNoticeEl.innerHTML='';invNoticeEl.className='res-inv-notice';}
     if(sugHeadEl){sugHeadEl.hidden=true;sugHeadEl.textContent='';}
     if(availBar){availBar.hidden=true;availBar.innerHTML='';}
@@ -1212,6 +1250,7 @@ export function renderRes(){
   if(meta.hasStone===false){
     if(kEl)kEl.textContent='Stone check';
     if(titleEl)titleEl.textContent='No natural stone detected';
+    if(dnaEl){dnaEl.hidden=true;dnaEl.innerHTML='';}
     if(invNoticeEl){invNoticeEl.hidden=true;invNoticeEl.innerHTML='';invNoticeEl.className='res-inv-notice';}
     if(sugHeadEl){sugHeadEl.hidden=true;sugHeadEl.textContent='';}
     if(tonesEl)tonesEl.textContent=meta.stage1?.reason||'Frame the marble or stone surface closer so we can recognize it accurately.';
@@ -1251,6 +1290,7 @@ export function renderRes(){
     if(meta.tones?.length)parts.push(meta.tones.join(', '));
     tonesEl.textContent=parts.join(' · ')||stoneType;
   }
+  renderStoneDna(dnaEl,s2);
 
   const invStatus=s4.inventoryStatus||'not_in_inventory';
   const chatSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
@@ -1397,14 +1437,70 @@ export function renderRes(){
 
 export function initMatcherListeners() {
 (()=>{
-  const stage=$('#revCropStage'),lens=$('#revLens'),resetBtn=$('#revCropReset'),autoBtn=$('#revCropAuto');
+  const stage=$('#revCropStage'),lens=$('#revLens'),resetBtn=$('#revCropReset'),autoBtn=$('#revCropAuto'),scanBtn=$('#revScanNowBtn'),timerEl=$('#revScanTimer');
   if(!stage||!lens)return;
   const MIN=0.14;
-  let mode=null,startX=0,startY=0,startCrop=null,rect=null;
+  let mode=null,startX=0,startY=0,startCrop=null,rect=null,didDrag=false;
+  let autoScanInterval=null,autoScanSecs=0,isScanningInReview=false;
+
+  function cancelAutoScan(){
+    if(autoScanInterval){clearInterval(autoScanInterval);autoScanInterval=null;}
+    autoScanSecs=0;
+    if(timerEl){timerEl.hidden=true;timerEl.innerHTML='';}
+  }
+
+  function scheduleAutoScan(){
+    cancelAutoScan();
+    if(isScanningInReview)return;
+    const revView=$('#review');
+    if(!revView||!revView.classList.contains('on'))return;
+    autoScanSecs=5;
+    const renderTimer=()=>{
+      if(!timerEl)return;
+      timerEl.hidden=false;
+      timerEl.innerHTML=`Auto-scanning in <b>${autoScanSecs}s</b> · <button type="button" class="rev-timer-cancel" id="revCancelAutoBtn">Cancel</button>`;
+      const cBtn=$('#revCancelAutoBtn');
+      if(cBtn)cBtn.onclick=(ev)=>{ev.stopPropagation();cancelAutoScan();updateCropHint('Frame locked · click Scan stone now when ready');};
+    };
+    renderTimer();
+    autoScanInterval=setInterval(()=>{
+      autoScanSecs--;
+      if(autoScanSecs<=0){
+        cancelAutoScan();
+        triggerStoneScan();
+      }else{
+        renderTimer();
+      }
+    },1000);
+  }
+
+  async function triggerStoneScan(){
+    if(isScanningInReview)return;
+    cancelAutoScan();
+    isScanningInReview=true;
+    S.userCropped=true;
+    S.matches=null;
+    lens.classList.add('is-scanning');
+    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Scanning veins, color & texture…';}
+    updateCropHint('Deep-scanning framed stone: veins, base color, gradient & texture…');
+    try{
+      const scanPromise=runAutoMatch();
+      // Keep the sleek laser beam visible for at least 900ms so the user clearly sees the framed area being scanned
+      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,900))]);
+    }finally{
+      isScanningInReview=false;
+      lens.classList.remove('is-scanning');
+      if(scanBtn){scanBtn.disabled=false;scanBtn.textContent='Scan stone now →';}
+    }
+    go('results');
+  }
 
   function onDown(e){
+    if(isScanningInReview)return;
+    cancelAutoScan();
     const h=e.target.closest('[data-handle]');
     mode=h?h.dataset.handle:'move';
+    didDrag=false;
     rect=stage.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
     startX=e.clientX;startY=e.clientY;
@@ -1416,6 +1512,7 @@ export function initMatcherListeners() {
     if(!mode||!rect||!startCrop)return;
     const dx=(e.clientX-startX)/rect.width;
     const dy=(e.clientY-startY)/rect.height;
+    if(Math.abs(dx)>0.004||Math.abs(dy)>0.004)didDrag=true;
     let {x0,y0,x1,y1}=startCrop;
     if(mode==='move'){
       const w=x1-x0,h=y1-y0;
@@ -1432,17 +1529,25 @@ export function initMatcherListeners() {
     S.userCropped=true;
     S.matches=null;
     applyLensBox();
-    updateCropHint('Custom stone focus locked · Stage 1 will study this area');
+    updateCropHint('Positioning stone focus frame…');
   }
   function onUp(e){
     if(!mode)return;
     mode=null;
     try{lens.releasePointerCapture(e.pointerId)}catch{}
+    if(didDrag){
+      updateCropHint('Stone surface framed — scanning veins, color & gradient');
+      scheduleAutoScan();
+    }
   }
   lens.addEventListener('pointerdown',onDown);
   window.addEventListener('pointermove',onMove);
   window.addEventListener('pointerup',onUp);
   window.addEventListener('pointercancel',onUp);
+  if(scanBtn){
+    scanBtn.addEventListener('click',()=>triggerStoneScan());
+  }
+  $('#replace')?.addEventListener('click',cancelAutoScan);
   if(resetBtn){
     resetBtn.addEventListener('click',()=>{
       S.crop={x0:0.02,y0:0.02,x1:0.98,y1:0.98};

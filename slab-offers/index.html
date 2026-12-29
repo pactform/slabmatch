@@ -37,7 +37,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap"></noscript>
-<link rel="stylesheet" href="/styles.f04d1b34.css">
+<link rel="stylesheet" href="/styles.203df6f3.css">
 </head>
 <body>
 <a href="#main" class="skip-link">Skip to main content</a>
@@ -381,6 +381,7 @@
           <img class="rev-img" id="revImg" src="/kitchen.jpg" alt="Uploaded reference photo" width="640" height="478" loading="lazy" decoding="async" draggable="false">
           <div class="rev-lens" id="revLens" aria-label="Stone focus area — drag to move or resize corners">
             <div class="rev-lens-glow" aria-hidden="true"></div>
+            <div class="rev-scan-beam" id="revScanBeam" aria-hidden="true"></div>
             <button type="button" class="rev-corner is-nw" data-handle="nw" aria-label="Resize top left"></button>
             <button type="button" class="rev-corner is-ne" data-handle="ne" aria-label="Resize top right"></button>
             <button type="button" class="rev-corner is-sw" data-handle="sw" aria-label="Resize bottom left"></button>
@@ -389,7 +390,8 @@
         </div>
       </div>
       <div class="rev-meta-bar">
-        <span class="rev-file-label" id="revCropStatus">Stone focus frame · drag corners to isolate the stone</span>
+        <span class="rev-file-label" id="revCropStatus">Drag &amp; resize the frame onto the stone surface</span>
+        <span class="rev-scan-timer" id="revScanTimer" hidden></span>
       </div>
     </div>
 
@@ -436,7 +438,7 @@
       </ul>
 
       <div class="rev-actions">
-        <button type="button" class="btn w" data-go="results">Analyze &amp; match slabs →</button>
+        <button type="button" class="btn w" id="revScanNowBtn">Scan stone now →</button>
         <button type="button" class="btn o w" id="replace">Replace photo</button>
       </div>
       <p class="rev-note">Matching is preliminary. Our team confirms every shortlist and live lot directly.</p>
@@ -470,6 +472,7 @@
   </div>
 
   <div class="res-pipeline" id="resPipeline" aria-label="Stone match details" hidden></div>
+  <div class="res-dna" id="resStoneDna" aria-label="Scanned stone characteristics" hidden></div>
   <div class="res-inv-notice" id="resInvNotice" hidden></div>
   <div class="res-avail-bar" id="resAvailBar" hidden></div>
   <div class="res-sug-head" id="resSugHeading" hidden></div>
@@ -1280,6 +1283,6 @@
   </button>
 </div>
 <div class="toast" id="toast"></div>
-<script defer src="/app.4ad604ad.js"></script>
+<script defer src="/app.712d8d50.js"></script>
 </body>
 </html>
