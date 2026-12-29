@@ -1905,6 +1905,9 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 #results .res-dna-sw small{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#8e8a82}
 #results .res-dna-chip-inline{display:inline-flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;font-variant-numeric:tabular-nums;color:#8e8a82}
 #results .res-dna-chip-inline i{display:block;width:12px;height:12px;border:1px solid rgba(255,255,255,.22);flex:none}
+#results .res-dna-foot{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:12px 16px;border:1px solid rgba(255,255,255,.12);border-top:0;background:#070706}
+#results .res-dna-foot span{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);flex:none}
+#results .res-dna-foot p{margin:0;font-size:12.5px;color:#b8b3a8;line-height:1.45;flex:1 1 280px}
 
 /* Architectural 2-Column Inventory Status & Sourcing Band — hairline inputs, balanced editorial grid */
 #results .res-inv-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 56px;align-items:end;padding:6px 0 32px;margin:0 0 36px;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
@@ -2007,8 +2010,8 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
  #results .res-dna{margin-bottom:20px}
  #results .res-dna-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  #results .res-dna-box{padding:12px}
- #results .res-dna-box:first-child{grid-column:1/-1}
  #results .res-dna-v{font-size:12px}
+ #results .res-dna-foot{padding:10px 12px;gap:6px}
  #results .res-inv-notice{grid-template-columns:1fr;padding:4px 0 24px;margin-bottom:26px;gap:20px}
  #results .res-inv-title{font-size:20px}
  #results .res-inv-sub{font-size:12.5px}
