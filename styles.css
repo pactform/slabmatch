@@ -1889,23 +1889,32 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 .rev-timer-cancel{background:transparent;border:0;padding:0;color:var(--mu);font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer;min-height:auto}
 .rev-timer-cancel:hover{color:#fff}
 
-/* Editorial 2-Column Material Dossier — zero 10-box clutter, tactile palette strip + hairline specs */
-#results .res-dna{display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.45fr);gap:24px 48px;align-items:start;padding:24px 0 28px;margin:0 0 28px;border-bottom:1px solid rgba(255,255,255,.1)}
+/* Editorial 2-Column Material Dossier — tactile multi-shade swatches + structured geological breakdown */
+#results .res-dna{display:grid;grid-template-columns:minmax(0,0.88fr) minmax(0,1.42fr);gap:28px 48px;align-items:start;padding:24px 0 30px;margin:0 0 28px;border-bottom:1px solid rgba(255,255,255,.1)}
 #results .res-dna[hidden]{display:none}
 #results .res-dossier-left{display:grid;gap:16px;min-width:0}
 #results .res-dna-eyebrow{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-#results .res-pal-groups{display:grid;gap:14px}
-#results .res-pal-group{display:grid;gap:7px}
-#results .res-pal-group-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#d6d2c9}
+#results .res-pal-groups{display:grid;gap:20px}
+#results .res-pal-group{display:grid;gap:9px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.08)}
+#results .res-pal-group:last-child{padding-bottom:0;border-bottom:0}
+#results .res-pal-group-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#d6d2c9}
 #results .res-pal-row{display:grid;grid-template-columns:repeat(var(--sw-cols,3),minmax(0,1fr));gap:8px}
 #results .res-pal-bar{display:grid;gap:5px;min-width:0}
-#results .res-pal-chip{display:block;width:100%;height:34px;border:1px solid rgba(255,255,255,.16)}
+#results .res-pal-chip{display:block;width:100%;height:32px;border:1px solid rgba(255,255,255,.16)}
 #results .res-pal-hex{font-size:10px;font-variant-numeric:tabular-nums;color:#78746c}
-#results .res-dossier-note{margin:0;font-size:12.5px;color:#9d9990;line-height:1.6}
-#results .res-spec-list{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;min-width:0}
-#results .res-spec-row{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);min-width:0}
-#results .res-spec-row dt{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#76726a}
-#results .res-spec-row dd{margin:0;font-size:13px;font-weight:400;color:#f3f0ea;line-height:1.35}
+#results .res-sub-list{display:grid;gap:5px;margin-top:2px}
+#results .res-sub-row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:baseline;font-size:12px;line-height:1.4}
+#results .res-sub-row span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#76726a}
+#results .res-sub-row b{font-weight:400;color:#ece8e0}
+#results .res-dossier-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 32px;min-width:0}
+#results .res-spec-block{display:grid;gap:8px;align-content:start;min-width:0}
+#results .res-spec-block:last-child{grid-column:1/-1;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
+#results .res-spec-block-title{margin:0;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+#results .res-spec-rows{margin:0;display:grid;gap:0}
+#results .res-spec-block:last-child .res-spec-rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+#results .res-spec-item{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07);min-width:0}
+#results .res-spec-item dt{font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#76726a}
+#results .res-spec-item dd{margin:0;font-size:12.5px;font-weight:400;color:#f3f0ea;line-height:1.42}
 
 /* Instant Multi-Mode Match Tabs (Best Overall / By Base Color / By Vein Color / By Vein Pattern / By Texture) */
 #results .res-mode-bar{display:flex;align-items:center;gap:24px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-4px 0 22px;border-bottom:1px solid rgba(255,255,255,.1)}
@@ -2013,10 +2022,10 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
  #results .res-pipe-label{font-size:9.5px}
  #results .res-pipe-main{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
- #results .res-dna{grid-template-columns:1fr;gap:20px;padding:18px 0 22px;margin-bottom:20px}
- #results .res-pal-chip{height:36px}
- #results .res-spec-list{grid-template-columns:1fr;gap:0}
- #results .res-spec-row{padding:8px 0}
+ #results .res-dna{grid-template-columns:1fr;gap:22px;padding:18px 0 22px;margin-bottom:20px}
+ #results .res-pal-chip{height:30px}
+ #results .res-dossier-right{grid-template-columns:1fr;gap:18px}
+ #results .res-spec-block:last-child .res-spec-rows{grid-template-columns:1fr;gap:0}
  #results .res-mode-bar{gap:18px;margin-bottom:18px}
  #results .res-inv-notice{grid-template-columns:1fr;padding:4px 0 24px;margin-bottom:26px;gap:20px}
  #results .res-inv-title{font-size:20px}

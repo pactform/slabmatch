@@ -858,6 +858,33 @@ Return ONLY valid JSON with this exact schema:
     "color_distribution": "uniform_base | soft_gradient | zoned_patches | high_contrast_islands",
     "translucency": "opaque | semi_translucent_quartz | translucent_backlit",
     "contrast_level": "low_subtle | medium | high_bold"
+  },
+  "profile": {
+    "baseColors": {
+      "primary": "e.g. Warm Ivory White",
+      "secondary": "e.g. Pale Warm Grey (or None)",
+      "irregularity": "e.g. Soft cloudy cream undertones across mid-slab"
+    },
+    "veinColors": {
+      "primary": "e.g. Warm Amber Gold",
+      "secondary": "e.g. Charcoal Grey (or None)",
+      "irregularity": "e.g. Subtle rust-brown halos along vein edges"
+    },
+    "veinCharacteristics": {
+      "thickness": "e.g. Mixed fine hairline (1-3 mm) & bold ribbons (15-30 mm)",
+      "density": "e.g. Moderate with open breathing areas",
+      "branching": "e.g. Forking / dendritic with secondary hairline offshoots",
+      "directionality": "e.g. Diagonal sweeping flow"
+    },
+    "grainCharacteristics": "e.g. Fine tight micro-crystalline marble grain with smooth polished reflection",
+    "colorZones": {
+      "hasZones": true,
+      "areaCoverage": "e.g. ~30% of slab in concentrated upper-right & center pockets (empty if hasZones is false)",
+      "baseColor": "e.g. Primary: Translucent Grey / Secondary: Cream / Irregularity: Cloudy transitions",
+      "veinColor": "e.g. Primary: Dark Umber / Secondary: Gold flecks / Irregularity: Dense mineral clustering",
+      "grain": "e.g. Coarser semi-translucent quartz crystal clusters"
+    },
+    "specialNotes": "e.g. Distinct brecciated crystal islands; strong diagonal spine ideal for bookmatching"
   }
 }
 Rules:
@@ -1566,6 +1593,39 @@ export default async function handler(req, res) {
         || labFallbackTags[k];
     }
 
+    const rawProfile = (visionRes?.data?.profile && typeof visionRes.data.profile === 'object') ? visionRes.data.profile : null;
+    const hasZones = rawProfile?.colorZones
+      ? Boolean(rawProfile.colorZones.hasZones)
+      : (mergedTags.color_distribution === 'zoned_patches' || mergedTags.color_distribution === 'high_contrast_islands');
+
+    const profile = {
+      baseColors: {
+        primary: (rawProfile?.baseColors?.primary && String(rawProfile.baseColors.primary).trim()) || '',
+        secondary: (rawProfile?.baseColors?.secondary && String(rawProfile.baseColors.secondary).trim()) || '',
+        irregularity: (rawProfile?.baseColors?.irregularity && String(rawProfile.baseColors.irregularity).trim()) || '',
+      },
+      veinColors: {
+        primary: (rawProfile?.veinColors?.primary && String(rawProfile.veinColors.primary).trim()) || '',
+        secondary: (rawProfile?.veinColors?.secondary && String(rawProfile.veinColors.secondary).trim()) || '',
+        irregularity: (rawProfile?.veinColors?.irregularity && String(rawProfile.veinColors.irregularity).trim()) || '',
+      },
+      veinCharacteristics: {
+        thickness: (rawProfile?.veinCharacteristics?.thickness && String(rawProfile.veinCharacteristics.thickness).trim()) || '',
+        density: (rawProfile?.veinCharacteristics?.density && String(rawProfile.veinCharacteristics.density).trim()) || '',
+        branching: (rawProfile?.veinCharacteristics?.branching && String(rawProfile.veinCharacteristics.branching).trim()) || '',
+        directionality: (rawProfile?.veinCharacteristics?.directionality && String(rawProfile.veinCharacteristics.directionality).trim()) || '',
+      },
+      grainCharacteristics: (rawProfile?.grainCharacteristics && String(rawProfile.grainCharacteristics).trim()) || '',
+      colorZones: {
+        hasZones,
+        areaCoverage: hasZones ? ((rawProfile?.colorZones?.areaCoverage && String(rawProfile.colorZones.areaCoverage).trim()) || '') : '',
+        baseColor: hasZones ? ((rawProfile?.colorZones?.baseColor && String(rawProfile.colorZones.baseColor).trim()) || '') : '',
+        veinColor: hasZones ? ((rawProfile?.colorZones?.veinColor && String(rawProfile.colorZones.veinColor).trim()) || '') : '',
+        grain: hasZones ? ((rawProfile?.colorZones?.grain && String(rawProfile.colorZones.grain).trim()) || '') : '',
+      },
+      specialNotes: (rawProfile?.specialNotes && String(rawProfile.specialNotes).trim()) || '',
+    };
+
     const stage2 = {
       stoneType: recognizedStoneType,
       stoneCategory: topGeo.category,
@@ -1576,6 +1636,7 @@ export default async function handler(req, res) {
       finish: recognizedFinish,
       dominantTones,
       tags: mergedTags,
+      profile,
       summary: (visionRes?.data?.summary && String(visionRes.data.summary).trim())
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };

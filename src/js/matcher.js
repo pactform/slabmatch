@@ -1465,6 +1465,7 @@ function inferClientTagsFromSig(sig,s2){
 function renderStoneDna(el,s2,swatches){
   if(!el)return;
   const t=s2?.tags||{};
+  const p=s2?.profile||{};
   const baseColors=Array.isArray(swatches?.baseColors)?swatches.baseColors.filter(Boolean):(swatches?.baseHex?[swatches.baseHex]:[]);
   const veinColors=Array.isArray(swatches?.veinColors)?swatches.veinColors.filter(Boolean):(swatches?.veinHex?[swatches.veinHex]:[]);
   const hasAny=Boolean(t.base_color||baseColors.length||veinColors.length||s2?.stoneType);
@@ -1473,30 +1474,69 @@ function renderStoneDna(el,s2,swatches){
   const stoneType=s2?.stoneType||'Natural Stone';
   const finish=s2?.finish||'Polished';
 
-  const renderGroup=(label,cols)=>{
-    if(!cols.length)return '';
+  const baseNames=baseColors.map(nameHexShade).filter(Boolean);
+  const veinNames=veinColors.map(nameHexShade).filter(Boolean);
+
+  const basePrimary=p.baseColors?.primary||baseNames[0]||(t.base_color?fmtTag(t.base_color):'Natural Stone');
+  const baseSecondary=p.baseColors?.secondary||baseNames.find(n=>n!==basePrimary)||'None';
+  const baseIrreg=p.baseColors?.irregularity||(t.color_distribution==='uniform_base'?'Minimal / uniform ground':t.color_distribution?fmtTag(t.color_distribution):'Subtle natural tone shift');
+
+  const veinPrimary=p.veinColors?.primary||veinNames[0]||(t.vein_color?fmtTag(t.vein_color):'Mineral Vein');
+  const veinSecondary=p.veinColors?.secondary||veinNames.find(n=>n!==veinPrimary)||'None';
+  const veinIrreg=p.veinColors?.irregularity||(t.contrast_level==='high_bold'?'Sharp mineral edges with tonal halos':'Soft blended transitions');
+
+  const renderColorSection=(label,cols,pri,sec,irr)=>{
     const chips=cols.map(hex=>`<div class="res-pal-bar"><span class="res-pal-chip" style="background:${esc(hex)}"></span><small class="res-pal-hex">${esc(hex.toUpperCase())}</small></div>`).join('');
-    return `<div class="res-pal-group"><span class="res-pal-group-label">${esc(label)}</span><div class="res-pal-row" style="--sw-cols:${cols.length}">${chips}</div></div>`;
+    const rows=[
+      {k:'Primary',v:pri},
+      {k:'Secondary',v:sec},
+      {k:'Irregularity',v:irr}
+    ].map(r=>`<div class="res-sub-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>`).join('');
+    return `<div class="res-pal-group"><span class="res-pal-group-label">${esc(label)}</span>${chips?`<div class="res-pal-row" style="--sw-cols:${cols.length}">${chips}</div>`:''}<div class="res-sub-list">${rows}</div></div>`;
   };
-  const paletteHtml=[
-    renderGroup('Base Colors',baseColors),
-    renderGroup('Vein Colors',veinColors)
-  ].filter(Boolean).join('');
 
-  const baseColorLabel=summarizeHexPalette(baseColors)||(t.base_color?fmtTag(t.base_color):'Multi-Tone Stone');
-  const veinColorLabel=summarizeHexPalette(veinColors)||(t.vein_color?fmtTag(t.vein_color):'Mineral Veining');
+  const leftHtml=`<div class="res-dossier-left"><span class="res-dna-eyebrow">Material Dossier</span><div class="res-pal-groups">${renderColorSection('Base Colors',baseColors,basePrimary,baseSecondary,baseIrreg)}${renderColorSection('Vein Colors',veinColors,veinPrimary,veinSecondary,veinIrreg)}</div></div>`;
 
-  const specs=[
+  const veinThickness=p.veinCharacteristics?.thickness||(t.pattern_type==='brecciated_chunky'?'Broad chunky bands & fragments':t.vein_density==='heavy_dramatic'?'Mixed medium to bold ribbons':'Fine to medium natural veins');
+  const veinDensity=p.veinCharacteristics?.density||(t.vein_density?fmtTag(t.vein_density):'Moderate');
+  const veinBranching=p.veinCharacteristics?.branching||(t.pattern_type==='webbed_net'?'Reticulated / webbed network':t.pattern_type==='brecciated_chunky'?'Fractured brecciated clusters':t.pattern_type==='banded_layered'?'Parallel layered non-branching':'Organic forking branches');
+  const veinDirection=p.veinCharacteristics?.directionality||(t.vein_direction?fmtTag(t.vein_direction):'Flowing Organic');
+
+  const grainText=p.grainCharacteristics||(s2?.stoneSubType==='pandora-crystalline'?'Coarse crystalline quartz clusters with polished mineral pockets':s2?.stoneSubType==='travertine'?'Linear porous sedimentary grain':'Fine tight micro-crystalline natural grain');
+  const opticalText=[t.translucency?fmtTag(t.translucency):'Opaque',t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast'].filter(Boolean).join(' · ');
+
+  const cz=p.colorZones||{};
+  const hasZones=typeof cz.hasZones==='boolean'?cz.hasZones:(t.color_distribution==='zoned_patches'||t.color_distribution==='high_contrast_islands');
+  const zoneRows=hasZones
+    ?[
+      {k:'Detected',v:'Yes'},
+      {k:'Area Coverage',v:cz.areaCoverage||'Distinct localized patches across slab'},
+      {k:'Zone Base Color',v:cz.baseColor||`${basePrimary} / ${baseSecondary}`},
+      {k:'Zone Vein Color',v:cz.veinColor||`${veinPrimary} / ${veinSecondary}`},
+      {k:'Zone Grain',v:cz.grain||grainText}
+    ]
+    :[
+      {k:'Detected',v:'No — consistent distribution across slab'}
+    ];
+
+  const specialNotes=p.specialNotes||(t.pattern_type==='brecciated_chunky'?'Brecciated mineral islands & crystalline pockets; inspect full slab layout before cutting':'Continuous natural mineral movement; suitable for bookmatch & waterfall edges');
+
+  const mkBlock=(title,items)=>`<div class="res-spec-block"><h4 class="res-spec-block-title">${esc(title)}</h4><dl class="res-spec-rows">${items.map(r=>`<div class="res-spec-item"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl></div>`;
+
+  const rightHtml=`<div class="res-dossier-right">${mkBlock('Vein Characteristics',[
+    {k:'Thickness',v:veinThickness},
+    {k:'Density',v:veinDensity},
+    {k:'Branching',v:veinBranching},
+    {k:'Directionality',v:veinDirection}
+  ])}${mkBlock('Structure & Classification',[
     {k:'Geological Class',v:`${stoneType} · ${finish}`},
-    {k:'Base Colors',v:baseColorLabel},
-    {k:'Vein Colors',v:veinColorLabel},
-    {k:'Vein Pattern & Flow',v:[t.pattern_type?fmtTag(t.pattern_type):'',t.vein_direction?fmtTag(t.vein_direction):''].filter(Boolean).join(' · ')||'Organic Veining'},
-    {k:'Density & Gradient',v:[t.vein_density?fmtTag(t.vein_density):'',t.color_distribution?fmtTag(t.color_distribution):''].filter(Boolean).join(' · ')||'Soft Gradient'},
-    {k:'Translucency & Contrast',v:[t.translucency?fmtTag(t.translucency):'Opaque',t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast'].filter(Boolean).join(' · ')}
-  ];
+    {k:'Grain Characteristics',v:grainText},
+    {k:'Translucency & Contrast',v:opticalText},
+    {k:'Special Notes',v:specialNotes}
+  ])}${mkBlock('Color Zones',zoneRows)}</div>`;
 
   el.hidden=false;
-  el.innerHTML=`<div class="res-dossier-left"><span class="res-dna-eyebrow">Material Dossier</span>${paletteHtml?`<div class="res-pal-groups">${paletteHtml}</div>`:''}</div><dl class="res-spec-list">${specs.map(r=>`<div class="res-spec-row"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl>`;
+  el.innerHTML=`${leftHtml}${rightHtml}`;
 }
 
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
