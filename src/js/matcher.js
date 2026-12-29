@@ -1977,15 +1977,12 @@ function renderStoneDna(el,s2,swatches){
   const syncedVeinSummary=veinEntries.map(e=>`${e.k}: ${e.v}`).join(' · ');
   const zoneRows=hasZones
     ?[
-      {k:'Detected',v:'Yes'},
       {k:'Area Coverage',v:cz.areaCoverage||'Distinct localized patches across slab'},
       {k:'Base Color',v:syncedBaseSummary},
       {k:'Vein Color',v:syncedVeinSummary},
       {k:'Grain Characteristics',v:cz.grain||grainStructure}
     ]
-    :[
-      {k:'Detected',v:'No — uniform distribution across slab'}
-    ];
+    :[];
 
   const specialNotes=p.specialNotes||(t.pattern_type==='brecciated_chunky'?'Brecciated mineral islands & crystalline pockets; inspect full slab layout before cutting':'Continuous natural mineral movement; suitable for bookmatch & waterfall edges');
 
@@ -2003,7 +2000,7 @@ function renderStoneDna(el,s2,swatches){
     {k:'Crystal Pockets',v:crystalPockets},
     {k:'Translucency',v:translucencyText},
     {k:'Overall Contrast',v:contrastText}
-  ])}${mkBlock('03','Color Zones & Notes',[
+  ])}${mkBlock('03',hasZones?'Color Zones & Notes':'Special Notes',[
     ...zoneRows,
     {k:'Special Notes',v:specialNotes}
   ])}</div>`;
