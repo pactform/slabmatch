@@ -1898,7 +1898,7 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 #results .res-pal-group{display:grid;gap:9px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.08)}
 #results .res-pal-group:last-child{padding-bottom:0;border-bottom:0}
 #results .res-pal-group-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#d6d2c9}
-#results .res-pal-row{display:grid;grid-template-columns:repeat(var(--sw-cols,3),minmax(0,1fr));gap:8px}
+#results .res-pal-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
 #results .res-pal-bar{display:grid;gap:5px;min-width:0}
 #results .res-pal-chip{display:block;width:100%;height:32px;border:1px solid rgba(255,255,255,.16)}
 #results .res-pal-hex{font-size:10px;font-variant-numeric:tabular-nums;color:#78746c}

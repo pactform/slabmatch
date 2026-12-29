@@ -306,7 +306,7 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   };
   const [baseL,baseA,baseB]=avg3(baseSlice);
   const [veinL,veinA,veinB]=avg3(veinSlice);
-  const extractLabPalette=(sl,maxCount,minDeltaE)=>{
+  const extractLabPalette=(sl,minDeltaE)=>{
     if(!sl||!sl.length)return[];
     const bins=new Map();
     for(let i=0;i<sl.length;i++){
@@ -317,14 +317,13 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
       b.n++;b.L+=L;b.a+=a;b.b+=bb;
     }
     const ranked=[...bins.values()]
-      .filter(b=>b.n>=Math.max(4,sl.length*0.025))
+      .filter(b=>b.n>=Math.max(4,sl.length*0.018))
       .sort((x,y)=>y.n-x.n)
       .map(b=>[b.L/b.n,b.a/b.n,b.b/b.n]);
     const picked=[];
     for(const c of ranked){
       if(picked.every(p=>Math.hypot(c[0]-p[0],c[1]-p[1],c[2]-p[2])>=minDeltaE)){
         picked.push(c);
-        if(picked.length>=maxCount)break;
       }
     }
     if(picked.length<2&&ranked.length>=2){
@@ -338,8 +337,8 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
     if(!picked.length)picked.push(avg3(sl));
     return picked.map(([L,a,bb])=>labToHex(L,a,bb));
   };
-  const basePalette=extractLabPalette(baseSlice,3,10);
-  const veinPalette=extractLabPalette(veinSlice,2,10);
+  const basePalette=extractLabPalette(baseSlice,11);
+  const veinPalette=extractLabPalette(veinSlice,11);
   const meanL=sumL/used,meanA=sumA/used,meanB=sumB/used,meanC=sumC/used;
   const p12=sorted[Math.floor(used*0.12)][0]||0;
   const p88=sorted[Math.floor(used*0.88)][0]||0;
@@ -1356,34 +1355,25 @@ function startVeinLaserScan(img,crop,canvas){
   veinCands.sort((a,b)=>b.m-a.m);
 
   const pins=[];
-  const pickDistinct=(pool,kind,maxN,minDe,minDist)=>{
-    let picked=0;
+  const pickDistinct=(pool,kind,minDe,minDist)=>{
     for(const c of pool){
       const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist);
-      const diffColor=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
+      const diffColor=pins.every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
       if(farEnough&&diffColor){
         pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
-        picked++;
-        if(picked>=maxN)break;
-      }
-    }
-    if(picked<maxN){
-      for(const c of pool){
-        const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist*0.72);
-        const diffColor=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe*0.5);
-        if(farEnough&&diffColor){
-          pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
-          picked++;
-          if(picked>=maxN)break;
-        }
       }
     }
   };
-  pickDistinct(baseCands,'BASE',3,10,0.20);
-  pickDistinct(veinCands,'VEIN',2,10,0.18);
+  pickDistinct(baseCands,'BASE',12,0.12);
+  pickDistinct(veinCands,'VEIN',12,0.12);
+  if(pins.length<2){
+    pickDistinct(baseCands,'BASE',6.5,0.14);
+    pickDistinct(veinCands,'VEIN',6.5,0.14);
+  }
   pins.sort((a,b)=>a.ny-b.ny);
+  const stepMs=Math.max(120,Math.min(280,Math.round(1600/Math.max(1,pins.length))));
   pins.forEach((p,idx)=>{
-    p.lockMs=260+idx*310;
+    p.lockMs=220+idx*stepMs;
   });
 
   const easeOut=(t)=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
