@@ -1876,11 +1876,11 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 #results .res-pipe-main{margin:0;font-size:13px;font-weight:500;color:var(--tx);line-height:1.35;font-variant-numeric:tabular-nums}
 #results .res-pipe-step.is-warn .res-pipe-main{color:#c97b63}
 
-/* In-frame gold stone scanner beam & 5s auto-scan countdown */
-.rev-scan-beam{position:absolute;left:0;right:0;top:0;height:2px;background:var(--gold);box-shadow:0 0 14px 2px rgba(191,160,102,.75),0 0 28px 6px rgba(191,160,102,.28);opacity:0;pointer-events:none;z-index:4}
+/* In-frame real vein-tracing gold laser scan & 5s auto-scan countdown */
+.rev-scan-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;opacity:0;transition:opacity .2s ease}
+.rev-lens.is-scanning .rev-scan-canvas{opacity:1}
+.rev-scan-beam{position:absolute;left:0;right:0;top:0;height:2px;background:var(--gold);box-shadow:0 0 14px 2px rgba(191,160,102,.75),0 0 28px 6px rgba(191,160,102,.28);opacity:0;pointer-events:none;z-index:4;display:none}
 .rev-lens.is-scanning{border-color:var(--gold)}
-.rev-lens.is-scanning .rev-scan-beam{opacity:1;animation:smScanBeam 1.5s ease-in-out infinite alternate}
-@keyframes smScanBeam{0%{top:0}100%{top:calc(100% - 2px)}}
 .rev-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .rev-scan-timer{font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rev-scan-timer[hidden]{display:none}
@@ -1888,12 +1888,23 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 .rev-timer-cancel{background:transparent;border:0;padding:0;color:var(--mu);font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer;min-height:auto}
 .rev-timer-cancel:hover{color:#fff}
 
-/* Architectural Stone Scan DNA breakdown strip on #results */
-#results .res-dna{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 24px;padding:0 0 22px;margin:0 0 24px;border-bottom:1px solid rgba(255,255,255,.1)}
+/* Architectural Stone Scan Breakdown — sharp 90deg hairline spec boxes + real color swatches */
+#results .res-dna{display:grid;gap:12px;margin:0 0 28px}
 #results .res-dna[hidden]{display:none}
-#results .res-dna-item{display:grid;gap:4px;min-width:0;align-content:start}
-#results .res-dna-k{font-size:9.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:#78746c;line-height:1.2}
-#results .res-dna-v{margin:0;font-size:12.5px;font-weight:500;color:var(--tx);line-height:1.35}
+#results .res-dna-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#results .res-dna-eyebrow{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#results .res-dna-note{font-size:11.5px;color:#78746c}
+#results .res-dna-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.12);border-left:1px solid rgba(255,255,255,.12);background:#0a0a09}
+#results .res-dna-box{display:grid;gap:6px;align-content:start;padding:14px 16px;border-right:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);min-width:0}
+#results .res-dna-k{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#7a766e;line-height:1.2}
+#results .res-dna-v{margin:0;font-size:13px;font-weight:500;color:#f4f2ee;line-height:1.3}
+#results .res-dna-sub{font-size:11.5px;color:#8e8a82;line-height:1.35}
+#results .res-dna-swatches{display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap}
+#results .res-dna-sw{display:inline-flex;align-items:center;gap:5px}
+#results .res-dna-sw i{display:block;width:16px;height:16px;border:1px solid rgba(255,255,255,.22);flex:none}
+#results .res-dna-sw small{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#8e8a82}
+#results .res-dna-chip-inline{display:inline-flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;font-variant-numeric:tabular-nums;color:#8e8a82}
+#results .res-dna-chip-inline i{display:block;width:12px;height:12px;border:1px solid rgba(255,255,255,.22);flex:none}
 
 /* Architectural 2-Column Inventory Status & Sourcing Band — hairline inputs, balanced editorial grid */
 #results .res-inv-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 56px;align-items:end;padding:6px 0 32px;margin:0 0 36px;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
@@ -1993,7 +2004,10 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
  #results .res-pipe-label{font-size:9.5px}
  #results .res-pipe-main{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
- #results .res-dna{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:0 0 18px;margin-bottom:18px}
+ #results .res-dna{margin-bottom:20px}
+ #results .res-dna-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #results .res-dna-box{padding:12px}
+ #results .res-dna-box:first-child{grid-column:1/-1}
  #results .res-dna-v{font-size:12px}
  #results .res-inv-notice{grid-template-columns:1fr;padding:4px 0 24px;margin-bottom:26px;gap:20px}
  #results .res-inv-title{font-size:20px}

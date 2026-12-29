@@ -957,6 +957,11 @@ async function runAutoMatch(){
                   reason:'Natural stone surface isolated'
                 },
                 stage2:s2,
+                swatches:primarySig?{
+                  baseHex:labToHex(primarySig.baseL??primarySig.meanL,primarySig.baseA??primarySig.meanA,primarySig.baseB??primarySig.meanB),
+                  veinHex:labToHex(primarySig.veinL??primarySig.meanL,primarySig.veinA??primarySig.meanA,primarySig.veinB??primarySig.meanB),
+                  avgHex:labToHex(primarySig.meanL,primarySig.meanA,primarySig.meanB)
+                }:null,
                 stage3:{
                   ...(data.stage3||{}),
                   scannedPhotos:data.stage3?.scannedPhotos||getInventoryStats().photos,
@@ -1121,6 +1126,11 @@ async function runAutoMatch(){
       tones:stage2.dominantTones,
       stage1,
       stage2,
+      swatches:qSig?{
+        baseHex:labToHex(qSig.baseL??qSig.meanL,qSig.baseA??qSig.meanA,qSig.baseB??qSig.meanB),
+        veinHex:labToHex(qSig.veinL??qSig.meanL,qSig.veinA??qSig.meanA,qSig.veinB??qSig.meanB),
+        avgHex:labToHex(qSig.meanL,qSig.meanA,qSig.meanB)
+      }:null,
       stage3:{
         scannedPhotos:inventory.reduce((acc,p)=>acc+(Array.isArray(p.imgs)?p.imgs.length:1),0),
         scannedAlbums:inventory.length,
@@ -1195,20 +1205,175 @@ const TAG_LABELS={
 };
 function fmtTag(v){return TAG_LABELS[v]||(v?String(v).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'');}
 
-function renderStoneDna(el,s2){
+function labToHex(L,a,b){
+  const fy=(L+16)/116,fx=a/500+fy,fz=fy-b/200;
+  const inv=(t)=>t>0.20689655?t*t*t:(t-16/116)/7.787;
+  const x=0.95047*inv(fx),y=inv(fy),z=1.08883*inv(fz);
+  const toS=(v)=>v<=0.0031308?12.92*v:1.055*Math.pow(Math.max(0,v),1/2.4)-0.055;
+  const r=Math.round(Math.max(0,Math.min(1,toS(3.2406*x-1.5372*y-0.4986*z)))*255);
+  const g=Math.round(Math.max(0,Math.min(1,toS(-0.9689*x+1.8758*y+0.0415*z)))*255);
+  const bl=Math.round(Math.max(0,Math.min(1,toS(0.0557*x-0.2040*y+1.0570*z)))*255);
+  return '#'+[r,g,bl].map(c=>c.toString(16).padStart(2,'0')).join('');
+}
+
+function startVeinLaserScan(img,crop,canvas){
+  if(!img||!canvas)return ()=>{};
+  const W=img.naturalWidth||img.width||300;
+  const H=img.naturalHeight||img.height||300;
+  const sx=Math.max(0,Math.floor(W*(crop?.x0??0.14)));
+  const sy=Math.max(0,Math.floor(H*(crop?.y0??0.16)));
+  const sw=Math.max(1,Math.floor(W*((crop?.x1??0.86)-(crop?.x0??0.14))));
+  const sh=Math.max(1,Math.floor(H*((crop?.y1??0.84)-(crop?.y0??0.16))));
+  const cw=260,ch=Math.max(120,Math.min(260,Math.round(cw*(sh/Math.max(1,sw)))));
+  canvas.width=cw;canvas.height=ch;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return ()=>{};
+
+  // Sample actual framed stone pixels & trace real vein edges via Sobel gradient
+  const tmp=document.createElement('canvas');
+  tmp.width=cw;tmp.height=ch;
+  const tctx=tmp.getContext('2d',{willReadFrequently:true});
+  tctx.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);
+  const src=tctx.getImageData(0,0,cw,ch).data;
+  const gray=new Float32Array(cw*ch);
+  for(let i=0;i<cw*ch;i++)gray[i]=0.299*src[i*4]+0.587*src[i*4+1]+0.114*src[i*4+2];
+
+  // Build transparent gold vein-map layer from real stone veins
+  const veinLayer=document.createElement('canvas');
+  veinLayer.width=cw;veinLayer.height=ch;
+  const vctx=veinLayer.getContext('2d');
+  const vImg=vctx.createImageData(cw,ch);
+  const vd=vImg.data;
+  const mags=new Float32Array(cw*ch);
+  let maxMag=1;
+  for(let y=1;y<ch-1;y++){
+    for(let x=1;x<cw-1;x++){
+      const idx=y*cw+x;
+      const gx=-gray[idx-cw-1]-2*gray[idx-1]-gray[idx+cw-1]+gray[idx-cw+1]+2*gray[idx+1]+gray[idx+cw+1];
+      const gy=-gray[idx-cw-1]-2*gray[idx-cw]-gray[idx-cw+1]+gray[idx+cw-1]+2*gray[idx+cw]+gray[idx+cw+1];
+      const m=Math.hypot(gx,gy);
+      mags[idx]=m;
+      if(m>maxMag)maxMag=m;
+    }
+  }
+  // Adaptive threshold so fine and bold veins both trace crisply
+  const thresh=Math.max(26,maxMag*0.14);
+  for(let i=0;i<cw*ch;i++){
+    const m=mags[i];
+    if(m>thresh){
+      const strength=Math.min(1,(m-thresh)/(maxMag*0.42+1));
+      const p=i*4;
+      // Luminous champagne-gold vein tracing (#e6c785)
+      vd[p]=232;
+      vd[p+1]=198;
+      vd[p+2]=128;
+      vd[p+3]=Math.round(65+strength*185);
+    }
+  }
+  vctx.putImageData(vImg,0,0);
+
+  let rafId=0,stopped=false;
+  const startTs=performance.now();
+  const cycleMs=1700;
+  const draw=(now)=>{
+    if(stopped)return;
+    const elapsed=(now-startTs)%(cycleMs*2);
+    const prog=elapsed<=cycleMs?(elapsed/cycleMs):(2-elapsed/cycleMs);
+    const beamY=prog*ch;
+    ctx.clearRect(0,0,cw,ch);
+
+    // Subtle dark architectural scan wash above beam + glowing traced real veins
+    const revealH=Math.max(0,Math.min(ch,beamY));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0,0,cw,revealH);
+    ctx.clip();
+    ctx.fillStyle='rgba(8,8,7,0.22)';
+    ctx.fillRect(0,0,cw,revealH);
+    ctx.drawImage(veinLayer,0,0);
+    ctx.restore();
+
+    // Extra bright vein highlight band right behind the laser beam
+    const bandTop=Math.max(0,beamY-28);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0,bandTop,cw,Math.min(ch-bandTop,34));
+    ctx.clip();
+    ctx.globalAlpha=0.95;
+    ctx.drawImage(veinLayer,0,0);
+    ctx.restore();
+
+    // Crisp gold laser sweep line
+    const grad=ctx.createLinearGradient(0,Math.max(0,beamY-22),0,beamY+4);
+    grad.addColorStop(0,'rgba(212,182,122,0)');
+    grad.addColorStop(0.85,'rgba(212,182,122,0.34)');
+    grad.addColorStop(1,'rgba(240,214,159,0.95)');
+    ctx.fillStyle=grad;
+    ctx.fillRect(0,Math.max(0,beamY-22),cw,24);
+
+    rafId=requestAnimationFrame(draw);
+  };
+  rafId=requestAnimationFrame(draw);
+  return ()=>{
+    stopped=true;
+    if(rafId)cancelAnimationFrame(rafId);
+    ctx.clearRect(0,0,cw,ch);
+  };
+}
+
+function renderStoneDna(el,s2,swatches){
   if(!el)return;
   const t=s2?.tags;
-  if(!t||!t.base_color){el.hidden=true;el.innerHTML='';return;}
-  const cells=[
-    {k:'Base color',v:fmtTag(t.base_color)},
-    {k:'Vein color',v:fmtTag(t.vein_color)},
-    {k:'Pattern',v:[fmtTag(t.pattern_type),fmtTag(t.vein_direction)].filter(Boolean).join(' · ')},
-    {k:'Gradient',v:[fmtTag(t.color_distribution),fmtTag(t.vein_density)].filter(Boolean).join(' · ')},
-    {k:'Texture',v:[fmtTag(t.translucency),fmtTag(t.contrast_level)].filter(Boolean).join(' · ')}
-  ].filter(c=>c.v);
+  const baseHex=swatches?.baseHex||'';
+  const veinHex=swatches?.veinHex||'';
+  const avgHex=swatches?.avgHex||'';
+  if((!t||!t.base_color)&&!baseHex){el.hidden=true;el.innerHTML='';return;}
+
+  const swatchChips=[
+    baseHex?`<span class="res-dna-sw" title="Base color ${esc(baseHex)}"><i style="background:${esc(baseHex)}"></i><small>Base</small></span>`:'',
+    veinHex?`<span class="res-dna-sw" title="Vein color ${esc(veinHex)}"><i style="background:${esc(veinHex)}"></i><small>Vein</small></span>`:'',
+    avgHex&&avgHex!==baseHex&&avgHex!==veinHex?`<span class="res-dna-sw" title="Overall tone ${esc(avgHex)}"><i style="background:${esc(avgHex)}"></i><small>Tone</small></span>`:''
+  ].filter(Boolean).join('');
+
+  const cells=[];
+  if(swatchChips){
+    cells.push({
+      k:'Extracted palette',
+      v:t?.base_color?fmtTag(t.base_color):(s2?.toneFamily?`${s2.toneFamily} Tone`:'Natural Stone'),
+      extra:`<div class="res-dna-swatches">${swatchChips}</div>`
+    });
+  }
+  if(t?.vein_color){
+    cells.push({
+      k:'Vein color',
+      v:fmtTag(t.vein_color),
+      extra:veinHex?`<span class="res-dna-chip-inline"><i style="background:${esc(veinHex)}"></i>${esc(veinHex.toUpperCase())}</span>`:''
+    });
+  }
+  if(t?.pattern_type){
+    cells.push({
+      k:'Vein pattern',
+      v:fmtTag(t.pattern_type),
+      extra:t.vein_direction?`<span class="res-dna-sub">${esc(fmtTag(t.vein_direction))} flow</span>`:''
+    });
+  }
+  if(t?.color_distribution||t?.vein_density){
+    cells.push({
+      k:'Gradient & density',
+      v:fmtTag(t.color_distribution||t.vein_density),
+      extra:(t.color_distribution&&t.vein_density)?`<span class="res-dna-sub">${esc(fmtTag(t.vein_density))} veining</span>`:''
+    });
+  }
+  if(t?.translucency||t?.contrast_level){
+    cells.push({
+      k:'Surface & contrast',
+      v:fmtTag(t.translucency||t.contrast_level),
+      extra:(t.translucency&&t.contrast_level)?`<span class="res-dna-sub">${esc(fmtTag(t.contrast_level))}</span>`:''
+    });
+  }
   if(!cells.length){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;
-  el.innerHTML=cells.map(c=>`<div class="res-dna-item"><span class="res-dna-k">${esc(c.k)}</span><p class="res-dna-v">${esc(c.v)}</p></div>`).join('');
+  el.innerHTML=`<div class="res-dna-head"><span class="res-dna-eyebrow">Stone Scan Breakdown</span><span class="res-dna-note">Detected from framed surface</span></div><div class="res-dna-grid">${cells.map(c=>`<div class="res-dna-box"><span class="res-dna-k">${esc(c.k)}</span><p class="res-dna-v">${esc(c.v)}</p>${c.extra||''}</div>`).join('')}</div>`;
 }
 
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
@@ -1290,7 +1455,7 @@ export function renderRes(){
     if(meta.tones?.length)parts.push(meta.tones.join(', '));
     tonesEl.textContent=parts.join(' · ')||stoneType;
   }
-  renderStoneDna(dnaEl,s2);
+  renderStoneDna(dnaEl,s2,meta.swatches||null);
 
   const invStatus=s4.inventoryStatus||'not_in_inventory';
   const chatSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
@@ -1481,13 +1646,15 @@ export function initMatcherListeners() {
     S.userCropped=true;
     S.matches=null;
     lens.classList.add('is-scanning');
-    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Scanning veins, color & texture…';}
-    updateCropHint('Deep-scanning framed stone: veins, base color, gradient & texture…');
+    const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'));
+    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Tracing veins, colors & texture…';}
+    updateCropHint('Tracing stone veins, base color, gradient & mineral texture…');
     try{
       const scanPromise=runAutoMatch();
-      // Keep the sleek laser beam visible for at least 900ms so the user clearly sees the framed area being scanned
-      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,900))]);
+      // Keep the real vein-tracing laser visible for at least 1.6s so the user sees the slab veins traced
+      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,1600))]);
     }finally{
+      stopLaser();
       isScanningInReview=false;
       lens.classList.remove('is-scanning');
       if(scanBtn){scanBtn.disabled=false;scanBtn.textContent='Scan stone now →';}
