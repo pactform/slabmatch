@@ -1449,12 +1449,11 @@ export function renderRes(){
     titleEl.textContent=displayStoneTitle;
   }
   if(tonesEl){
-    const parts=[];
-    if(hasDistinctVariety)parts.push(stoneType);
-    if(s2?.toneFamily)parts.push(`${s2.toneFamily} tone`);
-    if(s2?.veiningStyle)parts.push(s2.veiningStyle);
-    if(meta.tones?.length)parts.push(meta.tones.join(', '));
-    tonesEl.textContent=parts.join(' · ')||stoneType;
+    const conciseParts=[];
+    if(hasDistinctVariety)conciseParts.push(stoneType);
+    if(s2?.finish)conciseParts.push(`${s2.finish} finish`);
+    else if(s2?.toneFamily)conciseParts.push(`${s2.toneFamily} tone`);
+    tonesEl.textContent=conciseParts.join(' · ')||stoneType;
   }
   renderStoneDna(dnaEl,s2,meta.swatches||null);
 

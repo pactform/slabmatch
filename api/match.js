@@ -162,16 +162,21 @@ function compareStructuredTags(q, s) {
     contSim * 0.05;
 
   let penalty = 0;
+  // Strong base-color mismatch guardrail (e.g. white/cream marble must not match dark/green/pink slabs)
+  const isLightBase = (c) => c === 'pure_white' || c === 'warm_white_cream' || c === 'light_grey' || c === 'beige_sand';
+  const isDarkOrVividBase = (c) => c === 'charcoal_black' || c === 'emerald_green' || c === 'jade_aqua' || c === 'rose_pink' || c === 'violet_purple' || c === 'brown_bronze';
+  if (isLightBase(q.base_color) && isDarkOrVividBase(s.base_color)) penalty += 0.16;
+  if (isDarkOrVividBase(q.base_color) && isLightBase(s.base_color)) penalty += 0.16;
   // Critical differentiator: white stone with black veins vs white stone with brown/gold veins!
   const qBlackVein = q.vein_color === 'black_charcoal' || q.vein_color === 'cool_grey';
   const sBlackVein = s.vein_color === 'black_charcoal' || s.vein_color === 'cool_grey';
   const qWarmVein = q.vein_color === 'gold_amber' || q.vein_color === 'brown_rust';
   const sWarmVein = s.vein_color === 'gold_amber' || s.vein_color === 'brown_rust';
-  if (qBlackVein && sWarmVein) penalty += 0.16;
-  if (qWarmVein && sBlackVein) penalty += 0.16;
+  if (qBlackVein && sWarmVein) penalty += 0.18;
+  if (qWarmVein && sBlackVein) penalty += 0.18;
   // Linear veins vs chunky brecciated crystal blocks (e.g. Calacatta vs Pandora)
-  if (q.pattern_type === 'linear_veined' && s.pattern_type === 'brecciated_chunky') penalty += 0.10;
-  if (q.pattern_type === 'brecciated_chunky' && s.pattern_type === 'linear_veined') penalty += 0.08;
+  if (q.pattern_type === 'linear_veined' && s.pattern_type === 'brecciated_chunky') penalty += 0.14;
+  if (q.pattern_type === 'brecciated_chunky' && s.pattern_type === 'linear_veined') penalty += 0.10;
   // Opaque stone vs backlit translucent onyx/crystal
   if (q.translucency === 'opaque' && s.translucency === 'translucent_backlit') penalty += 0.06;
 
@@ -857,7 +862,12 @@ Return ONLY valid JSON with this exact schema:
 }
 Rules:
 - box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing ONLY the natural stone surface (exclude cabinets/furniture).
-- stoneType MUST be one of the 5 geological stone types above — NEVER a color description.
+- stoneType MUST be geologically accurate and one of the 5 types above — NEVER a color description:
+  * Calacatta, Arabescato, Carrara, Statuario, Panda White, Fendi White/Pink, Bulgari/Viola, Prada Green / Verde Alpi -> "Natural Marble" (NOT Quartzite!)
+  * Pandora, Patagonia, Taj Mahal, Cristallo -> "Natural Quartzite"
+  * Baida Jadeite, Emerald Jade, Blue Jade, Amazonite -> "Natural Jadeite"
+  * Travertine / Roman Travertine -> "Natural Travertine"
+  * Granite -> "Natural Granite"
 - toneFamily MUST be one of: White, Grey, Warm, Green, Dark (reflecting the stone's TRUE physical color, not warm/cool room lighting).`;
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1376,10 +1386,11 @@ export default async function handler(req, res) {
 
       const prev = bestByCode.get(code);
       if (!prev || combined > prev.combined) {
-        const baseScore = (tagCmp?.sub?.baseSim ?? 0.5) * 0.48 + (labCmp?.sub?.baseProx ?? 0.5) * 0.34 + visualSim * 0.18;
-        const veinColorScore = (tagCmp?.sub?.veinSim ?? 0.5) * 0.52 + (labCmp?.sub?.veinColorProx ?? 0.5) * 0.30 + visualSim * 0.18;
-        const veinPatternScore = (tagCmp?.sub?.patSim ?? 0.5) * 0.48 + (labCmp?.sub?.dirProx ?? 0.5) * 0.30 + visualSim * 0.22;
-        const textureScore = (tagCmp?.sub?.texSim ?? 0.5) * 0.46 + (labCmp?.sub?.texProx ?? 0.5) * 0.32 + visualSim * 0.22;
+        const tagPen = tagCmp ? tagCmp.penalty : 0;
+        const baseScore = (tagCmp?.sub?.baseSim ?? 0.5) * 0.54 + (labCmp?.sub?.baseProx ?? 0.5) * 0.28 + visualSim * 0.18 - tagPen * 0.5;
+        const veinColorScore = (tagCmp?.sub?.veinSim ?? 0.5) * 0.58 + (labCmp?.sub?.veinColorProx ?? 0.5) * 0.24 + visualSim * 0.18 - tagPen * 0.6;
+        const veinPatternScore = (tagCmp?.sub?.patSim ?? 0.5) * 0.46 + (labCmp?.sub?.dirProx ?? 0.5) * 0.22 + (tagCmp?.sub?.baseSim ?? 0.5) * 0.12 + visualSim * 0.20 - tagPen * 0.4;
+        const textureScore = (tagCmp?.sub?.texSim ?? 0.5) * 0.44 + (labCmp?.sub?.texProx ?? 0.5) * 0.22 + (tagCmp?.sub?.baseSim ?? 0.5) * 0.14 + visualSim * 0.20 - tagPen * 0.4;
         bestByCode.set(code, {
           code,
           name: String(slab.n || tax.enName),
@@ -1430,18 +1441,17 @@ export default async function handler(req, res) {
       && (recognizedSubType !== 'travertine' || topVisualMatch.visualSim >= 0.95)
     );
     let recognizedVariety = (visionRes?.data?.recognizedVariety && String(visionRes.data.recognizedVariety).trim()) || '';
-    if (!recognizedVariety) {
-      if (recognizedSubType === 'travertine' && !isConfirmedInCatalogue) {
+    if (isConfirmedInCatalogue && topVisualMatch) {
+      // Exact inventory match confirmed: trust our real catalogued stone variety & geological class over LLM guess
+      recognizedVariety = topVisualMatch.tax.familyName;
+      recognizedStoneType = topVisualMatch.tax.tradeGroup;
+      if (!activeLab && topVisualMatch.visualSim >= 0.90) {
+        recognizedTone = topVisualMatch.effTone;
+      }
+    } else if (!recognizedVariety) {
+      if (recognizedSubType === 'travertine') {
         recognizedVariety = 'Natural Travertine';
         recognizedStoneType = 'Natural Travertine';
-      } else if (isConfirmedInCatalogue) {
-        recognizedVariety = topVisualMatch.tax.familyName;
-        if (!visionRes?.data?.stoneType) {
-          recognizedStoneType = topVisualMatch.tax.tradeGroup;
-        }
-        if (!activeLab && topVisualMatch.visualSim >= 0.88) {
-          recognizedTone = topVisualMatch.effTone;
-        }
       } else {
         recognizedVariety = recognizedStoneType;
       }
