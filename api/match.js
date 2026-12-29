@@ -819,6 +819,16 @@ async function getTextPromptBank(model, dims) {
 /*  Optional Vision LLM Stage 1 + Stage 2 Analyzer (Gemini / OpenAI / Qwen)   */
 /* -------------------------------------------------------------------------- */
 
+function normalizeGeminiBox2d(box) {
+  if (!Array.isArray(box) || box.length !== 4) return null;
+  let [ymin, xmin, ymax, xmax] = box.map((v) => Number(v));
+  if (![ymin, xmin, ymax, xmax].every(Number.isFinite)) return null;
+  const mx = Math.max(ymin, xmin, ymax, xmax);
+  const scale = mx > 100 ? 1000 : (mx > 1.5 ? 100 : 1);
+  ymin /= scale; xmin /= scale; ymax /= scale; xmax /= scale;
+  return clampBox([xmin, ymin, xmax, ymax]);
+}
+
 async function runVisionLocateStone(imageDataUrl) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!geminiKey) return null;
@@ -828,22 +838,22 @@ async function runVisionLocateStone(imageDataUrl) {
   const base64Data = dataMatch[2];
 
   const prompt = `You are a precision spatial vision detector for architectural natural stone slabs.
-Inspect this interior or showroom photo and locate ONLY the primary natural stone surface (marble, quartzite, jadeite, travertine, onyx, granite wall, island, countertop, tabletop, or slab).
+Inspect this photo and detect ONLY the primary natural stone surface (marble, quartzite, jadeite, travertine, onyx, granite wall, island, countertop, tabletop, or slab) plus any non-stone objects overlapping it.
 
-Return ONLY valid JSON:
+Return ONLY valid JSON using Gemini native 0-1000 integer bounding boxes [ymin, xmin, ymax, xmax]:
 {
   "hasStone": true,
   "surfaceLabel": "short label e.g. Grey veined marble TV wall",
-  "stoneBox": [x0, y0, x1, y1],
-  "cleanStoneBox": [x0, y0, x1, y1],
-  "excludeBoxes": [[x0, y0, x1, y1]]
+  "stone_box_2d": [ymin, xmin, ymax, xmax],
+  "clean_stone_box_2d": [ymin, xmin, ymax, xmax],
+  "exclude_boxes_2d": [[ymin, xmin, ymax, xmax]]
 }
 
 CRITICAL RULES:
-- All coordinates are normalized [x0, y0, x1, y1] between 0.0 and 1.0 (x0 < x1, y0 < y1).
-- stoneBox: tightly frames ONLY the main natural stone slab/wall itself. Exclude ceiling, side wood paneling, shelves, curtains, floor, rugs, sofas, chairs, and background walls.
-- excludeBoxes: list EVERY non-stone object overlapping or mounted on/in front of stoneBox — especially TVs, black screens, soundbars, framed art, mirrors, fireplaces, faucets, sinks, lamps, chairs, sofas, tables, vases, people, cabinets. If nothing overlaps the stone, return [].
-- cleanStoneBox: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone inside stoneBox that contains ZERO TV, ZERO soundbar, ZERO furniture, ZERO shelves, ZERO faucet, ZERO ceiling (for example, the pure marble strip above or beside a wall-mounted TV).
+- Every box is [ymin, xmin, ymax, xmax] in integer 0..1000 coordinates (0 = top/left edge, 1000 = bottom/right edge).
+- stone_box_2d: tightly frames ONLY the main natural stone slab/wall itself. Exclude ceiling, side wood paneling, shelves, curtains, floor, rugs, sofas, chairs, and background walls.
+- exclude_boxes_2d: list EVERY non-stone object overlapping or mounted on/in front of stone_box_2d — especially TVs, black screens, soundbars, framed art, mirrors, fireplaces, faucets, sinks, lamps, chairs, sofas, tables, vases, people, cabinets. Return [] if none.
+- clean_stone_box_2d: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone inside stone_box_2d containing ZERO TV, ZERO soundbar, ZERO furniture, ZERO shelves, ZERO faucet, ZERO ceiling (for example, the pure marble strip above or beside a wall-mounted TV).
 - If there is no clear natural stone surface in the photo, set hasStone to false.`;
 
   const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
@@ -871,16 +881,13 @@ CRITICAL RULES:
       const cleaned = String(rawText).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
       const parsed = JSON.parse(cleaned);
       if (parsed && typeof parsed === 'object') {
-        const stoneBox = clampBox(parsed.stoneBox);
-        const cleanStoneBox = Array.isArray(parsed.cleanStoneBox) && parsed.cleanStoneBox.length === 4
-          ? clampBox(parsed.cleanStoneBox)
-          : stoneBox;
-        const excludeBoxes = Array.isArray(parsed.excludeBoxes)
-          ? parsed.excludeBoxes
-              .filter((b) => Array.isArray(b) && b.length === 4)
-              .map((b) => clampBox(b))
-              .slice(0, 10)
-          : [];
+        const stoneBox = normalizeGeminiBox2d(parsed.stone_box_2d) || clampBox(parsed.stoneBox);
+        const cleanStoneBox = normalizeGeminiBox2d(parsed.clean_stone_box_2d) || (Array.isArray(parsed.cleanStoneBox) ? clampBox(parsed.cleanStoneBox) : stoneBox);
+        const rawEx = Array.isArray(parsed.exclude_boxes_2d) ? parsed.exclude_boxes_2d : (Array.isArray(parsed.excludeBoxes) ? parsed.excludeBoxes : []);
+        const excludeBoxes = rawEx
+          .map((b) => (Array.isArray(parsed.exclude_boxes_2d) ? normalizeGeminiBox2d(b) : clampBox(b)))
+          .filter(Boolean)
+          .slice(0, 10);
         return {
           ok: true,
           provider: m,
@@ -1085,10 +1092,17 @@ function clampBox(box) {
   if (!Array.isArray(box) || box.length !== 4) return [0.08, 0.08, 0.92, 0.92];
   let [x0, y0, x1, y1] = box.map((v) => Number(v));
   if (![x0, y0, x1, y1].every(Number.isFinite)) return [0.08, 0.08, 0.92, 0.92];
+  const mx = Math.max(x0, y0, x1, y1);
+  if (mx > 1.5) {
+    const scale = mx > 100 ? 1000 : 100;
+    x0 /= scale; y0 /= scale; x1 /= scale; y1 /= scale;
+  }
+  if (x0 > x1) [x0, x1] = [x1, x0];
+  if (y0 > y1) [y0, y1] = [y1, y0];
   x0 = Math.max(0, Math.min(0.9, x0));
   y0 = Math.max(0, Math.min(0.9, y0));
-  x1 = Math.max(x0 + 0.1, Math.min(1, x1));
-  y1 = Math.max(y0 + 0.1, Math.min(1, y1));
+  x1 = Math.max(x0 + 0.06, Math.min(1, x1));
+  y1 = Math.max(y0 + 0.06, Math.min(1, y1));
   return [Number(x0.toFixed(3)), Number(y0.toFixed(3)), Number(x1.toFixed(3)), Number(y1.toFixed(3))];
 }
 
