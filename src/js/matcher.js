@@ -1005,7 +1005,7 @@ async function runAutoMatch(){
     const apiCandidates=buildApiCandidates(refImg,candList);
     const hasAiClean=!S.userCropped&&Array.isArray(S.cleanStoneBox)&&S.cleanStoneBox.length===4;
     const cleanCropObj=hasAiClean?{x0:S.cleanStoneBox[0],y0:S.cleanStoneBox[1],x1:S.cleanStoneBox[2],y1:S.cleanStoneBox[3]}:(S.userCropped?S.crop:null);
-    const fullQueryUrl=prepareQueryDataUrl(refImg,cleanCropObj,512,0.84);
+    const fullQueryUrl=prepareQueryDataUrl(refImg,cleanCropObj,768,0.88);
     const endpoints=[CLOUD_MATCH_API];
     if(location.hostname==='localhost'||location.hostname==='127.0.0.1'){
       endpoints.push('/api/match');
@@ -1779,6 +1779,7 @@ export function renderRes(){
     if(hasDistinctVariety)metaParts.push(stoneType);
     if(s2?.origin)metaParts.push(s2.origin);
     if(s2?.finish)metaParts.push(`${s2.finish} finish`);
+    if(s2?.alsoKnownAs)metaParts.push(`Also known as ${s2.alsoKnownAs}`);
     tonesEl.hidden=false;
     tonesEl.textContent=metaParts.join(' · ')||stoneType;
   }

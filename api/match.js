@@ -958,8 +958,9 @@ Return ONLY valid JSON with this exact schema:
   "surfaceContext": "Kitchen island countertop",
   "stoneType": "Natural Marble | Natural Quartzite | Natural Onyx | Natural Jadeite | Natural Travertine | Natural Granite | Natural Limestone",
   "stoneSubType": "white-marble | pandora-crystalline | jadeite-emerald | accent-marble | dark-marble | travertine | granite",
-  "recognizedVariety": "EXACT worldwide commercial stone trade name based on veining pattern, color, and mineral structure — e.g. Arabescato Vagli, Arabescato Corchia, Arabescato Altissimo, Calacatta Gold, Calacatta Viola, Calacatta Borghini, Statuario, Bianco Carrara, Volakas, Pietra Grey, Athens Grey, Fior di Bosco, Grigio Carnico, Nero Marquina, Sahara Noir, Portoro, Verde Alpi, Prada Green, Panda White, Fendi White, Taj Mahal, Patagonia, Pandora, White Macaubas, Super White, Cristallo, Blue Roma, Azul Macaubas, Honey Onyx, White Onyx, Green Onyx, Roman Travertine, Silver Travertine, Navona Travertine, Crema Marfil, Botticino, Dark Emperador, Light Emperador, Daino Reale, Rosso Levanto, Baida Jadeite, Blue Jade, Bulgari Purple",
-  "origin": "Typical quarry origin country, e.g. Italy, Brazil, Turkey, Iran, Spain, Greece, China, India, Pakistan, Mexico",
+  "recognizedVariety": "EXACT worldwide commercial stone trade name based on veining pattern, color, and mineral structure — e.g. Blue Roma Quartzite, Calacatta Rosa, Breccia Capraia, Rosa Portugal, Arabescato Vagli, Arabescato Corchia, Arabescato Altissimo, Calacatta Gold, Calacatta Viola, Calacatta Borghini, Statuario, Bianco Carrara, Volakas, Pietra Grey, Athens Grey, Fior di Bosco, Grigio Carnico, Nero Marquina, Sahara Noir, Portoro, Verde Alpi, Prada Green, Panda White, Fendi White, Taj Mahal, Patagonia, Pandora, White Macaubas, Super White, Cristallo, Azul Macaubas, Honey Onyx, White Onyx, Green Onyx, Roman Travertine, Silver Travertine, Navona Travertine, Crema Marfil, Botticino, Dark Emperador, Light Emperador, Daino Reale, Rosso Levanto, Four Seasons, Fusion Wow, Baida Jadeite, Blue Jade, Bulgari Purple",
+  "alsoKnownAs": "1-2 common commercial aliases if applicable, e.g. Roma Blue, Roma Imperiale (or empty string)",
+  "origin": "Typical quarry origin country, e.g. Italy, Brazil, Turkey, Iran, Spain, Greece, Portugal, China, India, Pakistan, Mexico",
   "toneFamily": "White | Grey | Warm | Green | Dark",
   "veiningStyle": "short phrase describing veining pattern and vein color",
   "finish": "Polished | Honed / Matte | Leathered / Textured | Rough / Unfinished",
@@ -1017,25 +1018,32 @@ Rules:
   * Travertine / Roman Travertine / Silver Travertine / Navona -> "Natural Travertine"
   * Granite -> "Natural Granite"
   * Limestone / Jura / Moca Cream -> "Natural Limestone"
-- ALWAYS identify the closest real worldwide commercial trade name in recognizedVariety (e.g. "Arabescato Vagli", "Taj Mahal", "Pietra Grey", "Calacatta Gold", "Pandora") from its veining & mineral structure.
+- ALWAYS identify the closest real worldwide commercial trade name in recognizedVariety from its veining, base hue, and mineral structure. Pay close attention to these commonly confused diagnostic stones:
+  * Pale ice-blue / cool grey-blue quartzite base with bold copper, rust-brown, and golden crackled/lightning veins -> "Blue Roma Quartzite" (origin: Brazil, alsoKnownAs: "Roma Blue, Roma Imperiale"). Do NOT mislabel as Pandora or Patagonia!
+  * Warm blush-pink / salmon-peach brecciated marble with dark charcoal, dark green-black, or burgundy webbed veining -> "Calacatta Rosa" or "Breccia Capraia Pink" (origin: Italy, alsoKnownAs: "Breccia Capraia Pink, Pink Calacatta Viola"). Do NOT mislabel as plain beige marble!
+  * Crisp white marble with deep burgundy/cabernet purple brecciated veining -> "Calacatta Viola" (origin: Italy).
+  * Translucent cream/white quartz crystal chunks with bold black & amber breccia -> "Pandora" or "Patagonia" (origin: Brazil).
+  * Bright white marble with swirling oval/reticulated grey veining -> "Arabescato Vagli" / "Arabescato Corchia" (origin: Italy).
+  * Bright white marble with bold diagonal warm gold & grey ribbons -> "Calacatta Gold" (origin: Italy).
+  * Warm creamy ivory quartzite with soft wispy flowing beige/gold veins -> "Taj Mahal" (origin: Brazil).
 - toneFamily MUST be one of: White, Grey, Warm, Green, Dark (reflecting the stone's TRUE physical color, not warm/cool room lighting).`;
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 14000) : null;
 
   try {
     if (geminiKey) {
-      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
+      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash').trim();
       const extractJson = (raw) => {
         if (!raw) return null;
         const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         return JSON.parse(cleaned);
       };
 
-      const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
+      const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.8-flash', 'gemini-3.1-flash-lite']));
       for (const m of modelsToTry) {
         const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 7500) : null;
+        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 8500) : null;
         try {
           const resp = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
@@ -1780,6 +1788,7 @@ export default async function handler(req, res) {
       stoneCategory: topGeo.category,
       stoneSubType: recognizedSubType,
       recognizedVariety,
+      alsoKnownAs: (visionRes?.data?.alsoKnownAs && String(visionRes.data.alsoKnownAs).trim()) || '',
       origin: (visionRes?.data?.origin && String(visionRes.data.origin).trim()) || '',
       toneFamily: recognizedTone,
       veiningStyle: recognizedVeining,
