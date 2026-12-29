@@ -49,7 +49,7 @@ function loadUniqueAlbums() {
   const byAlbum = new Map();
   for (const s of rows) {
     if (!s || !s.c) continue;
-    const albumCode = String(s.album || s.c).replace(/-\d{2}$/, '');
+    const albumCode = s.album ? String(s.album) : String(s.c).replace(/-\d{2}$/, '');
     if (byAlbum.has(albumCode)) continue;
     const relImg = String(s.img || (Array.isArray(s.imgs) ? s.imgs[0] : '') || '').replace(/^\/+/, '');
     if (!relImg) continue;
@@ -119,12 +119,20 @@ async function main() {
   console.log(`Found ${albums.length} unique slab albums to tag.`);
 
   const tags = {};
-  if (fs.existsSync(PARTIAL_FILE)) {
-    try {
-      const prev = JSON.parse(fs.readFileSync(PARTIAL_FILE, 'utf8'));
-      if (prev && prev.tags) Object.assign(tags, prev.tags);
-      console.log(`Resuming from ${Object.keys(tags).length} cached album tags.`);
-    } catch {}
+  for (const cacheFile of [OUT_FILE, PARTIAL_FILE]) {
+    if (fs.existsSync(cacheFile)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        if (prev && prev.tags) {
+          for (const [k, v] of Object.entries(prev.tags)) {
+            if (k !== 'SM') tags[k] = v;
+          }
+        }
+      } catch {}
+    }
+  }
+  if (Object.keys(tags).length) {
+    console.log(`Resuming from ${Object.keys(tags).length} cached album tags.`);
   }
 
   const todo = albums.filter((a) => !tags[a.albumCode]);
