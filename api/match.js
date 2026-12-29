@@ -819,6 +819,87 @@ async function getTextPromptBank(model, dims) {
 /*  Optional Vision LLM Stage 1 + Stage 2 Analyzer (Gemini / OpenAI / Qwen)   */
 /* -------------------------------------------------------------------------- */
 
+async function runVisionLocateStone(imageDataUrl) {
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!geminiKey) return null;
+  const dataMatch = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i.exec(imageDataUrl);
+  if (!dataMatch) return null;
+  const mimeType = dataMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataMatch[1].toLowerCase();
+  const base64Data = dataMatch[2];
+
+  const prompt = `You are a precision spatial vision detector for architectural natural stone slabs.
+Inspect this interior or showroom photo and locate ONLY the primary natural stone surface (marble, quartzite, jadeite, travertine, onyx, granite wall, island, countertop, tabletop, or slab).
+
+Return ONLY valid JSON:
+{
+  "hasStone": true,
+  "surfaceLabel": "short label e.g. Grey veined marble TV wall",
+  "stoneBox": [x0, y0, x1, y1],
+  "cleanStoneBox": [x0, y0, x1, y1],
+  "excludeBoxes": [[x0, y0, x1, y1]]
+}
+
+CRITICAL RULES:
+- All coordinates are normalized [x0, y0, x1, y1] between 0.0 and 1.0 (x0 < x1, y0 < y1).
+- stoneBox: tightly frames ONLY the main natural stone slab/wall itself. Exclude ceiling, side wood paneling, shelves, curtains, floor, rugs, sofas, chairs, and background walls.
+- excludeBoxes: list EVERY non-stone object overlapping or mounted on/in front of stoneBox — especially TVs, black screens, soundbars, framed art, mirrors, fireplaces, faucets, sinks, lamps, chairs, sofas, tables, vases, people, cabinets. If nothing overlaps the stone, return [].
+- cleanStoneBox: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone inside stoneBox that contains ZERO TV, ZERO soundbar, ZERO furniture, ZERO shelves, ZERO faucet, ZERO ceiling (for example, the pure marble strip above or beside a wall-mounted TV).
+- If there is no clear natural stone surface in the photo, set hasStone to false.`;
+
+  const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
+  const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
+  for (const m of modelsToTry) {
+    const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 5500) : null;
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+          signal: mCtrl ? mCtrl.signal : undefined,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+          }),
+        }
+      );
+      if (!resp.ok) continue;
+      const payload = await resp.json();
+      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) continue;
+      const cleaned = String(rawText).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      const parsed = JSON.parse(cleaned);
+      if (parsed && typeof parsed === 'object') {
+        const stoneBox = clampBox(parsed.stoneBox);
+        const cleanStoneBox = Array.isArray(parsed.cleanStoneBox) && parsed.cleanStoneBox.length === 4
+          ? clampBox(parsed.cleanStoneBox)
+          : stoneBox;
+        const excludeBoxes = Array.isArray(parsed.excludeBoxes)
+          ? parsed.excludeBoxes
+              .filter((b) => Array.isArray(b) && b.length === 4)
+              .map((b) => clampBox(b))
+              .slice(0, 10)
+          : [];
+        return {
+          ok: true,
+          provider: m,
+          hasStone: parsed.hasStone !== false,
+          surfaceLabel: String(parsed.surfaceLabel || 'Natural stone surface').slice(0, 80),
+          stoneBox,
+          cleanStoneBox,
+          excludeBoxes,
+        };
+      }
+    } catch {
+      // try next model
+    } finally {
+      if (mTimer) clearTimeout(mTimer);
+    }
+  }
+  return null;
+}
+
 async function runVisionLLMStage12(imageDataUrl) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const openaiKey = (process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY || process.env.DASHSCOPE_API_KEY || '').trim();
@@ -831,7 +912,7 @@ async function runVisionLLMStage12(imageDataUrl) {
 
   const prompt = `You are a senior natural stone geologist & SlabMatch architectural specialist.
 Follow these two steps carefully before any inventory matching:
-STAGE 1 — Study the image to identify WHERE the primary natural stone surface is (marble, quartzite, crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). Exclude people, wood floors, wooden cabinets, fabric sofas, plants, steel racks, and unrelated background. If there is NO clear foreground natural stone surface visible (e.g., portrait, car, food, wood, fabric, screenshot, plain painted wall, or wide warehouse view with people), set hasStone to false.
+STAGE 1 — Study the image to identify WHERE the primary natural stone surface is (marble, quartzite, crystalline Pandora/Patagonia stone, jadeite, onyx, travertine, granite, limestone). STRICTLY exclude TVs, black screens, soundbars, mirrors, people, wood floors, wooden wall panels, shelves, cabinets, fabric sofas, chairs, plants, steel racks, and unrelated background. If a TV or furniture sits in front of the stone wall, IGNORE that TV/furniture completely — NEVER treat black TV screens or chair/wood colors as stone base or vein colors. If there is NO clear foreground natural stone surface visible (e.g., portrait, car, food, wood, fabric, screenshot, plain painted wall, or wide warehouse view with people), set hasStone to false.
 STAGE 2 — Analyze ONLY that isolated natural stone surface. Mentally compensate for warm yellow indoor bulbs (2700K) or cool blue shadows (7000K) so you identify the TRUE physical base color and vein color of the stone. Recognize its geological stone type (NEVER a color description), real trade variety if recognizable, true color tone family, veining pattern AND vein color, and finish.
 
 Return ONLY valid JSON with this exact schema:
@@ -1227,6 +1308,16 @@ export default async function handler(req, res) {
 
   const primaryImageUrl = body && typeof body.imageDataUrl === 'string' ? body.imageDataUrl.trim() : '';
   const userCropped = Boolean(body && body.userCropped);
+
+  // Fast Stage-0 spatial stone locator + obstacle exclusion (TVs, furniture, wood panels)
+  if (body && body.mode === 'locate') {
+    if (!DATA_URL_RE.test(primaryImageUrl)) {
+      return res.status(200).json({ ok: false, reason: 'invalid_image' });
+    }
+    const loc = await runVisionLocateStone(primaryImageUrl);
+    return res.status(200).json(loc || { ok: false, reason: 'locate_unavailable' });
+  }
+
   const rawCandidates = Array.isArray(body?.candidates) ? body.candidates : [];
 
   const candidates = [];

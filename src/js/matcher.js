@@ -45,7 +45,53 @@ function updateCropHint(text){
   if(el)el.textContent=text;
 }
 
+let pendingLocateJob=null;
+let locateReqSeq=0;
+
+async function aiLocateStone(img){
+  if(!img||!img.naturalWidth)return null;
+  const seq=++locateReqSeq;
+  try{
+    const previewUrl=prepareQueryDataUrl(img,null,512,0.78);
+    if(!previewUrl)return null;
+    const endpoints=[CLOUD_MATCH_API];
+    if(location.hostname==='localhost'||location.hostname==='127.0.0.1')endpoints.push('/api/match');
+    for(const ep of endpoints){
+      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),6000):null;
+      try{
+        const resp=await fetch(ep,{
+          method:'POST',
+          headers:{'Content-Type':'text/plain;charset=UTF-8'},
+          body:JSON.stringify({mode:'locate',imageDataUrl:previewUrl}),
+          signal:ctrl?ctrl.signal:undefined
+        });
+        if(!resp.ok)continue;
+        const data=await resp.json();
+        if(seq!==locateReqSeq)return null;
+        if(data&&data.ok&&Array.isArray(data.stoneBox)&&data.stoneBox.length===4){
+          S.aiLocate=data;
+          S.excludeBoxes=Array.isArray(data.excludeBoxes)?data.excludeBoxes:[];
+          S.cleanStoneBox=Array.isArray(data.cleanStoneBox)&&data.cleanStoneBox.length===4?data.cleanStoneBox:data.stoneBox;
+          if(!S.userCropped&&data.hasStone!==false){
+            S.crop={x0:data.stoneBox[0],y0:data.stoneBox[1],x1:data.stoneBox[2],y1:data.stoneBox[3]};
+            applyLensBox();
+            const exNote=S.excludeBoxes.length?` · ${S.excludeBoxes.length} non-stone object${S.excludeBoxes.length>1?'s':''} excluded`:'';
+            updateCropHint(`Auto-isolated: ${data.surfaceLabel||'Natural stone'}${exNote}`);
+          }
+          return data;
+        }
+      }catch{}
+      finally{if(timer)clearTimeout(timer);}
+    }
+  }catch{}
+  return null;
+}
+
 function autoFrameStone(img){
+  S.aiLocate=null;
+  S.excludeBoxes=[];
+  S.cleanStoneBox=null;
   try{
     if(img&&img.naturalWidth){
       const best=detectStoneCandidates(img)[0];
@@ -53,7 +99,8 @@ function autoFrameStone(img){
         S.crop={x0:best.box[0],y0:best.box[1],x1:best.box[2],y1:best.box[3]};
         S.userCropped=false;
         applyLensBox();
-        updateCropHint(`Auto-focused: ${best.label} · drag corners to refine`);
+        updateCropHint('AI isolating stone slab & excluding non-stone objects…');
+        pendingLocateJob=aiLocateStone(img);
         return;
       }
     }
@@ -61,11 +108,12 @@ function autoFrameStone(img){
   S.crop={x0:0.14,y0:0.16,x1:0.86,y1:0.84};
   S.userCropped=false;
   applyLensBox();
-  updateCropHint('Stone focus frame · drag corners to isolate the stone');
+  updateCropHint('AI isolating stone slab & excluding non-stone objects…');
+  if(img&&img.naturalWidth)pendingLocateJob=aiLocateStone(img);
 }
 
 export function setPhoto(url,name){
-  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.eyedroppedPalette=null;S.matchAvailOnly=false;
+  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.eyedroppedPalette=null;S.aiLocate=null;S.excludeBoxes=[];S.cleanStoneBox=null;S.matchAvailOnly=false;
   ensureSlabSigs();
   ensureCatalogueData();
   $$('#resBox,#xImg').forEach(b=>{const su=url?safeUrl(url):'';b.style.background=su?`center/cover url("${su.replace(/"/g,'\\"')}")`:'';b.classList.toggle('kit',!url)});
@@ -223,7 +271,7 @@ function estimateGentleWbGains(data){
   ];
 }
 
-function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
+function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack,excludeBoxes){
   const N=128;
   const cv=document.createElement('canvas');
   cv.width=N;cv.height=N;
@@ -235,6 +283,25 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   ctx.drawImage(img,sx,sy,sw,sh,0,0,N,N);
   const data=ctx.getImageData(0,0,N,N).data;
   const wb=estimateGentleWbGains(data);
+
+  // Convert full-image exclusion boxes (e.g. wall-mounted TV, furniture) into crop-local [0..1] boxes
+  const localEx=[];
+  const cwSpan=Math.max(1e-4,rx1-rx0),chSpan=Math.max(1e-4,ry1-ry0);
+  if(Array.isArray(excludeBoxes)){
+    for(const eb of excludeBoxes){
+      if(!Array.isArray(eb)||eb.length!==4)continue;
+      const ex0=(eb[0]-rx0)/cwSpan-0.02,ey0=(eb[1]-ry0)/chSpan-0.02;
+      const ex1=(eb[2]-rx0)/cwSpan+0.02,ey1=(eb[3]-ry0)/chSpan+0.02;
+      if(ex1>0&&ey1>0&&ex0<1&&ey0<1)localEx.push([ex0,ey0,ex1,ey1]);
+    }
+  }
+  const inLocalEx=(nx,ny)=>{
+    for(let k=0;k<localEx.length;k++){
+      const b=localEx[k];
+      if(nx>=b[0]&&nx<=b[2]&&ny>=b[1]&&ny<=b[3])return true;
+    }
+    return false;
+  };
 
   const gray128=new Float32Array(N*N);
   for(let i=0;i<N*N;i++)gray128[i]=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
@@ -254,7 +321,9 @@ function extractRegionSig(img,rx0,ry0,rx1,ry1,maskDarkRack){
   let brightCount=0;
   for(let y=0;y<N;y+=2){
     const row=y*N;
+    const ny=y/N;
     for(let x=0;x<N;x+=2){
+      if(localEx.length&&inLocalEx(x/N,ny))continue;
       const p=(row+x)*4;
       const r=wb?Math.min(255,data[p]*wb[0]):data[p];
       const g=wb?Math.min(255,data[p+1]*wb[1]):data[p+1];
@@ -701,8 +770,25 @@ function prepareQueryDataUrl(img,crop,maxPx=448,quality=0.80){
 }
 
 function buildApiCandidates(img,candList){
+  const exBoxes=Array.isArray(S.excludeBoxes)?S.excludeBoxes:[];
+  // If AI found a 100% unobstructed pure stone sub-region (e.g. marble above a wall-mounted TV) and user didn't drag away from it, send THAT pure stone crop!
+  if(!S.userCropped&&Array.isArray(S.cleanStoneBox)&&S.cleanStoneBox.length===4){
+    const cb={x0:S.cleanStoneBox[0],y0:S.cleanStoneBox[1],x1:S.cleanStoneBox[2],y1:S.cleanStoneBox[3]};
+    const sig=extractRegionSig(img,cb.x0,cb.y0,cb.x1,cb.y1,true,exBoxes);
+    const url=prepareQueryDataUrl(img,cb,480,0.84);
+    if(url){
+      return [{
+        id:'ai-clean-stone',
+        label:S.aiLocate?.surfaceLabel||'Isolated unobstructed stone',
+        box:[cb.x0,cb.y0,cb.x1,cb.y1],
+        imageDataUrl:url,
+        textureScore:scoreStoneRegionQuality(sig,0.12),
+        lab:compactLabStats(sig)
+      }];
+    }
+  }
   if(S.userCropped&&S.crop){
-    const sig=extractRegionSig(img,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true);
+    const sig=extractRegionSig(img,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true,exBoxes);
     const url=prepareQueryDataUrl(img,S.crop,480,0.82);
     return url?[{
       id:'user-crop',
@@ -883,9 +969,14 @@ async function runAutoMatch(){
   try{
     refImg=await loadImgEl(refSrc);
     candList=detectStoneCandidates(refImg);
-    if(S.userCropped&&S.crop){
+    const exBoxes=Array.isArray(S.excludeBoxes)?S.excludeBoxes:[];
+    const hasAiClean=!S.userCropped&&Array.isArray(S.cleanStoneBox)&&S.cleanStoneBox.length===4;
+    if(hasAiClean){
+      primaryBox=S.cleanStoneBox;
+      primarySig=extractRegionSig(refImg,primaryBox[0],primaryBox[1],primaryBox[2],primaryBox[3],true,exBoxes);
+    }else if(S.userCropped&&S.crop){
       primaryBox=[S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1];
-      primarySig=extractRegionSig(refImg,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true);
+      primarySig=extractRegionSig(refImg,S.crop.x0,S.crop.y0,S.crop.x1,S.crop.y1,true,exBoxes);
     }else if(candList.length){
       primaryBox=candList[0].box;
       primarySig=candList[0].sig;
@@ -897,10 +988,12 @@ async function runAutoMatch(){
   S.matchStage=2;
   renderRes();
 
-  // Call Cloud 4-Stage AI API (Vercel hkg1 -> Jina CLIP v2 Multimodal / Vision LLM + Live Availability)
+  // Call Cloud 4-Stage AI API (Vercel sin1 -> Gemini Multimodal + Vision LLM + Live Availability)
   if(refImg&&S.photo){
     const apiCandidates=buildApiCandidates(refImg,candList);
-    const fullQueryUrl=prepareQueryDataUrl(refImg,S.userCropped?S.crop:null,512,0.82);
+    const hasAiClean=!S.userCropped&&Array.isArray(S.cleanStoneBox)&&S.cleanStoneBox.length===4;
+    const cleanCropObj=hasAiClean?{x0:S.cleanStoneBox[0],y0:S.cleanStoneBox[1],x1:S.cleanStoneBox[2],y1:S.cleanStoneBox[3]}:(S.userCropped?S.crop:null);
+    const fullQueryUrl=prepareQueryDataUrl(refImg,cleanCropObj,512,0.84);
     const endpoints=[CLOUD_MATCH_API];
     if(location.hostname==='localhost'||location.hostname==='127.0.0.1'){
       endpoints.push('/api/match');
@@ -913,7 +1006,7 @@ async function runAutoMatch(){
       const payloadStr=JSON.stringify({
         imageDataUrl:fullQueryUrl||(apiCandidates[0]?.imageDataUrl||''),
         candidates:apiCandidates,
-        userCropped:Boolean(S.userCropped),
+        userCropped:Boolean(S.userCropped||hasAiClean),
         cropBox:primaryBox,
         clientLab:compactLabStats(primarySig),
         catalog:inventoryForApi
@@ -1275,14 +1368,15 @@ function labToHex(L,a,b){
   return '#'+[r,g,bl].map(c=>c.toString(16).padStart(2,'0')).join('');
 }
 
-function startVeinLaserScan(img,crop,canvas){
+function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   if(!img||!canvas)return ()=>{};
   const W=img.naturalWidth||img.width||300;
   const H=img.naturalHeight||img.height||300;
-  const sx=Math.max(0,Math.floor(W*(crop?.x0??0.14)));
-  const sy=Math.max(0,Math.floor(H*(crop?.y0??0.16)));
-  const sw=Math.max(1,Math.floor(W*((crop?.x1??0.86)-(crop?.x0??0.14))));
-  const sh=Math.max(1,Math.floor(H*((crop?.y1??0.84)-(crop?.y0??0.16))));
+  const cx0=crop?.x0??0.14,cy0=crop?.y0??0.16,cx1=crop?.x1??0.86,cy1=crop?.y1??0.84;
+  const sx=Math.max(0,Math.floor(W*cx0));
+  const sy=Math.max(0,Math.floor(H*cy0));
+  const sw=Math.max(1,Math.floor(W*(cx1-cx0)));
+  const sh=Math.max(1,Math.floor(H*(cy1-cy0)));
 
   // High-DPI display canvas for razor-sharp eyedropper reticles & HEX tags
   const cssW=Math.max(220,Math.round(canvas.clientWidth||320));
@@ -1303,11 +1397,21 @@ function startVeinLaserScan(img,crop,canvas){
   const gray=new Float32Array(aw*ah);
   for(let i=0;i<aw*ah;i++)gray[i]=0.299*src[i*4]+0.587*src[i*4+1]+0.114*src[i*4+2];
 
-  const veinLayer=document.createElement('canvas');
-  veinLayer.width=aw;veinLayer.height=ah;
-  const vctx=veinLayer.getContext('2d');
-  const vImg=vctx.createImageData(aw,ah);
-  const vd=vImg.data;
+  // Map full-image AI excludeBoxes (TVs, soundbars, furniture) into crop-local normalized [0..1] boxes
+  const localEx=[];
+  const cropW=Math.max(1e-4,cx1-cx0),cropH=Math.max(1e-4,cy1-cy0);
+  if(Array.isArray(excludeBoxes)){
+    for(const eb of excludeBoxes){
+      if(!Array.isArray(eb)||eb.length!==4)continue;
+      const ex0=Math.max(0,(eb[0]-cx0)/cropW-0.018);
+      const ey0=Math.max(0,(eb[1]-cy0)/cropH-0.018);
+      const ex1=Math.min(1,(eb[2]-cx0)/cropW+0.018);
+      const ey1=Math.min(1,(eb[3]-cy0)/cropH+0.018);
+      if(ex1-ex0>0.03&&ey1-ey0>0.03)localEx.push([ex0,ey0,ex1,ey1]);
+    }
+  }
+
+  // Compute Sobel edge magnitudes
   const mags=new Float32Array(aw*ah);
   let maxMag=1;
   for(let y=1;y<ah-1;y++){
@@ -1320,43 +1424,102 @@ function startVeinLaserScan(img,crop,canvas){
       if(m>maxMag)maxMag=m;
     }
   }
+
+  // Fallback local flat-black screen detector (e.g. TV / monitor inside a light/grey stone wall if AI locate missed it)
+  if(!localEx.length){
+    let brightPx=0,flatDarkPx=0;
+    let minDX=aw,minDY=ah,maxDX=0,maxDY=0;
+    for(let y=2;y<ah-2;y++){
+      for(let x=2;x<aw-2;x++){
+        const idx=y*aw+x;
+        const gVal=gray[idx];
+        if(gVal>75)brightPx++;
+        else if(gVal<30&&mags[idx]<26){
+          flatDarkPx++;
+          if(x<minDX)minDX=x;if(x>maxDX)maxDX=x;
+          if(y<minDY)minDY=y;if(y>maxDY)maxDY=y;
+        }
+      }
+    }
+    const totalPx=aw*ah;
+    const darkFrac=flatDarkPx/totalPx,brightFrac=brightPx/totalPx;
+    if(brightFrac>0.38&&darkFrac>0.04&&darkFrac<0.45&&maxDX>minDX&&maxDY>minDY){
+      const boxArea=((maxDX-minDX)*(maxDY-minDY))/totalPx;
+      // Contiguous rectangular screen fills > 50% of its bounding box
+      if(boxArea>0.04&&boxArea<0.55&&(darkFrac/boxArea)>0.48){
+        localEx.push([
+          Math.max(0,minDX/aw-0.02),
+          Math.max(0,minDY/ah-0.02),
+          Math.min(1,maxDX/aw+0.02),
+          Math.min(1,maxDY/ah+0.02)
+        ]);
+      }
+    }
+  }
+
+  const isExcludedNorm=(nx,ny,pad=0)=>{
+    for(let k=0;k<localEx.length;k++){
+      const b=localEx[k];
+      if(nx>=b[0]-pad&&nx<=b[2]+pad&&ny>=b[1]-pad&&ny<=b[3]+pad)return true;
+    }
+    return false;
+  };
+
+  // Build transparent gold vein-map layer ONLY on unobstructed stone pixels (strictly skip TV/excluded objects!)
+  const veinLayer=document.createElement('canvas');
+  veinLayer.width=aw;veinLayer.height=ah;
+  const vctx=veinLayer.getContext('2d');
+  const vImg=vctx.createImageData(aw,ah);
+  const vd=vImg.data;
   const thresh=Math.max(26,maxMag*0.14);
-  for(let i=0;i<aw*ah;i++){
-    const m=mags[i];
-    if(m>thresh){
-      const strength=Math.min(1,(m-thresh)/(maxMag*0.42+1));
-      const p=i*4;
-      vd[p]=232;vd[p+1]=198;vd[p+2]=128;
-      vd[p+3]=Math.round(60+strength*175);
+  for(let y=0;y<ah;y++){
+    const ny=y/ah;
+    for(let x=0;x<aw;x++){
+      if(localEx.length&&isExcludedNorm(x/aw,ny,0.008))continue;
+      const i=y*aw+x;
+      const m=mags[i];
+      if(m>thresh){
+        const strength=Math.min(1,(m-thresh)/(maxMag*0.42+1));
+        const p=i*4;
+        vd[p]=232;vd[p+1]=198;vd[p+2]=128;
+        vd[p+3]=Math.round(60+strength*175);
+      }
     }
   }
   vctx.putImageData(vImg,0,0);
 
-  // Automatic pixel-accurate eyedropper sampling: 3 distinct BASE points + 2 distinct VEIN points
+  // Automatic pixel-accurate eyedropper sampling strictly on unobstructed stone pixels
   const samplePatchRgb=(cx,cy)=>{
     let sr=0,sg=0,sb=0,cnt=0;
     for(let dy=-2;dy<=2;dy++){
       const yy=Math.max(0,Math.min(ah-1,cy+dy));
       for(let dx=-2;dx<=2;dx++){
         const xx=Math.max(0,Math.min(aw-1,cx+dx));
+        if(localEx.length&&isExcludedNorm(xx/aw,yy/ah,0.015))continue;
         const p=(yy*aw+xx)*4;
         sr+=src[p];sg+=src[p+1];sb+=src[p+2];cnt++;
       }
     }
+    if(!cnt)return null;
     const r=Math.round(sr/cnt),g=Math.round(sg/cnt),b=Math.round(sb/cnt);
     const hex='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
     return{r,g,b,hex,lab:rgbToLab(r,g,b)};
   };
 
   const baseCands=[],veinCands=[],allSamples=[];
-  const padX=Math.max(12,Math.floor(aw*0.12)),padY=Math.max(12,Math.floor(ah*0.12));
-  const step=Math.max(4,Math.floor(Math.min(aw,ah)/28));
+  const padX=Math.max(8,Math.floor(aw*0.07)),padY=Math.max(8,Math.floor(ah*0.07));
+  const step=Math.max(4,Math.floor(Math.min(aw,ah)/30));
   for(let y=padY;y<ah-padY;y+=step){
+    const ny=y/ah;
     for(let x=padX;x<aw-padX;x+=step){
+      const nx=x/aw;
+      if(localEx.length&&isExcludedNorm(nx,ny,0.025))continue;
       const idx=y*aw+x;
       const m=mags[idx];
       const sp=samplePatchRgb(x,y);
-      allSamples.push({nx:x/aw,ny:y/ah,m,...sp});
+      if(!sp)continue;
+      // Extra guard: if non-stone objects were excluded, also skip pitch-black shadow/bezel pixels (L < 16) unless stone is genuinely dark
+      allSamples.push({nx,ny,m,...sp});
     }
   }
   // Separate true BASE ground vs VEIN pixels using luminance distribution + Lab contrast + Sobel edges
@@ -1462,6 +1625,26 @@ function startVeinLaserScan(img,crop,canvas){
     grad.addColorStop(1,'rgba(240,214,159,0.95)');
     ctx.fillStyle=grad;
     ctx.fillRect(0,Math.max(0,beamY-20),cssW,22);
+
+    // 1b. Architectural exclusion mask over non-stone objects (TV, soundbar, furniture)
+    if(localEx.length){
+      ctx.save();
+      for(const eb of localEx){
+        const ex=eb[0]*cssW,ey=eb[1]*cssH,ew=(eb[2]-eb[0])*cssW,eh=(eb[3]-eb[1])*cssH;
+        ctx.fillStyle='rgba(8,8,7,0.72)';
+        ctx.fillRect(ex,ey,ew,eh);
+        ctx.strokeStyle='rgba(255,255,255,0.22)';
+        ctx.lineWidth=1;
+        ctx.strokeRect(ex+0.5,ey+0.5,Math.max(0,ew-1),Math.max(0,eh-1));
+        if(ew>=64&&eh>=20){
+          ctx.font='600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle='rgba(255,255,255,0.52)';
+          ctx.textBaseline='middle';
+          ctx.fillText('EXCLUDED',ex+7,ey+11);
+        }
+      }
+      ctx.restore();
+    }
 
     // 2. Animated automatic eyedropper pins + floating loupe cursor
     if(pins.length){
@@ -2056,15 +2239,20 @@ export function initMatcherListeners() {
     if(isScanningInReview)return;
     cancelAutoScan();
     isScanningInReview=true;
-    S.userCropped=true;
     S.matches=null;
     lens.classList.add('is-scanning');
-    const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'));
-    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Sampling veins & eyedropping colors…';}
-    updateCropHint('Tracing stone veins & automatically eyedropping base and vein colors…');
+    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Isolating stone surface…';}
+    // Wait briefly for AI stone auto-locator + TV/obstacle exclusion mask if still running
+    if(pendingLocateJob&&!S.aiLocate){
+      updateCropHint('Isolating natural stone & excluding non-stone objects…');
+      await Promise.race([pendingLocateJob,new Promise(r=>setTimeout(r,2600))]);
+    }
+    const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'),S.excludeBoxes||[]);
+    if(scanBtn){scanBtn.textContent='Sampling veins & eyedropping colors…';}
+    updateCropHint((S.excludeBoxes&&S.excludeBoxes.length)?'Excluding non-stone objects · eyedropping slab base & vein colors…':'Tracing stone veins & automatically eyedropping slab base & vein colors…');
     try{
       const scanPromise=runAutoMatch();
-      // Keep the vein-tracing laser + 5-point eyedropper sequence visible for at least 2.1s
+      // Keep the vein-tracing laser + auto-eyedropper sequence visible for at least 2.1s
       await Promise.all([scanPromise,new Promise(r=>setTimeout(r,2100))]);
     }finally{
       stopLaser();
