@@ -1888,26 +1888,30 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
 .rev-timer-cancel{background:transparent;border:0;padding:0;color:var(--mu);font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer;min-height:auto}
 .rev-timer-cancel:hover{color:#fff}
 
-/* Architectural Stone Scan Breakdown — sharp 90deg hairline spec boxes + real color swatches */
-#results .res-dna{display:grid;gap:12px;margin:0 0 28px}
+/* Editorial 2-Column Material Dossier — zero 10-box clutter, tactile palette strip + hairline specs */
+#results .res-dna{display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.45fr);gap:24px 48px;align-items:start;padding:24px 0 28px;margin:0 0 28px;border-bottom:1px solid rgba(255,255,255,.1)}
 #results .res-dna[hidden]{display:none}
-#results .res-dna-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#results .res-dossier-left{display:grid;gap:16px;min-width:0}
 #results .res-dna-eyebrow{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-#results .res-dna-note{font-size:11.5px;color:#78746c}
-#results .res-dna-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.12);border-left:1px solid rgba(255,255,255,.12);background:#0a0a09}
-#results .res-dna-box{display:grid;gap:6px;align-content:start;padding:14px 16px;border-right:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);min-width:0}
-#results .res-dna-k{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#7a766e;line-height:1.2}
-#results .res-dna-v{margin:0;font-size:13px;font-weight:500;color:#f4f2ee;line-height:1.3}
-#results .res-dna-sub{font-size:11.5px;color:#8e8a82;line-height:1.35}
-#results .res-dna-swatches{display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap}
-#results .res-dna-sw{display:inline-flex;align-items:center;gap:5px}
-#results .res-dna-sw i{display:block;width:16px;height:16px;border:1px solid rgba(255,255,255,.22);flex:none}
-#results .res-dna-sw small{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#8e8a82}
-#results .res-dna-chip-inline{display:inline-flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;font-variant-numeric:tabular-nums;color:#8e8a82}
-#results .res-dna-chip-inline i{display:block;width:12px;height:12px;border:1px solid rgba(255,255,255,.22);flex:none}
-#results .res-dna-foot{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:12px 16px;border:1px solid rgba(255,255,255,.12);border-top:0;background:#070706}
-#results .res-dna-foot span{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);flex:none}
-#results .res-dna-foot p{margin:0;font-size:12.5px;color:#b8b3a8;line-height:1.45;flex:1 1 280px}
+#results .res-pal-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#results .res-pal-bar{display:grid;gap:7px;min-width:0}
+#results .res-pal-chip{display:block;width:100%;height:44px;border:1px solid rgba(255,255,255,.16)}
+#results .res-pal-meta{display:grid;gap:1px}
+#results .res-pal-meta b{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d6d2c9}
+#results .res-pal-meta small{font-size:10.5px;font-variant-numeric:tabular-nums;color:#78746c}
+#results .res-dossier-note{margin:0;font-size:12.5px;color:#9d9990;line-height:1.6}
+#results .res-spec-list{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;min-width:0}
+#results .res-spec-row{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);min-width:0}
+#results .res-spec-row dt{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#76726a}
+#results .res-spec-row dd{margin:0;font-size:13px;font-weight:400;color:#f3f0ea;line-height:1.35}
+
+/* Instant Multi-Mode Match Tabs (Best Overall / By Base Color / By Vein Color / By Vein Pattern / By Texture) */
+#results .res-mode-bar{display:flex;align-items:center;gap:24px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-4px 0 22px;border-bottom:1px solid rgba(255,255,255,.1)}
+#results .res-mode-bar::-webkit-scrollbar{display:none}
+#results .res-mode-bar[hidden]{display:none}
+#results .res-mode-tab{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;padding:0 0 11px;margin-bottom:-1px;color:#7e7a72;font:inherit;font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;cursor:pointer;min-height:auto;transition:color .16s ease,border-color .16s ease}
+#results .res-mode-tab:hover{color:#e6e2da}
+#results .res-mode-tab.is-on{color:#fff;border-bottom-color:var(--gold)}
 
 /* Architectural 2-Column Inventory Status & Sourcing Band — hairline inputs, balanced editorial grid */
 #results .res-inv-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px 56px;align-items:end;padding:6px 0 32px;margin:0 0 36px;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:transparent}
@@ -2007,11 +2011,11 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){max-width:none;padding-l
  #results .res-pipe-label{font-size:9.5px}
  #results .res-pipe-main{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
- #results .res-dna{margin-bottom:20px}
- #results .res-dna-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- #results .res-dna-box{padding:12px}
- #results .res-dna-v{font-size:12px}
- #results .res-dna-foot{padding:10px 12px;gap:6px}
+ #results .res-dna{grid-template-columns:1fr;gap:20px;padding:18px 0 22px;margin-bottom:20px}
+ #results .res-pal-chip{height:36px}
+ #results .res-spec-list{grid-template-columns:1fr;gap:0}
+ #results .res-spec-row{padding:8px 0}
+ #results .res-mode-bar{gap:18px;margin-bottom:18px}
  #results .res-inv-notice{grid-template-columns:1fr;padding:4px 0 24px;margin-bottom:26px;gap:20px}
  #results .res-inv-title{font-size:20px}
  #results .res-inv-sub{font-size:12.5px}

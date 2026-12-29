@@ -175,7 +175,16 @@ function compareStructuredTags(q, s) {
   // Opaque stone vs backlit translucent onyx/crystal
   if (q.translucency === 'opaque' && s.translucency === 'translucent_backlit') penalty += 0.06;
 
-  return { score, penalty };
+  return {
+    score,
+    penalty,
+    sub: {
+      baseSim,
+      veinSim,
+      patSim: patSim * 0.55 + dirSim * 0.25 + densSim * 0.20,
+      texSim: transSim * 0.35 + distSim * 0.35 + contSim * 0.30,
+    },
+  };
 }
 
 async function fetchLiveAvailabilityMap() {
@@ -438,6 +447,10 @@ function compareLabSigs(q, s) {
   const oriProx = oriSim4(q.ori4, s.ori4);
 
   let score;
+  let subBase = colorProx;
+  let subVeinColor = colorProx;
+  let subDir = veinProx * 0.5 + strongProx * 0.5;
+  let subTex = lSpreadProx;
   if (hasV2Base && hasV2Vein && oriProx !== null) {
     const dBase = Math.hypot(
       (Number(q.baseL) - Number(s.baseL)) * 0.85,
@@ -452,7 +465,7 @@ function compareLabSigs(q, s) {
     );
     const veinColorProx = Math.exp(-dVein / 26);
     const densityProx = veinProx * 0.5 + strongProx * 0.5;
-    const anisoProx = (Number.isFinite(Number(q.aniso)) && Number.isFinite(Number(s.aniso)))
+    const anisoProx = (Number.isFinite(Number(q.aniso)) && Number(s.aniso) !== undefined && Number.isFinite(Number(s.aniso)))
       ? Math.max(0, 1 - Math.abs(Number(q.aniso) - Number(s.aniso)) / 0.65)
       : 0.75;
     const dirProx = oriProx * 0.6 + anisoProx * 0.4;
@@ -464,6 +477,11 @@ function compareLabSigs(q, s) {
       : 0.75;
     const texProx = fineProx * 0.55 + unifProx * 0.45;
     const histPart = histInter !== null ? histInter : ratioProx;
+
+    subBase = baseProx * 0.75 + histPart * 0.25;
+    subVeinColor = veinColorProx;
+    subDir = dirProx * 0.55 + densityProx * 0.45;
+    subTex = texProx * 0.65 + lSpreadProx * 0.35;
 
     score =
       baseProx * 0.24 +
@@ -515,7 +533,13 @@ function compareLabSigs(q, s) {
     if (qAniso >= 0.18 && sAniso < 0.08 && sDark >= 0.18) penalty += 0.08;
   }
 
-  return { score, penalty, dE, histInter };
+  return {
+    score,
+    penalty,
+    dE,
+    histInter,
+    sub: { baseProx: subBase, veinColorProx: subVeinColor, dirProx: subDir, texProx: subTex },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1352,12 +1376,20 @@ export default async function handler(req, res) {
 
       const prev = bestByCode.get(code);
       if (!prev || combined > prev.combined) {
+        const baseScore = (tagCmp?.sub?.baseSim ?? 0.5) * 0.48 + (labCmp?.sub?.baseProx ?? 0.5) * 0.34 + visualSim * 0.18;
+        const veinColorScore = (tagCmp?.sub?.veinSim ?? 0.5) * 0.52 + (labCmp?.sub?.veinColorProx ?? 0.5) * 0.30 + visualSim * 0.18;
+        const veinPatternScore = (tagCmp?.sub?.patSim ?? 0.5) * 0.48 + (labCmp?.sub?.dirProx ?? 0.5) * 0.30 + visualSim * 0.22;
+        const textureScore = (tagCmp?.sub?.texSim ?? 0.5) * 0.46 + (labCmp?.sub?.texProx ?? 0.5) * 0.32 + visualSim * 0.22;
         bestByCode.set(code, {
           code,
           name: String(slab.n || tax.enName),
           img: String(slab.img || ''),
           visualSim,
           combined,
+          baseScore,
+          veinColorScore,
+          veinPatternScore,
+          textureScore,
           labScore: labCmp ? labCmp.score : null,
           labPenalty: labCmp ? labCmp.penalty : 0,
           slabSig,
@@ -1461,7 +1493,7 @@ export default async function handler(req, res) {
     /* ---------------------------------------------------------------------- */
     /*  STAGE 4: Verify Live Inventory Availability                           */
     /* ---------------------------------------------------------------------- */
-    const withAvailability = shortlisted.map((item) => {
+    const formatMatchItem = (item) => {
       const ov = item.liveOverride;
       const staticItem = staticCatalog.get(item.code);
       const available = ov ? ov.available !== false : true;
@@ -1470,7 +1502,6 @@ export default async function handler(req, res) {
       const staticImgs = Array.isArray(staticItem?.imgs) ? staticItem.imgs : (staticItem?.img ? [staticItem.img] : []);
       const photoCount = Math.max(staticImgs.length, ov?.photoCount || item.tax.photoCount || 1);
 
-      // Resolve exact 1-based child slab index within the album
       const normImg = String(item.img || '').replace(/^\/+/, '');
       let matchedIndex = staticImgs.findIndex((u) => String(u).replace(/^\/+/, '') === normImg) + 1;
       if (matchedIndex <= 0) {
@@ -1520,7 +1551,27 @@ export default async function handler(req, res) {
         slabPhotos: photoCount,
         reason,
       };
-    });
+    };
+
+    const withAvailability = shortlisted.map(formatMatchItem);
+
+    // Pre-compute top 8 available slabs for each specialized matching dimension (instant 0ms tab switching!)
+    const pickModeTop = (scoreKey) => {
+      const sorted = allRanked
+        .filter((it) => it.visualSim >= 0.62 && (!it.liveOverride || it.liveOverride.available !== false))
+        .sort((a, b) => (b[scoreKey] || 0) - (a[scoreKey] || 0));
+      const seenAlb = new Map();
+      const picked = [];
+      for (const it of sorted) {
+        const alb = String(it.code || '').replace(/-\d{2}$/, '');
+        const cnt = seenAlb.get(alb) || 0;
+        if (cnt >= 2) continue;
+        seenAlb.set(alb, cnt + 1);
+        picked.push(formatMatchItem(it));
+        if (picked.length >= 8) break;
+      }
+      return picked;
+    };
 
     // Prioritize Available (In Stock) slabs first, while keeping any top-3 closest unavailable match visible
     const topUnavail = withAvailability.slice(0, 3).filter((m) => !m.available);
@@ -1598,6 +1649,14 @@ export default async function handler(req, res) {
       });
     }
 
+    const matchModes = {
+      overall: orderedMatches,
+      base_color: pickModeTop('baseScore'),
+      vein_color: pickModeTop('veinColorScore'),
+      vein_pattern: pickModeTop('veinPatternScore'),
+      texture: pickModeTop('textureScore'),
+    };
+
     return res.status(200).json({
       engine: visionRes ? `slabmatch-4stage-${visionRes.provider}` : 'slabmatch-4stage-clip',
       stage1,
@@ -1605,6 +1664,7 @@ export default async function handler(req, res) {
       stage3,
       stage4,
       matches: orderedMatches,
+      matchModes,
     });
   } catch (err) {
     return res.status(200).json({
