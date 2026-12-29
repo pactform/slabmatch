@@ -1732,16 +1732,12 @@ function renderStoneDna(el,s2,swatches){
   const baseIrreg=p.baseColors?.irregularity||(t.color_distribution==='uniform_base'?'Minimal / uniform ground':t.color_distribution?fmtTag(t.color_distribution):'Subtle natural tone shift');
   const veinIrreg=p.veinColors?.irregularity||(t.contrast_level==='high_bold'?'Sharp mineral edges with tonal halos':'Soft blended transitions');
 
-  const renderColorSection=(label,cols,entries,irr)=>{
-    const chips=cols.map(hex=>`<div class="res-pal-bar"><span class="res-pal-chip" style="background:${esc(hex)}"></span><small class="res-pal-hex">${esc(hex.toUpperCase())}</small></div>`).join('');
-    const rows=[
-      ...entries.map(e=>({k:e.k,v:e.v})),
-      {k:'Irregularity',v:irr}
-    ].map(r=>`<div class="res-sub-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>`).join('');
-    return `<div class="res-pal-group"><span class="res-pal-group-label">${esc(label)}</span>${chips?`<div class="res-pal-row" style="--sw-cols:${cols.length}">${chips}</div>`:''}<div class="res-sub-list">${rows}</div></div>`;
+  const renderColorColumn=(label,entries,irr)=>{
+    const tiles=entries.map(e=>`<div class="res-swatch-tile"><span class="res-swatch-bar" style="background:${esc(e.hex||'#262624')}"></span><div class="res-swatch-info"><span class="res-swatch-role">${esc(e.k)}</span><b class="res-swatch-name">${esc(e.name)}</b>${e.hex?`<small class="res-swatch-hex">${esc(e.hex)}</small>`:''}</div></div>`).join('');
+    return `<div class="res-pal-col"><div class="res-pal-col-head"><span class="res-pal-group-label">${esc(label)}</span><span class="res-pal-count">${entries.length} detected</span></div><div class="res-swatch-grid">${tiles}</div><div class="res-pal-irreg"><span>Irregularity</span><p>${esc(irr)}</p></div></div>`;
   };
 
-  const leftHtml=`<div class="res-dossier-left"><span class="res-dna-eyebrow">Material Dossier</span><div class="res-pal-groups">${renderColorSection('Base Colors',baseColors,baseEntries,baseIrreg)}${renderColorSection('Vein Colors',veinColors,veinEntries,veinIrreg)}</div></div>`;
+  const paletteBand=`<div class="res-dossier-top"><div class="res-dossier-head"><span class="res-dna-eyebrow">Material Dossier</span><span class="res-dna-class">${esc(stoneType)} · ${esc(finish)}</span></div><div class="res-pal-split">${renderColorColumn('Base Colors',baseEntries,baseIrreg)}${renderColorColumn('Vein Colors',veinEntries,veinIrreg)}</div></div>`;
 
   const veinThickness=p.veinCharacteristics?.thickness||(t.pattern_type==='brecciated_chunky'?'Broad chunky bands & fragments':t.vein_density==='heavy_dramatic'?'Mixed medium to bold ribbons':'Fine to medium natural veins');
   const veinDensity=p.veinCharacteristics?.density||(t.vein_density?fmtTag(t.vein_density):'Moderate');
@@ -1774,27 +1770,27 @@ function renderStoneDna(el,s2,swatches){
 
   const specialNotes=p.specialNotes||(t.pattern_type==='brecciated_chunky'?'Brecciated mineral islands & crystalline pockets; inspect full slab layout before cutting':'Continuous natural mineral movement; suitable for bookmatch & waterfall edges');
 
-  const mkBlock=(title,items)=>`<div class="res-spec-block"><h4 class="res-spec-block-title">${esc(title)}</h4><dl class="res-spec-rows">${items.map(r=>`<div class="res-spec-item"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl></div>`;
+  const mkBlock=(num,title,items)=>`<div class="res-spec-col"><div class="res-spec-col-head"><span class="res-spec-num">${esc(num)}</span><h4 class="res-spec-block-title">${esc(title)}</h4></div><dl class="res-spec-rows">${items.map(r=>`<div class="res-spec-item"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl></div>`;
 
-  const rightHtml=`<div class="res-dossier-right">${mkBlock('Vein Characteristics',[
+  const specBand=`<div class="res-spec-grid">${mkBlock('01','Vein Characteristics',[
     {k:'Thickness',v:veinThickness},
     {k:'Density',v:veinDensity},
-    {k:'Branching Characteristics',v:veinBranching},
+    {k:'Branching',v:veinBranching},
     {k:'Directionality',v:veinDirection},
     {k:'Edge Sharpness',v:veinSharpness}
-  ])}${mkBlock('Classification, Grain & Optical',[
-    {k:'Geological Type & Finish',v:`${stoneType} · ${finish}`},
-    {k:'Grain Size & Structure',v:grainStructure},
-    {k:'Crystal Pockets / Inclusions',v:crystalPockets},
+  ])}${mkBlock('02','Structure & Optical',[
+    {k:'Geological Class',v:`${stoneType} · ${finish}`},
+    {k:'Grain Structure',v:grainStructure},
+    {k:'Crystal Pockets',v:crystalPockets},
     {k:'Translucency',v:translucencyText},
     {k:'Overall Contrast',v:contrastText}
-  ])}${mkBlock('Color Zones & Special Notes',[
+  ])}${mkBlock('03','Color Zones & Notes',[
     ...zoneRows,
     {k:'Special Notes',v:specialNotes}
   ])}</div>`;
 
   el.hidden=false;
-  el.innerHTML=`${leftHtml}${rightHtml}`;
+  el.innerHTML=`${paletteBand}${specBand}`;
 }
 
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
