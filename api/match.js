@@ -1033,17 +1033,17 @@ Rules:
 
   try {
     if (geminiKey) {
-      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash').trim();
+      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
       const extractJson = (raw) => {
         if (!raw) return null;
         const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         return JSON.parse(cleaned);
       };
 
-      const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.8-flash', 'gemini-3.1-flash-lite']));
+      const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
       for (const m of modelsToTry) {
         const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 8500) : null;
+        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 7500) : null;
         try {
           const resp = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
