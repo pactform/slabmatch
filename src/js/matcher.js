@@ -990,6 +990,7 @@ async function runAutoMatch(){
             }
             if(finalMatches.length){
               const s2=data.stage2||classifyStoneFromSig(primarySig||{tones:['natural','stone'],meanL:65,meanA:0,meanB:4,meanC:5,lSpread:25,neutralRatio:0.5,warmRatio:0.2,greenRatio:0,pinkRatio:0,darkRatio:0.1,brightWhiteRatio:0.2,strongRatio:0.08,horizRatio:0.5});
+              if(!s2.tags&&primarySig)s2.tags=inferClientTagsFromSig(primarySig,s2);
               const topM=finalMatches[0];
               S.matches=finalMatches;
               S.matchMode='overall';
@@ -1086,6 +1087,7 @@ async function runAutoMatch(){
 
     // Stage 2: Recognize stone type, variety, tone & veining from isolated crop
     const stage2=classifyStoneFromSig(qSig);
+    stage2.tags=inferClientTagsFromSig(qSig,stage2);
     S.matchStage=3;
     renderRes();
 
@@ -1369,6 +1371,97 @@ function startVeinLaserScan(img,crop,canvas){
   };
 }
 
+function nameHexShade(hex){
+  const m=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex||''));
+  if(!m)return '';
+  const r=parseInt(m[1],16),g=parseInt(m[2],16),b=parseInt(m[3],16);
+  const [L,a,bb]=rgbToLab(r,g,b);
+  const C=Math.hypot(a,bb);
+  if(L>=84&&C<7)return 'Pure White';
+  if(L>=76&&bb>=4&&bb<14)return 'Warm Ivory';
+  if(L>=74&&C<8)return 'Cool White';
+  if(a<=-6&&L<48)return 'Deep Emerald';
+  if(a<=-4&&L>=48)return 'Jade Green';
+  if(a<=-3&&bb>=5)return 'Olive Sage';
+  if(a>=6&&bb<8&&L>=54)return 'Blush Rose';
+  if(a>=6&&bb<5&&L<54)return 'Plum Violet';
+  if(bb<=-4&&L>=42)return 'Slate Blue';
+  if(L<28&&C<9)return 'Obsidian Black';
+  if(L<42&&C<8)return 'Charcoal Grey';
+  if(L<44&&bb>=8)return 'Dark Umber';
+  if(L<56&&bb>=12)return 'Rust Amber';
+  if(L>=56&&bb>=14)return 'Warm Gold';
+  if(L>=52&&bb>=7)return 'Sand Beige';
+  if(L>=42&&bb>=4)return 'Warm Taupe';
+  if(L>=62&&C<8)return 'Silver Grey';
+  return 'Stone Grey';
+}
+
+function summarizeHexPalette(hexList){
+  const names=[];
+  for(const h of (hexList||[])){
+    const n=nameHexShade(h);
+    if(n&&!names.includes(n))names.push(n);
+  }
+  return names.join(' · ');
+}
+
+function inferClientTagsFromSig(sig,s2){
+  const out={};
+  if(!sig)return out;
+  const bL=sig.baseL??sig.meanL??62,bA=sig.baseA??sig.meanA??0,bB=sig.baseB??sig.meanB??4;
+  const vL=sig.veinL??sig.meanL??45,vA=sig.veinA??sig.meanA??0,vB=sig.veinB??sig.meanB??4;
+  const lSpread=sig.lSpread??24,edgeMean=sig.edgeMean??0.06,strongRatio=sig.strongRatio??0.08;
+  const horiz=sig.horizRatio??0.5,aniso=sig.aniso??0.1,edgeUniformity=sig.edgeUniformity??0.6;
+  const ori4=Array.isArray(sig.ori4)&&sig.ori4.length===4?sig.ori4:null;
+  const sub=s2?.stoneSubType||'';
+
+  if(bA<=-5.5&&bL<54)out.base_color='emerald_green';
+  else if(bA<=-4.0)out.base_color='jade_aqua';
+  else if(bL<36&&Math.abs(bB)<8)out.base_color='charcoal_black';
+  else if(bL<52&&bB>=8)out.base_color='brown_bronze';
+  else if(bL>=80&&Math.abs(bA)<3.5&&bB<5.5)out.base_color='pure_white';
+  else if(bL>=72&&bB>=5.5&&bB<14)out.base_color='warm_white_cream';
+  else if(bL>=55&&bB>=9)out.base_color='beige_sand';
+  else if(bL>=52&&Math.abs(bB)<6)out.base_color='light_grey';
+  else out.base_color='beige_sand';
+
+  if(lSpread<12&&edgeMean<0.03)out.vein_color='none';
+  else if(vA<=-4.8)out.vein_color='green_jade';
+  else if(vB>=11&&vL>=40)out.vein_color='gold_amber';
+  else if(vB>=6.5&&vL<54)out.vein_color='brown_rust';
+  else if(vL>=74&&bL<48)out.vein_color='white';
+  else if(vL<36&&Math.abs(vB)<7)out.vein_color='black_charcoal';
+  else out.vein_color='cool_grey';
+
+  if(sub==='travertine'||(horiz>0.62&&aniso>=0.16&&lSpread<34))out.pattern_type='banded_layered';
+  else if(sub==='pandora-crystalline'||(lSpread>=44&&strongRatio>=0.14))out.pattern_type='brecciated_chunky';
+  else if(edgeMean>0.095&&aniso<0.10)out.pattern_type='webbed_net';
+  else if(aniso>=0.14)out.pattern_type='linear_veined';
+  else if(edgeMean<0.045)out.pattern_type='cloudy_watercolor';
+  else out.pattern_type='linear_veined';
+
+  if(strongRatio>=0.13||edgeMean>=0.095)out.vein_density='heavy_dramatic';
+  else if(strongRatio<=0.04&&edgeMean<=0.045)out.vein_density='minimal';
+  else out.vein_density='moderate';
+
+  const diagE=ori4?(ori4[1]+ori4[3]):0,horizE=ori4?ori4[0]:horiz,vertE=ori4?ori4[2]:(1-horiz);
+  if(diagE>=0.54&&aniso>=0.10)out.vein_direction='diagonal';
+  else if(horizE>=0.36&&aniso>=0.12)out.vein_direction='horizontal';
+  else if(vertE>=0.36&&aniso>=0.12)out.vein_direction='vertical';
+  else if(lSpread>=40&&aniso<0.09)out.vein_direction='chaotic_random';
+  else out.vein_direction='flowing_organic';
+
+  if(lSpread>=44&&edgeUniformity<0.55)out.color_distribution='high_contrast_islands';
+  else if(edgeUniformity<0.62)out.color_distribution='zoned_patches';
+  else if(lSpread>=24)out.color_distribution='soft_gradient';
+  else out.color_distribution='uniform_base';
+
+  out.translucency=(sub==='pandora-crystalline'||sub==='jadeite-emerald')?'semi_translucent_quartz':'opaque';
+  out.contrast_level=(lSpread>=38||strongRatio>=0.12)?'high_bold':((lSpread<=18&&strongRatio<=0.05)?'low_subtle':'medium');
+  return out;
+}
+
 function renderStoneDna(el,s2,swatches){
   if(!el)return;
   const t=s2?.tags||{};
@@ -1379,7 +1472,6 @@ function renderStoneDna(el,s2,swatches){
 
   const stoneType=s2?.stoneType||'Natural Stone';
   const finish=s2?.finish||'Polished';
-  const toneFam=s2?.toneFamily?`${s2.toneFamily} Tone`:'';
 
   const renderGroup=(label,cols)=>{
     if(!cols.length)return '';
@@ -1391,12 +1483,15 @@ function renderStoneDna(el,s2,swatches){
     renderGroup('Vein Colors',veinColors)
   ].filter(Boolean).join('');
 
+  const baseColorLabel=summarizeHexPalette(baseColors)||(t.base_color?fmtTag(t.base_color):'Multi-Tone Stone');
+  const veinColorLabel=summarizeHexPalette(veinColors)||(t.vein_color?fmtTag(t.vein_color):'Mineral Veining');
+
   const specs=[
     {k:'Geological Class',v:`${stoneType} · ${finish}`},
-    {k:'Base Color',v:t.base_color?fmtTag(t.base_color):(toneFam||'Natural Stone')},
-    {k:'Vein Color',v:t.vein_color?fmtTag(t.vein_color):'Natural Mineral'},
-    {k:'Vein Pattern & Flow',v:[t.pattern_type?fmtTag(t.pattern_type):'',t.vein_direction?fmtTag(t.vein_direction):''].filter(Boolean).join(' · ')||'Natural Veined'},
-    {k:'Density & Gradient',v:[t.vein_density?fmtTag(t.vein_density):'',t.color_distribution?fmtTag(t.color_distribution):''].filter(Boolean).join(' · ')||'Balanced Variation'},
+    {k:'Base Colors',v:baseColorLabel},
+    {k:'Vein Colors',v:veinColorLabel},
+    {k:'Vein Pattern & Flow',v:[t.pattern_type?fmtTag(t.pattern_type):'',t.vein_direction?fmtTag(t.vein_direction):''].filter(Boolean).join(' · ')||'Organic Veining'},
+    {k:'Density & Gradient',v:[t.vein_density?fmtTag(t.vein_density):'',t.color_distribution?fmtTag(t.color_distribution):''].filter(Boolean).join(' · ')||'Soft Gradient'},
     {k:'Translucency & Contrast',v:[t.translucency?fmtTag(t.translucency):'Opaque',t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast'].filter(Boolean).join(' · ')}
   ];
 

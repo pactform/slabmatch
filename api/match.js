@@ -875,7 +875,7 @@ Rules:
 
   try {
     if (geminiKey) {
-      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite').trim();
+      const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
       const extractJson = (raw) => {
         if (!raw) return null;
         const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -885,7 +885,7 @@ Rules:
       const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
       for (const m of modelsToTry) {
         const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 5500) : null;
+        const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 7500) : null;
         try {
           const resp = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
@@ -1041,6 +1041,92 @@ function describeVeiningFromLab(lab, subType) {
   if (subType === 'pandora-crystalline') return 'Crystalline brecciated structure';
   if (subType === 'jadeite-emerald') return 'Organic mineral veining & waves';
   return 'Natural mineral veining';
+}
+
+function inferTagsFromLab(lab, toneFamily, subType) {
+  const out = {};
+  const bL = Number(lab?.baseL ?? lab?.meanL ?? 62);
+  const bA = Number(lab?.baseA ?? lab?.meanA ?? 0);
+  const bB = Number(lab?.baseB ?? lab?.meanB ?? 4);
+  const vL = Number(lab?.veinL ?? lab?.meanL ?? 45);
+  const vA = Number(lab?.veinA ?? lab?.meanA ?? 0);
+  const vB = Number(lab?.veinB ?? lab?.meanB ?? 4);
+  const lSpread = Number(lab?.lSpread ?? 24);
+  const edgeMean = Number(lab?.edgeMean ?? 0.06);
+  const strongRatio = Number(lab?.strongRatio ?? 0.08);
+  const horiz = Number(lab?.horizRatio ?? 0.5);
+  const aniso = Number(lab?.aniso ?? 0.1);
+  const edgeUniformity = Number(lab?.edgeUniformity ?? 0.6);
+  const ori4 = Array.isArray(lab?.ori4) && lab.ori4.length === 4 ? lab.ori4 : null;
+
+  // 1. base_color
+  if (bA <= -5.5 && bL < 54) out.base_color = 'emerald_green';
+  else if (bA <= -4.0) out.base_color = 'jade_aqua';
+  else if (bL < 36 && Math.abs(bB) < 8) out.base_color = 'charcoal_black';
+  else if (bL < 52 && bB >= 8) out.base_color = 'brown_bronze';
+  else if (bA >= 6.5 && bB < 9 && bL >= 52) out.base_color = 'rose_pink';
+  else if (bA >= 6.0 && bB < 3) out.base_color = 'violet_purple';
+  else if (bB <= -4.0 && bL >= 42) out.base_color = 'blue_grey';
+  else if (bL >= 80 && Math.abs(bA) < 3.5 && bB < 5.5) out.base_color = 'pure_white';
+  else if (bL >= 72 && bB >= 5.5 && bB < 14) out.base_color = 'warm_white_cream';
+  else if (bL >= 55 && bB >= 9) out.base_color = 'beige_sand';
+  else if (bL >= 52 && Math.abs(bB) < 6) out.base_color = 'light_grey';
+  else if (toneFamily === 'Green') out.base_color = 'emerald_green';
+  else if (toneFamily === 'Dark') out.base_color = 'charcoal_black';
+  else if (toneFamily === 'White') out.base_color = 'warm_white_cream';
+  else if (toneFamily === 'Grey') out.base_color = 'light_grey';
+  else out.base_color = 'beige_sand';
+
+  // 2. vein_color
+  if (lSpread < 12 && edgeMean < 0.03) out.vein_color = 'none';
+  else if (vA <= -4.8) out.vein_color = 'green_jade';
+  else if (vA >= 6.5 && vB < 6 && vL < 52) out.vein_color = 'violet_burgundy';
+  else if (vA >= 6.5 && vL >= 52) out.vein_color = 'pink_rose';
+  else if (vB >= 11 && vL >= 40) out.vein_color = 'gold_amber';
+  else if (vB >= 6.5 && vL < 54) out.vein_color = 'brown_rust';
+  else if (vL >= 74 && bL < 48) out.vein_color = 'white';
+  else if (vL < 36 && Math.abs(vB) < 7) out.vein_color = 'black_charcoal';
+  else out.vein_color = 'cool_grey';
+
+  // 3. pattern_type
+  if (subType === 'travertine' || (horiz > 0.62 && aniso >= 0.16 && lSpread < 34)) out.pattern_type = 'banded_layered';
+  else if (subType === 'pandora-crystalline' || (lSpread >= 44 && strongRatio >= 0.14)) out.pattern_type = 'brecciated_chunky';
+  else if (edgeMean > 0.095 && aniso < 0.10) out.pattern_type = 'webbed_net';
+  else if (aniso >= 0.14) out.pattern_type = 'linear_veined';
+  else if (edgeMean < 0.045) out.pattern_type = 'cloudy_watercolor';
+  else out.pattern_type = 'linear_veined';
+
+  // 4. vein_density
+  if (strongRatio >= 0.13 || edgeMean >= 0.095) out.vein_density = 'heavy_dramatic';
+  else if (strongRatio <= 0.04 && edgeMean <= 0.045) out.vein_density = 'minimal';
+  else out.vein_density = 'moderate';
+
+  // 5. vein_direction
+  const diagEnergy = ori4 ? (Number(ori4[1]) + Number(ori4[3])) : 0;
+  const horizEnergy = ori4 ? Number(ori4[0]) : horiz;
+  const vertEnergy = ori4 ? Number(ori4[2]) : (1 - horiz);
+  if (diagEnergy >= 0.54 && aniso >= 0.10) out.vein_direction = 'diagonal';
+  else if (horizEnergy >= 0.36 && aniso >= 0.12) out.vein_direction = 'horizontal';
+  else if (vertEnergy >= 0.36 && aniso >= 0.12) out.vein_direction = 'vertical';
+  else if (lSpread >= 40 && aniso < 0.09) out.vein_direction = 'chaotic_random';
+  else out.vein_direction = 'flowing_organic';
+
+  // 6. color_distribution
+  if (lSpread >= 44 && edgeUniformity < 0.55) out.color_distribution = 'high_contrast_islands';
+  else if (edgeUniformity < 0.62) out.color_distribution = 'zoned_patches';
+  else if (lSpread >= 24) out.color_distribution = 'soft_gradient';
+  else out.color_distribution = 'uniform_base';
+
+  // 7. translucency
+  if (subType === 'pandora-crystalline' || subType === 'jadeite-emerald') out.translucency = 'semi_translucent_quartz';
+  else out.translucency = 'opaque';
+
+  // 8. contrast_level
+  if (lSpread >= 38 || strongRatio >= 0.12) out.contrast_level = 'high_bold';
+  else if (lSpread <= 18 && strongRatio <= 0.05) out.contrast_level = 'low_subtle';
+  else out.contrast_level = 'medium';
+
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1467,6 +1553,17 @@ export default async function handler(req, res) {
           ? activeLab.tones.slice(0, 3).map(String)
           : [recognizedTone.toLowerCase(), 'natural stone']);
 
+    const labFallbackTags = inferTagsFromLab(activeLab, recognizedTone, recognizedSubType);
+    const topMatchAlbKey = topVisualMatch ? String(topVisualMatch.code || '').replace(/-\d{2}$/, '') : '';
+    const catMatchTags = (isConfirmedInCatalogue && topMatchAlbKey) ? (slabTagsMap.get(topMatchAlbKey) || null) : null;
+    const visionTags = (visionRes?.data?.tags && typeof visionRes.data.tags === 'object') ? visionRes.data.tags : null;
+    const mergedTags = {};
+    for (const k of ['base_color', 'vein_color', 'pattern_type', 'vein_density', 'vein_direction', 'color_distribution', 'translucency', 'contrast_level']) {
+      mergedTags[k] = (catMatchTags && catMatchTags[k])
+        || (visionTags && visionTags[k])
+        || labFallbackTags[k];
+    }
+
     const stage2 = {
       stoneType: recognizedStoneType,
       stoneCategory: topGeo.category,
@@ -1476,7 +1573,7 @@ export default async function handler(req, res) {
       veiningStyle: recognizedVeining,
       finish: recognizedFinish,
       dominantTones,
-      tags: visionRes?.data?.tags || null,
+      tags: mergedTags,
       summary: (visionRes?.data?.summary && String(visionRes.data.summary).trim())
         || `${recognizedStoneType} (${recognizedVariety}) · ${recognizedTone} tone · ${recognizedVeining.toLowerCase()}`,
     };
