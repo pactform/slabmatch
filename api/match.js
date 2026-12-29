@@ -829,6 +829,22 @@ function normalizeGeminiBox2d(box) {
   return clampBox([xmin, ymin, xmax, ymax]);
 }
 
+function normalizeGeminiPolygon2d(poly) {
+  if (!Array.isArray(poly) || poly.length < 3) return null;
+  const pts = [];
+  for (const pt of poly.slice(0, 12)) {
+    if (!Array.isArray(pt) || pt.length !== 2) continue;
+    let [y, x] = pt.map((v) => Number(v));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const mx = Math.max(x, y);
+    const scale = mx > 100 ? 1000 : (mx > 1.5 ? 100 : 1);
+    x = Math.max(0, Math.min(1, x / scale));
+    y = Math.max(0, Math.min(1, y / scale));
+    pts.push([Number(x.toFixed(3)), Number(y.toFixed(3))]);
+  }
+  return pts.length >= 3 ? pts : null;
+}
+
 async function runVisionLocateStone(imageDataUrl) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!geminiKey) return null;
@@ -837,23 +853,25 @@ async function runVisionLocateStone(imageDataUrl) {
   const mimeType = dataMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataMatch[1].toLowerCase();
   const base64Data = dataMatch[2];
 
-  const prompt = `You are a precision spatial vision detector for architectural natural stone slabs.
-Inspect this photo and detect ONLY the primary natural stone surface (marble, quartzite, jadeite, travertine, onyx, granite wall, island, countertop, tabletop, or slab) plus any non-stone objects overlapping it.
+  const prompt = `You are a precision spatial vision detector for architectural natural stone slabs, countertops, trays, walls, and tables.
+Inspect this photo and detect ONLY the primary natural stone surface itself (marble, quartzite, jadeite, travertine, onyx, granite) plus EVERY non-stone object overlapping or sitting on it.
 
-Return ONLY valid JSON using Gemini native 0-1000 integer bounding boxes [ymin, xmin, ymax, xmax]:
+Return ONLY valid JSON using Gemini native 0-1000 integer coordinates ([ymin, xmin, ymax, xmax] for boxes, [[y, x], ...] for polygon):
 {
   "hasStone": true,
-  "surfaceLabel": "short label e.g. Grey veined marble TV wall",
+  "surfaceLabel": "short label e.g. Green & white veined marble vanity tray",
   "stone_box_2d": [ymin, xmin, ymax, xmax],
+  "stone_polygon_2d": [[y1, x1], [y2, x2], [y3, x3], [y4, x4]],
   "clean_stone_box_2d": [ymin, xmin, ymax, xmax],
   "exclude_boxes_2d": [[ymin, xmin, ymax, xmax]]
 }
 
 CRITICAL RULES:
-- Every box is [ymin, xmin, ymax, xmax] in integer 0..1000 coordinates (0 = top/left edge, 1000 = bottom/right edge).
-- stone_box_2d: tightly frames ONLY the main natural stone slab/wall itself. Exclude ceiling, side wood paneling, shelves, curtains, floor, rugs, sofas, chairs, and background walls.
-- exclude_boxes_2d: list EVERY non-stone object overlapping or mounted on/in front of stone_box_2d — especially TVs, black screens, soundbars, framed art, mirrors, fireplaces, faucets, sinks, lamps, chairs, sofas, tables, vases, people, cabinets. Return [] if none.
-- clean_stone_box_2d: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone inside stone_box_2d containing ZERO TV, ZERO soundbar, ZERO furniture, ZERO shelves, ZERO faucet, ZERO ceiling (for example, the pure marble strip above or beside a wall-mounted TV).
+- Every coordinate is integer 0..1000 (0 = top/left edge, 1000 = bottom/right edge).
+- stone_box_2d: tight bounding box around ONLY the foreground natural stone object/slab (ignore mirror reflections, surrounding white desks/vanities, walls, ceilings, wood panels, floors, rugs, sofas, chairs).
+- stone_polygon_2d: 4 to 8 ordered [y, x] corner vertices tracing the EXACT real silhouette/perspective edges of the natural stone surface (essential for angled/diagonal trays, islands, countertops, or round tables so background corners outside the stone are excluded!).
+- exclude_boxes_2d: list EVERY non-stone object sitting on, mounted on, or overlapping the stone — including BOTH large items (TVs, soundbars, sinks, faucets, chairs, lamps, cabinets) AND small items (watches, rings, necklaces, jewelry, cups, plates, bowls, bottles, books, candles, vases, hands). Return [] only if the stone surface is completely bare.
+- clean_stone_box_2d: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone INSIDE stone_polygon_2d that contains ZERO excluded objects and ZERO surrounding background/desk/wall.
 - If there is no clear natural stone surface in the photo, set hasStone to false.`;
 
   const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
@@ -871,7 +889,7 @@ CRITICAL RULES:
           signal: mCtrl ? mCtrl.signal : undefined,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 380 },
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 520 },
           }),
         }
       );
@@ -889,18 +907,20 @@ CRITICAL RULES:
       const parsed = JSON.parse(cleaned);
       if (parsed && typeof parsed === 'object') {
         const stoneBox = normalizeGeminiBox2d(parsed.stone_box_2d) || clampBox(parsed.stoneBox);
+        const stonePolygon = normalizeGeminiPolygon2d(parsed.stone_polygon_2d) || null;
         const cleanStoneBox = normalizeGeminiBox2d(parsed.clean_stone_box_2d) || (Array.isArray(parsed.cleanStoneBox) ? clampBox(parsed.cleanStoneBox) : stoneBox);
         const rawEx = Array.isArray(parsed.exclude_boxes_2d) ? parsed.exclude_boxes_2d : (Array.isArray(parsed.excludeBoxes) ? parsed.excludeBoxes : []);
         const excludeBoxes = rawEx
           .map((b) => (Array.isArray(parsed.exclude_boxes_2d) ? normalizeGeminiBox2d(b) : clampBox(b)))
           .filter(Boolean)
-          .slice(0, 10);
+          .slice(0, 12);
         return {
           ok: true,
           provider: m,
           hasStone: parsed.hasStone !== false,
           surfaceLabel: String(parsed.surfaceLabel || 'Natural stone surface').slice(0, 80),
           stoneBox,
+          stonePolygon,
           cleanStoneBox,
           excludeBoxes,
         };

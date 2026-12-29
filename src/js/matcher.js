@@ -45,6 +45,16 @@ function updateCropHint(text){
   if(el)el.textContent=text;
 }
 
+function pointInPoly(px,py,poly){
+  if(!Array.isArray(poly)||poly.length<3)return true;
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+    if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/((yj-yi)||1e-9)+xi))inside=!inside;
+  }
+  return inside;
+}
+
 let pendingLocateJob=null;
 let locateReqSeq=0;
 
@@ -72,6 +82,7 @@ async function aiLocateStone(img){
         if(data&&data.ok&&Array.isArray(data.stoneBox)&&data.stoneBox.length===4){
           S.aiLocate=data;
           S.excludeBoxes=Array.isArray(data.excludeBoxes)?data.excludeBoxes:[];
+          S.stonePolygon=Array.isArray(data.stonePolygon)&&data.stonePolygon.length>=3?data.stonePolygon:null;
           S.cleanStoneBox=Array.isArray(data.cleanStoneBox)&&data.cleanStoneBox.length===4?data.cleanStoneBox:data.stoneBox;
           if(!S.userCropped&&data.hasStone!==false){
             S.crop={x0:data.stoneBox[0],y0:data.stoneBox[1],x1:data.stoneBox[2],y1:data.stoneBox[3]};
@@ -91,6 +102,7 @@ async function aiLocateStone(img){
 function autoFrameStone(img){
   S.aiLocate=null;
   S.excludeBoxes=[];
+  S.stonePolygon=null;
   S.cleanStoneBox=null;
   try{
     if(img&&img.naturalWidth){
@@ -113,7 +125,7 @@ function autoFrameStone(img){
 }
 
 export function setPhoto(url,name){
-  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.eyedroppedPalette=null;S.aiLocate=null;S.excludeBoxes=[];S.cleanStoneBox=null;S.matchAvailOnly=false;
+  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.eyedroppedPalette=null;S.aiLocate=null;S.excludeBoxes=[];S.stonePolygon=null;S.cleanStoneBox=null;S.matchAvailOnly=false;
   ensureSlabSigs();
   ensureCatalogueData();
   $$('#resBox,#xImg').forEach(b=>{const su=url?safeUrl(url):'';b.style.background=su?`center/cover url("${su.replace(/"/g,'\\"')}")`:'';b.classList.toggle('kit',!url)});
@@ -1368,7 +1380,7 @@ function labToHex(L,a,b){
   return '#'+[r,g,bl].map(c=>c.toString(16).padStart(2,'0')).join('');
 }
 
-function startVeinLaserScan(img,crop,canvas,excludeBoxes){
+function startVeinLaserScan(img,crop,canvas,excludeBoxes,stonePolygon){
   if(!img||!canvas)return ()=>{};
   const W=img.naturalWidth||img.width||300;
   const H=img.naturalHeight||img.height||300;
@@ -1397,19 +1409,22 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   const gray=new Float32Array(aw*ah);
   for(let i=0;i<aw*ah;i++)gray[i]=0.299*src[i*4]+0.587*src[i*4+1]+0.114*src[i*4+2];
 
-  // Map full-image AI excludeBoxes (TVs, soundbars, furniture) into crop-local normalized [0..1] boxes
+  // Map full-image AI excludeBoxes & perspective stonePolygon into crop-local normalized [0..1] coords
   const localEx=[];
   const cropW=Math.max(1e-4,cx1-cx0),cropH=Math.max(1e-4,cy1-cy0);
   if(Array.isArray(excludeBoxes)){
     for(const eb of excludeBoxes){
       if(!Array.isArray(eb)||eb.length!==4)continue;
-      const ex0=Math.max(0,(eb[0]-cx0)/cropW-0.018);
-      const ey0=Math.max(0,(eb[1]-cy0)/cropH-0.018);
-      const ex1=Math.min(1,(eb[2]-cx0)/cropW+0.018);
-      const ey1=Math.min(1,(eb[3]-cy0)/cropH+0.018);
-      if(ex1-ex0>0.03&&ey1-ey0>0.03)localEx.push([ex0,ey0,ex1,ey1]);
+      const ex0=Math.max(0,(eb[0]-cx0)/cropW-0.015);
+      const ey0=Math.max(0,(eb[1]-cy0)/cropH-0.015);
+      const ex1=Math.min(1,(eb[2]-cx0)/cropW+0.015);
+      const ey1=Math.min(1,(eb[3]-cy0)/cropH+0.015);
+      if(ex1-ex0>0.02&&ey1-ey0>0.02)localEx.push([ex0,ey0,ex1,ey1]);
     }
   }
+  const localPoly=(Array.isArray(stonePolygon)&&stonePolygon.length>=3)
+    ?stonePolygon.map(([px,py])=>[(px-cx0)/cropW,(py-cy0)/cropH])
+    :null;
 
   // Compute Sobel edge magnitudes
   const mags=new Float32Array(aw*ah);
@@ -1458,14 +1473,16 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   }
 
   const isExcludedNorm=(nx,ny,pad=0)=>{
+    if(localPoly&&!pointInPoly(nx,ny,localPoly))return true;
     for(let k=0;k<localEx.length;k++){
       const b=localEx[k];
       if(nx>=b[0]-pad&&nx<=b[2]+pad&&ny>=b[1]-pad&&ny<=b[3]+pad)return true;
     }
     return false;
   };
+  const hasMask=Boolean(localEx.length||localPoly);
 
-  // Build transparent gold vein-map layer ONLY on unobstructed stone pixels (strictly skip TV/excluded objects!)
+  // Build transparent gold vein-map layer ONLY on unobstructed stone pixels (strictly skip TV/excluded objects & outside polygon!)
   const veinLayer=document.createElement('canvas');
   veinLayer.width=aw;veinLayer.height=ah;
   const vctx=veinLayer.getContext('2d');
@@ -1475,7 +1492,7 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   for(let y=0;y<ah;y++){
     const ny=y/ah;
     for(let x=0;x<aw;x++){
-      if(localEx.length&&isExcludedNorm(x/aw,ny,0.008))continue;
+      if(hasMask&&isExcludedNorm(x/aw,ny,0.008))continue;
       const i=y*aw+x;
       const m=mags[i];
       if(m>thresh){
@@ -1488,14 +1505,14 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   }
   vctx.putImageData(vImg,0,0);
 
-  // Automatic pixel-accurate eyedropper sampling strictly on unobstructed stone pixels
+  // Automatic pixel-accurate eyedropper sampling strictly on unobstructed stone pixels inside polygon
   const samplePatchRgb=(cx,cy)=>{
     let sr=0,sg=0,sb=0,cnt=0;
     for(let dy=-2;dy<=2;dy++){
       const yy=Math.max(0,Math.min(ah-1,cy+dy));
       for(let dx=-2;dx<=2;dx++){
         const xx=Math.max(0,Math.min(aw-1,cx+dx));
-        if(localEx.length&&isExcludedNorm(xx/aw,yy/ah,0.015))continue;
+        if(hasMask&&isExcludedNorm(xx/aw,yy/ah,0.015))continue;
         const p=(yy*aw+xx)*4;
         sr+=src[p];sg+=src[p+1];sb+=src[p+2];cnt++;
       }
@@ -1507,18 +1524,17 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
   };
 
   const baseCands=[],veinCands=[],allSamples=[];
-  const padX=Math.max(8,Math.floor(aw*0.07)),padY=Math.max(8,Math.floor(ah*0.07));
+  const padX=Math.max(6,Math.floor(aw*0.05)),padY=Math.max(6,Math.floor(ah*0.05));
   const step=Math.max(4,Math.floor(Math.min(aw,ah)/30));
   for(let y=padY;y<ah-padY;y+=step){
     const ny=y/ah;
     for(let x=padX;x<aw-padX;x+=step){
       const nx=x/aw;
-      if(localEx.length&&isExcludedNorm(nx,ny,0.025))continue;
+      if(hasMask&&isExcludedNorm(nx,ny,0.022))continue;
       const idx=y*aw+x;
       const m=mags[idx];
       const sp=samplePatchRgb(x,y);
       if(!sp)continue;
-      // Extra guard: if non-stone objects were excluded, also skip pitch-black shadow/bezel pixels (L < 16) unless stone is genuinely dark
       allSamples.push({nx,ny,m,...sp});
     }
   }
@@ -1626,21 +1642,41 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes){
     ctx.fillStyle=grad;
     ctx.fillRect(0,Math.max(0,beamY-20),cssW,22);
 
-    // 1b. Architectural exclusion mask over non-stone objects (TV, soundbar, furniture)
+    // 1b. Architectural exclusion mask outside perspective stone polygon & over non-stone objects (TV, watch, jewelry, furniture)
+    if(localPoly&&localPoly.length>=3){
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0,0,cssW,cssH);
+      ctx.moveTo(localPoly[0][0]*cssW,localPoly[0][1]*cssH);
+      for(let k=1;k<localPoly.length;k++)ctx.lineTo(localPoly[k][0]*cssW,localPoly[k][1]*cssH);
+      ctx.closePath();
+      ctx.fillStyle='rgba(8,8,7,0.68)';
+      ctx.fill('evenodd');
+
+      // Crisp champagne-gold outline tracing the real angled stone slab silhouette
+      ctx.beginPath();
+      ctx.moveTo(localPoly[0][0]*cssW,localPoly[0][1]*cssH);
+      for(let k=1;k<localPoly.length;k++)ctx.lineTo(localPoly[k][0]*cssW,localPoly[k][1]*cssH);
+      ctx.closePath();
+      ctx.strokeStyle='rgba(232,198,128,0.82)';
+      ctx.lineWidth=1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
     if(localEx.length){
       ctx.save();
       for(const eb of localEx){
         const ex=eb[0]*cssW,ey=eb[1]*cssH,ew=(eb[2]-eb[0])*cssW,eh=(eb[3]-eb[1])*cssH;
         ctx.fillStyle='rgba(8,8,7,0.72)';
         ctx.fillRect(ex,ey,ew,eh);
-        ctx.strokeStyle='rgba(255,255,255,0.22)';
+        ctx.strokeStyle='rgba(255,255,255,0.24)';
         ctx.lineWidth=1;
         ctx.strokeRect(ex+0.5,ey+0.5,Math.max(0,ew-1),Math.max(0,eh-1));
-        if(ew>=64&&eh>=20){
-          ctx.font='600 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-          ctx.fillStyle='rgba(255,255,255,0.52)';
+        if(ew>=52&&eh>=16){
+          ctx.font='600 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle='rgba(255,255,255,0.58)';
           ctx.textBaseline='middle';
-          ctx.fillText('EXCLUDED',ex+7,ey+11);
+          ctx.fillText('EXCLUDED',ex+5,ey+9);
         }
       }
       ctx.restore();
@@ -2247,7 +2283,7 @@ export function initMatcherListeners() {
       updateCropHint('Isolating natural stone & excluding non-stone objects…');
       await Promise.race([pendingLocateJob,new Promise(r=>setTimeout(r,3800))]);
     }
-    const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'),S.excludeBoxes||[]);
+    const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'),S.excludeBoxes||[],S.userCropped?null:(S.stonePolygon||null));
     if(scanBtn){scanBtn.textContent='Sampling veins & eyedropping colors…';}
     updateCropHint((S.excludeBoxes&&S.excludeBoxes.length)?'Excluding non-stone objects · eyedropping slab base & vein colors…':'Tracing stone veins & automatically eyedropping slab base & vein colors…');
     try{
