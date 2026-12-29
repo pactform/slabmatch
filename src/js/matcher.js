@@ -1614,9 +1614,9 @@ function nameHexShade(hex){
   const r=parseInt(m[1],16),g=parseInt(m[2],16),b=parseInt(m[3],16);
   const [L,a,bb]=rgbToLab(r,g,b);
   const C=Math.hypot(a,bb);
-  if(L>=84&&C<7)return 'Pure White';
-  if(L>=76&&bb>=4&&bb<14)return 'Warm Ivory';
-  if(L>=74&&C<8)return 'Cool White';
+  if(L>=86&&C<6)return 'Pure White';
+  if(L>=78&&bb>=4&&bb<13)return 'Warm Ivory';
+  if(L>=76&&C<7)return 'Cool White';
   if(a<=-6&&L<48)return 'Deep Emerald';
   if(a<=-4&&L>=48)return 'Jade Green';
   if(a<=-3&&bb>=5)return 'Olive Sage';
@@ -1628,10 +1628,12 @@ function nameHexShade(hex){
   if(L<44&&bb>=8)return 'Dark Umber';
   if(L<52&&a>=10&&bb>=16)return 'Rust Amber';
   if(L>=56&&bb>=16)return 'Warm Gold';
-  if(L>=50&&bb>=9)return 'Warm Taupe';
-  if(L>=62&&bb>=6)return 'Sand Beige';
+  if(L>=66&&bb>=7&&bb<16)return 'Sand Beige';
+  if(L>=54&&bb>=11&&bb<18)return 'Warm Tan';
+  if(L>=50&&bb>=5&&bb<11)return 'Greige Taupe';
   if(L>=42&&bb>=4)return 'Warm Taupe';
-  if(L>=62&&C<8)return 'Silver Grey';
+  if(L>=66&&C<7)return 'Silver Grey';
+  if(L>=52&&C<7)return 'Medium Grey';
   return 'Stone Grey';
 }
 
@@ -1712,28 +1714,34 @@ function renderStoneDna(el,s2,swatches){
   const stoneType=s2?.stoneType||'Natural Stone';
   const finish=s2?.finish||'Polished';
 
-  const baseNames=baseColors.map(nameHexShade).filter(Boolean);
-  const veinNames=veinColors.map(nameHexShade).filter(Boolean);
+  const slotLabel=(idx)=>idx===0?'Primary':idx===1?'Secondary':idx===2?'Tertiary':`Color ${idx+1}`;
+  const buildColorEntries=(cols,fallbackName)=>{
+    if(cols.length){
+      return cols.map((hex,idx)=>({
+        k:slotLabel(idx),
+        name:nameHexShade(hex)||fallbackName,
+        hex:String(hex).toUpperCase(),
+        v:`${nameHexShade(hex)||fallbackName} (${String(hex).toUpperCase()})`
+      }));
+    }
+    return [{k:'Primary',name:fallbackName,hex:'',v:fallbackName}];
+  };
 
-  const basePrimary=p.baseColors?.primary||baseNames[0]||(t.base_color?fmtTag(t.base_color):'Natural Stone');
-  const baseSecondary=p.baseColors?.secondary||baseNames.find(n=>n!==basePrimary)||'None';
+  const baseEntries=buildColorEntries(baseColors,p.baseColors?.primary||(t.base_color?fmtTag(t.base_color):'Natural Stone'));
+  const veinEntries=buildColorEntries(veinColors,p.veinColors?.primary||(t.vein_color?fmtTag(t.vein_color):'Mineral Vein'));
   const baseIrreg=p.baseColors?.irregularity||(t.color_distribution==='uniform_base'?'Minimal / uniform ground':t.color_distribution?fmtTag(t.color_distribution):'Subtle natural tone shift');
-
-  const veinPrimary=p.veinColors?.primary||veinNames[0]||(t.vein_color?fmtTag(t.vein_color):'Mineral Vein');
-  const veinSecondary=p.veinColors?.secondary||veinNames.find(n=>n!==veinPrimary)||'None';
   const veinIrreg=p.veinColors?.irregularity||(t.contrast_level==='high_bold'?'Sharp mineral edges with tonal halos':'Soft blended transitions');
 
-  const renderColorSection=(label,cols,pri,sec,irr)=>{
+  const renderColorSection=(label,cols,entries,irr)=>{
     const chips=cols.map(hex=>`<div class="res-pal-bar"><span class="res-pal-chip" style="background:${esc(hex)}"></span><small class="res-pal-hex">${esc(hex.toUpperCase())}</small></div>`).join('');
     const rows=[
-      {k:'Primary',v:pri},
-      {k:'Secondary',v:sec},
+      ...entries.map(e=>({k:e.k,v:e.v})),
       {k:'Irregularity',v:irr}
     ].map(r=>`<div class="res-sub-row"><span>${esc(r.k)}</span><b>${esc(r.v)}</b></div>`).join('');
     return `<div class="res-pal-group"><span class="res-pal-group-label">${esc(label)}</span>${chips?`<div class="res-pal-row" style="--sw-cols:${cols.length}">${chips}</div>`:''}<div class="res-sub-list">${rows}</div></div>`;
   };
 
-  const leftHtml=`<div class="res-dossier-left"><span class="res-dna-eyebrow">Material Dossier</span><div class="res-pal-groups">${renderColorSection('Base Colors',baseColors,basePrimary,baseSecondary,baseIrreg)}${renderColorSection('Vein Colors',veinColors,veinPrimary,veinSecondary,veinIrreg)}</div></div>`;
+  const leftHtml=`<div class="res-dossier-left"><span class="res-dna-eyebrow">Material Dossier</span><div class="res-pal-groups">${renderColorSection('Base Colors',baseColors,baseEntries,baseIrreg)}${renderColorSection('Vein Colors',veinColors,veinEntries,veinIrreg)}</div></div>`;
 
   const veinThickness=p.veinCharacteristics?.thickness||(t.pattern_type==='brecciated_chunky'?'Broad chunky bands & fragments':t.vein_density==='heavy_dramatic'?'Mixed medium to bold ribbons':'Fine to medium natural veins');
   const veinDensity=p.veinCharacteristics?.density||(t.vein_density?fmtTag(t.vein_density):'Moderate');
@@ -1750,12 +1758,14 @@ function renderStoneDna(el,s2,swatches){
 
   const cz=p.colorZones||{};
   const hasZones=typeof cz.hasZones==='boolean'?cz.hasZones:(t.color_distribution==='zoned_patches'||t.color_distribution==='high_contrast_islands');
+  const syncedBaseSummary=baseEntries.map(e=>`${e.k}: ${e.v}`).join(' · ');
+  const syncedVeinSummary=veinEntries.map(e=>`${e.k}: ${e.v}`).join(' · ');
   const zoneRows=hasZones
     ?[
       {k:'Detected',v:'Yes'},
       {k:'Area Coverage',v:cz.areaCoverage||'Distinct localized patches across slab'},
-      {k:'Base Color',v:cz.baseColor||`Primary: ${basePrimary} / Secondary: ${baseSecondary}`},
-      {k:'Vein Color',v:cz.veinColor||`Primary: ${veinPrimary} / Secondary: ${veinSecondary}`},
+      {k:'Base Color',v:syncedBaseSummary},
+      {k:'Vein Color',v:syncedVeinSummary},
       {k:'Grain Characteristics',v:cz.grain||grainStructure}
     ]
     :[
