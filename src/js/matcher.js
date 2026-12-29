@@ -1274,100 +1274,306 @@ function startVeinLaserScan(img,crop,canvas){
   const sy=Math.max(0,Math.floor(H*(crop?.y0??0.16)));
   const sw=Math.max(1,Math.floor(W*((crop?.x1??0.86)-(crop?.x0??0.14))));
   const sh=Math.max(1,Math.floor(H*((crop?.y1??0.84)-(crop?.y0??0.16))));
-  const cw=260,ch=Math.max(120,Math.min(260,Math.round(cw*(sh/Math.max(1,sw)))));
-  canvas.width=cw;canvas.height=ch;
+
+  // High-DPI display canvas for razor-sharp eyedropper reticles & HEX tags
+  const cssW=Math.max(220,Math.round(canvas.clientWidth||320));
+  const cssH=Math.max(140,Math.round(canvas.clientHeight||Math.round(cssW*(sh/Math.max(1,sw)))));
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.round(cssW*dpr);
+  canvas.height=Math.round(cssH*dpr);
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx)return ()=>{};
 
-  // Sample actual framed stone pixels & trace real vein edges via Sobel gradient
+  // Sample framed stone pixels at fast analysis resolution & trace real vein edges via Sobel
+  const aw=220,ah=Math.max(110,Math.min(220,Math.round(aw*(sh/Math.max(1,sw)))));
   const tmp=document.createElement('canvas');
-  tmp.width=cw;tmp.height=ch;
+  tmp.width=aw;tmp.height=ah;
   const tctx=tmp.getContext('2d',{willReadFrequently:true});
-  tctx.drawImage(img,sx,sy,sw,sh,0,0,cw,ch);
-  const src=tctx.getImageData(0,0,cw,ch).data;
-  const gray=new Float32Array(cw*ch);
-  for(let i=0;i<cw*ch;i++)gray[i]=0.299*src[i*4]+0.587*src[i*4+1]+0.114*src[i*4+2];
+  tctx.drawImage(img,sx,sy,sw,sh,0,0,aw,ah);
+  const src=tctx.getImageData(0,0,aw,ah).data;
+  const gray=new Float32Array(aw*ah);
+  for(let i=0;i<aw*ah;i++)gray[i]=0.299*src[i*4]+0.587*src[i*4+1]+0.114*src[i*4+2];
 
-  // Build transparent gold vein-map layer from real stone veins
   const veinLayer=document.createElement('canvas');
-  veinLayer.width=cw;veinLayer.height=ch;
+  veinLayer.width=aw;veinLayer.height=ah;
   const vctx=veinLayer.getContext('2d');
-  const vImg=vctx.createImageData(cw,ch);
+  const vImg=vctx.createImageData(aw,ah);
   const vd=vImg.data;
-  const mags=new Float32Array(cw*ch);
+  const mags=new Float32Array(aw*ah);
   let maxMag=1;
-  for(let y=1;y<ch-1;y++){
-    for(let x=1;x<cw-1;x++){
-      const idx=y*cw+x;
-      const gx=-gray[idx-cw-1]-2*gray[idx-1]-gray[idx+cw-1]+gray[idx-cw+1]+2*gray[idx+1]+gray[idx+cw+1];
-      const gy=-gray[idx-cw-1]-2*gray[idx-cw]-gray[idx-cw+1]+gray[idx+cw-1]+2*gray[idx+cw]+gray[idx+cw+1];
+  for(let y=1;y<ah-1;y++){
+    for(let x=1;x<aw-1;x++){
+      const idx=y*aw+x;
+      const gx=-gray[idx-aw-1]-2*gray[idx-1]-gray[idx+aw-1]+gray[idx-aw+1]+2*gray[idx+1]+gray[idx+aw+1];
+      const gy=-gray[idx-aw-1]-2*gray[idx-aw]-gray[idx-aw+1]+gray[idx+aw-1]+2*gray[idx+aw]+gray[idx+aw+1];
       const m=Math.hypot(gx,gy);
       mags[idx]=m;
       if(m>maxMag)maxMag=m;
     }
   }
-  // Adaptive threshold so fine and bold veins both trace crisply
   const thresh=Math.max(26,maxMag*0.14);
-  for(let i=0;i<cw*ch;i++){
+  for(let i=0;i<aw*ah;i++){
     const m=mags[i];
     if(m>thresh){
       const strength=Math.min(1,(m-thresh)/(maxMag*0.42+1));
       const p=i*4;
-      // Luminous champagne-gold vein tracing (#e6c785)
-      vd[p]=232;
-      vd[p+1]=198;
-      vd[p+2]=128;
-      vd[p+3]=Math.round(65+strength*185);
+      vd[p]=232;vd[p+1]=198;vd[p+2]=128;
+      vd[p+3]=Math.round(60+strength*175);
     }
   }
   vctx.putImageData(vImg,0,0);
 
+  // Automatic pixel-accurate eyedropper sampling: 3 distinct BASE points + 2 distinct VEIN points
+  const samplePatchRgb=(cx,cy)=>{
+    let sr=0,sg=0,sb=0,cnt=0;
+    for(let dy=-2;dy<=2;dy++){
+      const yy=Math.max(0,Math.min(ah-1,cy+dy));
+      for(let dx=-2;dx<=2;dx++){
+        const xx=Math.max(0,Math.min(aw-1,cx+dx));
+        const p=(yy*aw+xx)*4;
+        sr+=src[p];sg+=src[p+1];sb+=src[p+2];cnt++;
+      }
+    }
+    const r=Math.round(sr/cnt),g=Math.round(sg/cnt),b=Math.round(sb/cnt);
+    const hex='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+    return{r,g,b,hex,lab:rgbToLab(r,g,b)};
+  };
+
+  const baseCands=[],veinCands=[];
+  const padX=Math.max(12,Math.floor(aw*0.12)),padY=Math.max(12,Math.floor(ah*0.12));
+  const step=Math.max(4,Math.floor(Math.min(aw,ah)/28));
+  for(let y=padY;y<ah-padY;y+=step){
+    for(let x=padX;x<aw-padX;x+=step){
+      const idx=y*aw+x;
+      const m=mags[idx];
+      const sp=samplePatchRgb(x,y);
+      if(m<thresh*0.65)baseCands.push({nx:x/aw,ny:y/ah,m,...sp});
+      else if(m>=thresh*1.12)veinCands.push({nx:x/aw,ny:y/ah,m,...sp});
+    }
+  }
+  // Prefer smooth low-gradient base pixels and crisp high-gradient vein pixels
+  baseCands.sort((a,b)=>a.m-b.m);
+  veinCands.sort((a,b)=>b.m-a.m);
+
+  const pins=[];
+  const pickDistinct=(pool,kind,maxN,minDe,minDist)=>{
+    let picked=0;
+    for(const c of pool){
+      const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist);
+      const diffColor=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
+      if(farEnough&&diffColor){
+        pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
+        picked++;
+        if(picked>=maxN)break;
+      }
+    }
+    if(picked<maxN){
+      for(const c of pool){
+        const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist*0.72);
+        const diffColor=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe*0.5);
+        if(farEnough&&diffColor){
+          pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
+          picked++;
+          if(picked>=maxN)break;
+        }
+      }
+    }
+  };
+  pickDistinct(baseCands,'BASE',3,10,0.20);
+  pickDistinct(veinCands,'VEIN',2,10,0.18);
+  pins.sort((a,b)=>a.ny-b.ny);
+  pins.forEach((p,idx)=>{
+    p.lockMs=260+idx*310;
+  });
+
+  const easeOut=(t)=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
+  const easeInOut=(t)=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
   let rafId=0,stopped=false;
   const startTs=performance.now();
-  const cycleMs=1700;
+  const cycleMs=1750;
   const draw=(now)=>{
     if(stopped)return;
-    const elapsed=(now-startTs)%(cycleMs*2);
+    const totalElapsed=now-startTs;
+    const elapsed=totalElapsed%(cycleMs*2);
     const prog=elapsed<=cycleMs?(elapsed/cycleMs):(2-elapsed/cycleMs);
-    const beamY=prog*ch;
-    ctx.clearRect(0,0,cw,ch);
+    const beamY=prog*cssH;
 
-    // Subtle dark architectural scan wash above beam + glowing traced real veins
-    const revealH=Math.max(0,Math.min(ch,beamY));
+    ctx.save();
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,cssW,cssH);
+
+    // 1. Subtle architectural scan wash + glowing traced real Sobel veins
+    const revealH=Math.max(0,Math.min(cssH,beamY));
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0,0,cw,revealH);
+    ctx.rect(0,0,cssW,revealH);
     ctx.clip();
-    ctx.fillStyle='rgba(8,8,7,0.22)';
-    ctx.fillRect(0,0,cw,revealH);
-    ctx.drawImage(veinLayer,0,0);
+    ctx.fillStyle='rgba(8,8,7,0.20)';
+    ctx.fillRect(0,0,cssW,revealH);
+    ctx.drawImage(veinLayer,0,0,cssW,cssH);
     ctx.restore();
 
-    // Extra bright vein highlight band right behind the laser beam
-    const bandTop=Math.max(0,beamY-28);
+    // Bright vein highlight band right behind the laser sweep
+    const bandTop=Math.max(0,beamY-26);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0,bandTop,cw,Math.min(ch-bandTop,34));
+    ctx.rect(0,bandTop,cssW,Math.min(cssH-bandTop,32));
     ctx.clip();
-    ctx.globalAlpha=0.95;
-    ctx.drawImage(veinLayer,0,0);
+    ctx.globalAlpha=0.92;
+    ctx.drawImage(veinLayer,0,0,cssW,cssH);
     ctx.restore();
 
     // Crisp gold laser sweep line
-    const grad=ctx.createLinearGradient(0,Math.max(0,beamY-22),0,beamY+4);
+    const grad=ctx.createLinearGradient(0,Math.max(0,beamY-20),0,beamY+3);
     grad.addColorStop(0,'rgba(212,182,122,0)');
     grad.addColorStop(0.85,'rgba(212,182,122,0.34)');
     grad.addColorStop(1,'rgba(240,214,159,0.95)');
     ctx.fillStyle=grad;
-    ctx.fillRect(0,Math.max(0,beamY-22),cw,24);
+    ctx.fillRect(0,Math.max(0,beamY-20),cssW,22);
 
+    // 2. Animated automatic eyedropper pins + floating loupe cursor
+    if(pins.length){
+      // Draw locked pins & sonar lock-in ripples
+      for(let i=0;i<pins.length;i++){
+        const pin=pins[i];
+        if(totalElapsed<pin.lockMs)continue;
+        const dt=totalElapsed-pin.lockMs;
+        const pop=easeOut(dt/240);
+        const px=pin.nx*cssW;
+        const py=pin.ny*cssH;
+
+        // Expanding gold lock-in sonar ripple
+        if(dt<560){
+          const rip=dt/560;
+          ctx.beginPath();
+          ctx.arc(px,py,6+rip*22,0,Math.PI*2);
+          ctx.strokeStyle=`rgba(232,198,128,${(1-rip)*0.85})`;
+          ctx.lineWidth=1.2;
+          ctx.stroke();
+        }
+
+        // Precision outer gold ring + inner sampled color dot
+        const r=5.5*pop;
+        ctx.beginPath();
+        ctx.arc(px,py,r+3,0,Math.PI*2);
+        ctx.fillStyle='rgba(10,10,9,0.72)';
+        ctx.fill();
+        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.95)':'rgba(255,255,255,0.92)';
+        ctx.lineWidth=1.25;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(px,py,r,0,Math.PI*2);
+        ctx.fillStyle=pin.hex;
+        ctx.fill();
+
+        // Sharp 90° architectural micro-badge (BASE #HEX or VEIN #HEX)
+        const label=`${pin.kind} ${pin.hex}`;
+        ctx.font='600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const tw=ctx.measureText(label).width;
+        const bw=tw+22,bh=18;
+        const placeLeft=px>cssW*0.56;
+        const bx=placeLeft?Math.max(6,px-14-bw):Math.min(cssW-bw-6,px+14);
+        const by=Math.max(6,Math.min(cssH-bh-6,py-bh/2));
+
+        ctx.save();
+        ctx.globalAlpha=pop;
+        // Thin architectural leader line
+        ctx.beginPath();
+        ctx.moveTo(px+(placeLeft?-8:8),py);
+        ctx.lineTo(placeLeft?bx+bw:bx,by+bh/2);
+        ctx.strokeStyle='rgba(232,198,128,0.65)';
+        ctx.lineWidth=1;
+        ctx.stroke();
+
+        // Sharp 90° dark tag box
+        ctx.fillStyle='rgba(10,10,9,0.84)';
+        ctx.fillRect(bx,by,bw,bh);
+        ctx.strokeStyle='rgba(255,255,255,0.22)';
+        ctx.lineWidth=0.8;
+        ctx.strokeRect(bx+0.4,by+0.4,bw-0.8,bh-0.8);
+
+        // Live color swatch square inside badge
+        ctx.fillStyle=pin.hex;
+        ctx.fillRect(bx+4,by+4,10,10);
+        ctx.strokeStyle='rgba(255,255,255,0.35)';
+        ctx.strokeRect(bx+4,by+4,10,10);
+
+        // Crisp HEX label
+        ctx.fillStyle='#f3f0ea';
+        ctx.textBaseline='middle';
+        ctx.fillText(label,bx+18,by+bh/2+0.5);
+        ctx.restore();
+      }
+
+      // Gliding precision eyedropper loupe moving sequentially from pin to pin
+      const lastPin=pins[pins.length-1];
+      if(totalElapsed<lastPin.lockMs+320){
+        let curX=pins[0].nx*cssW,curY=pins[0].ny*cssH;
+        let activeIdx=0;
+        for(let i=0;i<pins.length;i++){
+          if(totalElapsed>=pins[i].lockMs)activeIdx=i;
+        }
+        const nextIdx=Math.min(pins.length-1,activeIdx+1);
+        if(totalElapsed<pins[0].lockMs){
+          const t0=easeInOut(totalElapsed/Math.max(1,pins[0].lockMs));
+          curX=cssW*0.5+(pins[0].nx*cssW-cssW*0.5)*t0;
+          curY=12+(pins[0].ny*cssH-12)*t0;
+        }else if(nextIdx>activeIdx){
+          const span=Math.max(1,pins[nextIdx].lockMs-pins[activeIdx].lockMs);
+          const local=(totalElapsed-pins[activeIdx].lockMs)/span;
+          // Pause briefly at locked pin, then glide smoothly to next sample point
+          const moveT=local<0.32?0:easeInOut((local-0.32)/0.68);
+          curX=pins[activeIdx].nx*cssW+(pins[nextIdx].nx*cssW-pins[activeIdx].nx*cssW)*moveT;
+          curY=pins[activeIdx].ny*cssH+(pins[nextIdx].ny*cssH-pins[activeIdx].ny*cssH)*moveT;
+        }else{
+          curX=lastPin.nx*cssW;curY=lastPin.ny*cssH;
+        }
+        // Sample the live pixel color directly under the gliding eyedropper loupe
+        const ax=Math.max(0,Math.min(aw-1,Math.round((curX/cssW)*aw)));
+        const ay=Math.max(0,Math.min(ah-1,Math.round((curY/cssH)*ah)));
+        const lp=(ay*aw+ax)*4;
+        const liveRgb=`rgb(${src[lp]},${src[lp+1]},${src[lp+2]})`;
+
+        // Eyedropper loupe ring with live sampled color rim + precision crosshair
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(curX,curY,15,0,Math.PI*2);
+        ctx.strokeStyle=liveRgb;
+        ctx.lineWidth=4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(curX,curY,17.5,0,Math.PI*2);
+        ctx.strokeStyle='rgba(240,214,159,0.95)';
+        ctx.lineWidth=1.1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(curX,curY,12.5,0,Math.PI*2);
+        ctx.strokeStyle='rgba(10,10,9,0.75)';
+        ctx.lineWidth=1;
+        ctx.stroke();
+
+        // Center hairline crosshair
+        ctx.beginPath();
+        ctx.moveTo(curX-5,curY);ctx.lineTo(curX+5,curY);
+        ctx.moveTo(curX,curY-5);ctx.lineTo(curX,curY+5);
+        ctx.strokeStyle='rgba(255,255,255,0.92)';
+        ctx.lineWidth=1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
     rafId=requestAnimationFrame(draw);
   };
   rafId=requestAnimationFrame(draw);
   return ()=>{
     stopped=true;
     if(rafId)cancelAnimationFrame(rafId);
-    ctx.clearRect(0,0,cw,ch);
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
   };
 }
 
@@ -1816,12 +2022,12 @@ export function initMatcherListeners() {
     S.matches=null;
     lens.classList.add('is-scanning');
     const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'));
-    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Tracing veins, colors & texture…';}
-    updateCropHint('Tracing stone veins, base color, gradient & mineral texture…');
+    if(scanBtn){scanBtn.disabled=true;scanBtn.textContent='Sampling veins & eyedropping colors…';}
+    updateCropHint('Tracing stone veins & automatically eyedropping base and vein colors…');
     try{
       const scanPromise=runAutoMatch();
-      // Keep the real vein-tracing laser visible for at least 1.6s so the user sees the slab veins traced
-      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,1600))]);
+      // Keep the vein-tracing laser + 5-point eyedropper sequence visible for at least 2.1s
+      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,2100))]);
     }finally{
       stopLaser();
       isScanningInReview=false;
