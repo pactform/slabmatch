@@ -1555,7 +1555,9 @@ export default async function handler(req, res) {
 
     const labFallbackTags = inferTagsFromLab(activeLab, recognizedTone, recognizedSubType);
     const topMatchAlbKey = topVisualMatch ? String(topVisualMatch.code || '').replace(/-\d{2}$/, '') : '';
-    const catMatchTags = (isConfirmedInCatalogue && topMatchAlbKey) ? (slabTagsMap.get(topMatchAlbKey) || null) : null;
+    const catMatchTags = (isConfirmedInCatalogue && topVisualMatch)
+      ? (slabTags.get(topVisualMatch.code) || slabTags.get(topMatchAlbKey) || null)
+      : null;
     const visionTags = (visionRes?.data?.tags && typeof visionRes.data.tags === 'object') ? visionRes.data.tags : null;
     const mergedTags = {};
     for (const k of ['base_color', 'vein_color', 'pattern_type', 'vein_density', 'vein_direction', 'color_distribution', 'translucency', 'contrast_level']) {
