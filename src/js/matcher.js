@@ -1505,100 +1505,6 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes,stonePolygon){
   }
   vctx.putImageData(vImg,0,0);
 
-  // Automatic pixel-accurate eyedropper sampling strictly on unobstructed stone pixels inside polygon
-  const samplePatchRgb=(cx,cy)=>{
-    let sr=0,sg=0,sb=0,cnt=0;
-    for(let dy=-2;dy<=2;dy++){
-      const yy=Math.max(0,Math.min(ah-1,cy+dy));
-      for(let dx=-2;dx<=2;dx++){
-        const xx=Math.max(0,Math.min(aw-1,cx+dx));
-        if(hasMask&&isExcludedNorm(xx/aw,yy/ah,0.015))continue;
-        const p=(yy*aw+xx)*4;
-        sr+=src[p];sg+=src[p+1];sb+=src[p+2];cnt++;
-      }
-    }
-    if(!cnt)return null;
-    const r=Math.round(sr/cnt),g=Math.round(sg/cnt),b=Math.round(sb/cnt);
-    const hex='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
-    return{r,g,b,hex,lab:rgbToLab(r,g,b)};
-  };
-
-  const baseCands=[],veinCands=[],allSamples=[];
-  const padX=Math.max(6,Math.floor(aw*0.05)),padY=Math.max(6,Math.floor(ah*0.05));
-  const step=Math.max(4,Math.floor(Math.min(aw,ah)/30));
-  for(let y=padY;y<ah-padY;y+=step){
-    const ny=y/ah;
-    for(let x=padX;x<aw-padX;x+=step){
-      const nx=x/aw;
-      if(hasMask&&isExcludedNorm(nx,ny,0.022))continue;
-      const idx=y*aw+x;
-      const m=mags[idx];
-      const sp=samplePatchRgb(x,y);
-      if(!sp)continue;
-      allSamples.push({nx,ny,m,...sp});
-    }
-  }
-  // Separate true BASE ground vs VEIN pixels using luminance distribution + Lab contrast + Sobel edges
-  const byLum=allSamples.slice().sort((a,b)=>a.lab[0]-b.lab[0]);
-  const nS=Math.max(1,byLum.length);
-  const medL=byLum[nS>>1]?.lab[0]??60;
-  const isLightStone=medL>=46;
-  const groundSlice=isLightStone
-    ?byLum.slice(Math.floor(nS*0.42),Math.max(Math.floor(nS*0.42)+1,Math.floor(nS*0.92)))
-    :byLum.slice(Math.floor(nS*0.08),Math.max(Math.floor(nS*0.08)+1,Math.floor(nS*0.58)));
-  let gL=0,gA=0,gB=0;
-  for(const s of groundSlice){gL+=s.lab[0];gA+=s.lab[1];gB+=s.lab[2];}
-  gL/=Math.max(1,groundSlice.length);gA/=Math.max(1,groundSlice.length);gB/=Math.max(1,groundSlice.length);
-  const cutLowL=byLum[Math.floor(nS*0.28)]?.lab[0]??35;
-  const cutHighL=byLum[Math.floor(nS*0.72)]?.lab[0]??72;
-
-  for(const s of allSamples){
-    const deFromGround=Math.hypot(s.lab[0]-gL,s.lab[1]-gA,s.lab[2]-gB);
-    const isVeinLum=isLightStone?(s.lab[0]<=cutLowL):(s.lab[0]>=cutHighL);
-    const isVein=isVeinLum||deFromGround>=18||(s.m>=thresh*1.12&&deFromGround>=10);
-    if(isVein){
-      veinCands.push({...s,veinScore:deFromGround+s.m*0.22});
-    }else if(s.m<thresh*0.85){
-      baseCands.push({...s,baseScore:deFromGround+s.m*0.25});
-    }
-  }
-  // Strongest contrast veins first; cleanest ground pixels first
-  veinCands.sort((a,b)=>b.veinScore-a.veinScore);
-  baseCands.sort((a,b)=>a.baseScore-b.baseScore);
-
-  const pins=[];
-  const pickDistinct=(pool,kind,minDe,minDist)=>{
-    for(const c of pool){
-      const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist);
-      const diffInKind=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
-      if(farEnough&&diffInKind){
-        pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
-      }
-    }
-  };
-  // Pick distinct VEIN colors first so veins are never crowded out by BASE pins, then all distinct BASE colors
-  pickDistinct(veinCands,'VEIN',12,0.11);
-  pickDistinct(baseCands,'BASE',12,0.11);
-  if(!pins.some(p=>p.kind==='VEIN')&&veinCands.length){
-    pickDistinct(veinCands,'VEIN',7,0.09);
-  }
-  if(!pins.some(p=>p.kind==='BASE')&&baseCands.length){
-    pickDistinct(baseCands,'BASE',7,0.09);
-  }
-  // Save the EXACT eyedropped BASE & VEIN hex lists so Material Dossier matches 1-to-1
-  S.eyedroppedPalette={
-    baseColors:pins.filter(p=>p.kind==='BASE').map(p=>p.hex),
-    veinColors:pins.filter(p=>p.kind==='VEIN').map(p=>p.hex)
-  };
-  pins.sort((a,b)=>a.ny-b.ny);
-  const stepMs=Math.max(120,Math.min(280,Math.round(1600/Math.max(1,pins.length))));
-  pins.forEach((p,idx)=>{
-    p.lockMs=220+idx*stepMs;
-  });
-
-  const easeOut=(t)=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
-  const easeInOut=(t)=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-
   let rafId=0,stopped=false;
   const startTs=performance.now();
   const cycleMs=1750;
@@ -1642,7 +1548,7 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes,stonePolygon){
     ctx.fillStyle=grad;
     ctx.fillRect(0,Math.max(0,beamY-20),cssW,22);
 
-    // 1b. Architectural exclusion mask outside perspective stone polygon & over non-stone objects (TV, watch, jewelry, furniture)
+    // 2. Architectural exclusion mask outside perspective stone polygon & over non-stone objects (TV, watch, jewelry, furniture)
     if(localPoly&&localPoly.length>=3){
       ctx.save();
       ctx.beginPath();
@@ -1680,139 +1586,6 @@ function startVeinLaserScan(img,crop,canvas,excludeBoxes,stonePolygon){
         }
       }
       ctx.restore();
-    }
-
-    // 2. Animated automatic eyedropper pins + floating loupe cursor
-    if(pins.length){
-      // Draw locked pins & sonar lock-in ripples
-      for(let i=0;i<pins.length;i++){
-        const pin=pins[i];
-        if(totalElapsed<pin.lockMs)continue;
-        const dt=totalElapsed-pin.lockMs;
-        const pop=easeOut(dt/240);
-        const px=pin.nx*cssW;
-        const py=pin.ny*cssH;
-
-        // Expanding gold lock-in sonar ripple
-        if(dt<560){
-          const rip=dt/560;
-          ctx.beginPath();
-          ctx.arc(px,py,6+rip*22,0,Math.PI*2);
-          ctx.strokeStyle=`rgba(232,198,128,${(1-rip)*0.85})`;
-          ctx.lineWidth=1.2;
-          ctx.stroke();
-        }
-
-        // Precision outer gold ring + inner sampled color dot
-        const r=5.5*pop;
-        ctx.beginPath();
-        ctx.arc(px,py,r+3,0,Math.PI*2);
-        ctx.fillStyle='rgba(10,10,9,0.72)';
-        ctx.fill();
-        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.95)':'rgba(255,255,255,0.92)';
-        ctx.lineWidth=1.25;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(px,py,r,0,Math.PI*2);
-        ctx.fillStyle=pin.hex;
-        ctx.fill();
-
-        // Sharp 90° architectural micro-badge (BASE COLOR #HEX or VEIN COLOR #HEX)
-        const label=`${pin.kind==='VEIN'?'VEIN COLOR':'BASE COLOR'} ${pin.hex}`;
-        ctx.font='600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-        const tw=ctx.measureText(label).width;
-        const bw=tw+22,bh=18;
-        const placeLeft=px>cssW*0.54;
-        const bx=placeLeft?Math.max(6,px-14-bw):Math.min(cssW-bw-6,px+14);
-        const by=Math.max(6,Math.min(cssH-bh-6,py-bh/2));
-
-        ctx.save();
-        ctx.globalAlpha=pop;
-        // Thin architectural leader line
-        ctx.beginPath();
-        ctx.moveTo(px+(placeLeft?-8:8),py);
-        ctx.lineTo(placeLeft?bx+bw:bx,by+bh/2);
-        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.85)':'rgba(255,255,255,0.55)';
-        ctx.lineWidth=1;
-        ctx.stroke();
-
-        // Sharp 90° dark tag box
-        ctx.fillStyle='rgba(10,10,9,0.86)';
-        ctx.fillRect(bx,by,bw,bh);
-        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.55)':'rgba(255,255,255,0.22)';
-        ctx.lineWidth=0.8;
-        ctx.strokeRect(bx+0.4,by+0.4,bw-0.8,bh-0.8);
-
-        // Live color swatch square inside badge
-        ctx.fillStyle=pin.hex;
-        ctx.fillRect(bx+4,by+4,10,10);
-        ctx.strokeStyle='rgba(255,255,255,0.35)';
-        ctx.strokeRect(bx+4,by+4,10,10);
-
-        // Crisp label (gold accent for VEIN COLOR, warm white for BASE COLOR)
-        ctx.fillStyle=pin.kind==='VEIN'?'#ebd29b':'#f3f0ea';
-        ctx.textBaseline='middle';
-        ctx.fillText(label,bx+18,by+bh/2+0.5);
-        ctx.restore();
-      }
-
-      // Gliding precision eyedropper loupe moving sequentially from pin to pin
-      const lastPin=pins[pins.length-1];
-      if(totalElapsed<lastPin.lockMs+320){
-        let curX=pins[0].nx*cssW,curY=pins[0].ny*cssH;
-        let activeIdx=0;
-        for(let i=0;i<pins.length;i++){
-          if(totalElapsed>=pins[i].lockMs)activeIdx=i;
-        }
-        const nextIdx=Math.min(pins.length-1,activeIdx+1);
-        if(totalElapsed<pins[0].lockMs){
-          const t0=easeInOut(totalElapsed/Math.max(1,pins[0].lockMs));
-          curX=cssW*0.5+(pins[0].nx*cssW-cssW*0.5)*t0;
-          curY=12+(pins[0].ny*cssH-12)*t0;
-        }else if(nextIdx>activeIdx){
-          const span=Math.max(1,pins[nextIdx].lockMs-pins[activeIdx].lockMs);
-          const local=(totalElapsed-pins[activeIdx].lockMs)/span;
-          // Pause briefly at locked pin, then glide smoothly to next sample point
-          const moveT=local<0.32?0:easeInOut((local-0.32)/0.68);
-          curX=pins[activeIdx].nx*cssW+(pins[nextIdx].nx*cssW-pins[activeIdx].nx*cssW)*moveT;
-          curY=pins[activeIdx].ny*cssH+(pins[nextIdx].ny*cssH-pins[activeIdx].ny*cssH)*moveT;
-        }else{
-          curX=lastPin.nx*cssW;curY=lastPin.ny*cssH;
-        }
-        // Sample the live pixel color directly under the gliding eyedropper loupe
-        const ax=Math.max(0,Math.min(aw-1,Math.round((curX/cssW)*aw)));
-        const ay=Math.max(0,Math.min(ah-1,Math.round((curY/cssH)*ah)));
-        const lp=(ay*aw+ax)*4;
-        const liveRgb=`rgb(${src[lp]},${src[lp+1]},${src[lp+2]})`;
-
-        // Eyedropper loupe ring with live sampled color rim + precision crosshair
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(curX,curY,15,0,Math.PI*2);
-        ctx.strokeStyle=liveRgb;
-        ctx.lineWidth=4;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(curX,curY,17.5,0,Math.PI*2);
-        ctx.strokeStyle='rgba(240,214,159,0.95)';
-        ctx.lineWidth=1.1;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(curX,curY,12.5,0,Math.PI*2);
-        ctx.strokeStyle='rgba(10,10,9,0.75)';
-        ctx.lineWidth=1;
-        ctx.stroke();
-
-        // Center hairline crosshair
-        ctx.beginPath();
-        ctx.moveTo(curX-5,curY);ctx.lineTo(curX+5,curY);
-        ctx.moveTo(curX,curY-5);ctx.lineTo(curX,curY+5);
-        ctx.strokeStyle='rgba(255,255,255,0.92)';
-        ctx.lineWidth=1;
-        ctx.stroke();
-        ctx.restore();
-      }
     }
 
     ctx.restore();
@@ -1921,92 +1694,10 @@ function inferClientTagsFromSig(sig,s2){
   return out;
 }
 
-function renderStoneDna(el,s2,swatches){
+function renderStoneDna(el){
   if(!el)return;
-  const t=s2?.tags||{};
-  const p=s2?.profile||{};
-  const baseColors=Array.isArray(swatches?.baseColors)?swatches.baseColors.filter(Boolean):(swatches?.baseHex?[swatches.baseHex]:[]);
-  const veinColors=Array.isArray(swatches?.veinColors)?swatches.veinColors.filter(Boolean):(swatches?.veinHex?[swatches.veinHex]:[]);
-  const hasAny=Boolean(t.base_color||baseColors.length||veinColors.length||s2?.stoneType);
-  if(!hasAny){el.hidden=true;el.innerHTML='';return;}
-
-  const stoneType=s2?.stoneType||'Natural Stone';
-  const finish=s2?.finish||'Polished';
-
-  const slotLabel=(idx)=>idx===0?'Primary':idx===1?'Secondary':idx===2?'Tertiary':`Color ${idx+1}`;
-  const buildColorEntries=(cols,fallbackName)=>{
-    if(cols.length){
-      return cols.map((hex,idx)=>({
-        k:slotLabel(idx),
-        name:nameHexShade(hex)||fallbackName,
-        hex:String(hex).toUpperCase(),
-        v:`${nameHexShade(hex)||fallbackName} (${String(hex).toUpperCase()})`
-      }));
-    }
-    return [{k:'Primary',name:fallbackName,hex:'',v:fallbackName}];
-  };
-
-  const baseEntries=buildColorEntries(baseColors,p.baseColors?.primary||(t.base_color?fmtTag(t.base_color):'Natural Stone'));
-  const veinEntries=buildColorEntries(veinColors,p.veinColors?.primary||(t.vein_color?fmtTag(t.vein_color):'Mineral Vein'));
-  const baseIrreg=p.baseColors?.irregularity||(t.color_distribution==='uniform_base'?'Minimal / uniform ground':t.color_distribution?fmtTag(t.color_distribution):'Subtle natural tone shift');
-  const veinIrreg=p.veinColors?.irregularity||(t.contrast_level==='high_bold'?'Sharp mineral edges with tonal halos':'Soft blended transitions');
-
-  const renderColorColumn=(label,entries,irr)=>{
-    const tiles=entries.map(e=>`<div class="res-swatch-tile"><span class="res-swatch-bar" style="background:${esc(e.hex||'#262624')}"></span><div class="res-swatch-info"><span class="res-swatch-role">${esc(e.k)}</span><b class="res-swatch-name">${esc(e.name)}</b>${e.hex?`<small class="res-swatch-hex">${esc(e.hex)}</small>`:''}</div></div>`).join('');
-    return `<div class="res-pal-col"><div class="res-pal-col-head"><span class="res-pal-group-label">${esc(label)}</span><span class="res-pal-count">${entries.length} detected</span></div><div class="res-swatch-grid">${tiles}</div><div class="res-pal-irreg"><span>Irregularity</span><p>${esc(irr)}</p></div></div>`;
-  };
-
-  const paletteBand=`<div class="res-dossier-top"><div class="res-dossier-head"><span class="res-dna-eyebrow">Material Dossier</span><span class="res-dna-class">${esc(stoneType)} · ${esc(finish)}</span></div><div class="res-pal-split">${renderColorColumn('Base Colors',baseEntries,baseIrreg)}${renderColorColumn('Vein Colors',veinEntries,veinIrreg)}</div></div>`;
-
-  const veinThickness=p.veinCharacteristics?.thickness||(t.pattern_type==='brecciated_chunky'?'Broad chunky bands & fragments':t.vein_density==='heavy_dramatic'?'Mixed medium to bold ribbons':'Fine to medium natural veins');
-  const veinDensity=p.veinCharacteristics?.density||(t.vein_density?fmtTag(t.vein_density):'Moderate');
-  const veinBranching=p.veinCharacteristics?.branching||(t.pattern_type==='webbed_net'?'Reticulated / webbed network':t.pattern_type==='brecciated_chunky'?'Fractured brecciated clusters':t.pattern_type==='banded_layered'?'Parallel layered non-branching':'Organic forking branches');
-  const veinDirection=p.veinCharacteristics?.directionality||(t.vein_direction?fmtTag(t.vein_direction):'Flowing Organic');
-  const veinSharpness=p.veinCharacteristics?.edgeSharpness||(t.contrast_level==='high_bold'?'Crisp-defined mineral edges':t.contrast_level==='low_subtle'?'Soft-feathered transitions':'Defined with subtle tonal halos');
-
-  const grainObj=typeof p.grainCharacteristics==='object'&&p.grainCharacteristics?p.grainCharacteristics:{structure:typeof p.grainCharacteristics==='string'?p.grainCharacteristics:'',crystalPockets:''};
-  const grainStructure=grainObj.structure||(s2?.stoneSubType==='pandora-crystalline'?'Coarse crystalline quartz structure':s2?.stoneSubType==='travertine'?'Porous linear sedimentary grain':'Fine micro-crystalline natural grain');
-  const crystalPockets=grainObj.crystalPockets||(s2?.stoneSubType==='pandora-crystalline'?'Yes — translucent quartz clusters & mineral pockets':'No — tight uniform stone matrix');
-
-  const translucencyText=t.translucency?fmtTag(t.translucency):'Opaque';
-  const contrastText=t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast';
-
-  const cz=p.colorZones||{};
-  const hasZones=typeof cz.hasZones==='boolean'?cz.hasZones:(t.color_distribution==='zoned_patches'||t.color_distribution==='high_contrast_islands');
-  const syncedBaseSummary=baseEntries.map(e=>`${e.k}: ${e.v}`).join(' · ');
-  const syncedVeinSummary=veinEntries.map(e=>`${e.k}: ${e.v}`).join(' · ');
-  const zoneRows=hasZones
-    ?[
-      {k:'Area Coverage',v:cz.areaCoverage||'Distinct localized patches across slab'},
-      {k:'Base Color',v:syncedBaseSummary},
-      {k:'Vein Color',v:syncedVeinSummary},
-      {k:'Grain Characteristics',v:cz.grain||grainStructure}
-    ]
-    :[];
-
-  const specialNotes=p.specialNotes||(t.pattern_type==='brecciated_chunky'?'Brecciated mineral islands & crystalline pockets; inspect full slab layout before cutting':'Continuous natural mineral movement; suitable for bookmatch & waterfall edges');
-
-  const mkBlock=(num,title,items)=>`<div class="res-spec-col"><div class="res-spec-col-head"><span class="res-spec-num">${esc(num)}</span><h4 class="res-spec-block-title">${esc(title)}</h4></div><dl class="res-spec-rows">${items.map(r=>`<div class="res-spec-item"><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl></div>`;
-
-  const specBand=`<div class="res-spec-grid">${mkBlock('01','Vein Characteristics',[
-    {k:'Thickness',v:veinThickness},
-    {k:'Density',v:veinDensity},
-    {k:'Branching',v:veinBranching},
-    {k:'Directionality',v:veinDirection},
-    {k:'Edge Sharpness',v:veinSharpness}
-  ])}${mkBlock('02','Structure & Optical',[
-    {k:'Geological Class',v:`${stoneType} · ${finish}`},
-    {k:'Grain Structure',v:grainStructure},
-    {k:'Crystal Pockets',v:crystalPockets},
-    {k:'Translucency',v:translucencyText},
-    {k:'Overall Contrast',v:contrastText}
-  ])}${mkBlock('03',hasZones?'Color Zones & Notes':'Special Notes',[
-    ...zoneRows,
-    {k:'Special Notes',v:specialNotes}
-  ])}</div>`;
-
-  el.hidden=false;
-  el.innerHTML=`${paletteBand}${specBand}`;
+  el.hidden=true;
+  el.innerHTML='';
 }
 
 /* results: minimalist architectural readout + sharp unobstructed gallery cards with live availability + selection toggle */
@@ -2078,10 +1769,20 @@ export function renderRes(){
   const variety=s2?.recognizedVariety||'';
   const hasDistinctVariety=Boolean(variety&&variety.toLowerCase()!==stoneType.toLowerCase());
   const displayStoneTitle=hasDistinctVariety?variety:stoneType;
-  if(kEl)kEl.textContent='Scanned stone reference';
-  if(titleEl){titleEl.hidden=true;titleEl.textContent='';}
-  if(tonesEl){tonesEl.hidden=true;tonesEl.textContent='';}
-  renderStoneDna(dnaEl,s2,meta.swatches||null);
+  if(kEl)kEl.textContent='Identified stone';
+  if(titleEl){
+    titleEl.hidden=false;
+    titleEl.textContent=displayStoneTitle;
+  }
+  if(tonesEl){
+    const metaParts=[];
+    if(hasDistinctVariety)metaParts.push(stoneType);
+    if(s2?.origin)metaParts.push(s2.origin);
+    if(s2?.finish)metaParts.push(`${s2.finish} finish`);
+    tonesEl.hidden=false;
+    tonesEl.textContent=metaParts.join(' · ')||stoneType;
+  }
+  renderStoneDna(dnaEl);
 
   const invStatus=s4.inventoryStatus||'not_in_inventory';
   const chatSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
@@ -2281,12 +1982,12 @@ export function initMatcherListeners() {
       await Promise.race([pendingLocateJob,new Promise(r=>setTimeout(r,3800))]);
     }
     const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'),S.excludeBoxes||[],S.userCropped?null:(S.stonePolygon||null));
-    if(scanBtn){scanBtn.textContent='Sampling veins & eyedropping colors…';}
-    updateCropHint((S.excludeBoxes&&S.excludeBoxes.length)?'Excluding non-stone objects · eyedropping slab base & vein colors…':'Tracing stone veins & automatically eyedropping slab base & vein colors…');
+    if(scanBtn){scanBtn.textContent='Tracing stone veins & identifying variety…';}
+    updateCropHint((S.excludeBoxes&&S.excludeBoxes.length)?'Excluding non-stone objects · tracing slab veins & identifying stone type…':'Tracing slab veins, pattern & identifying natural stone variety…');
     try{
       const scanPromise=runAutoMatch();
-      // Keep the vein-tracing laser + auto-eyedropper sequence visible for at least 2.1s
-      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,2100))]);
+      // Keep the vein-tracing laser visible for at least 1.7s
+      await Promise.all([scanPromise,new Promise(r=>setTimeout(r,1700))]);
     }finally{
       stopLaser();
       isScanningInReview=false;

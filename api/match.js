@@ -956,11 +956,12 @@ Return ONLY valid JSON with this exact schema:
   "notStoneReason": "",
   "box": [0.15, 0.20, 0.85, 0.80],
   "surfaceContext": "Kitchen island countertop",
-  "stoneType": "Natural Marble | Natural Quartzite | Natural Jadeite | Natural Travertine | Natural Granite",
+  "stoneType": "Natural Marble | Natural Quartzite | Natural Onyx | Natural Jadeite | Natural Travertine | Natural Granite | Natural Limestone",
   "stoneSubType": "white-marble | pandora-crystalline | jadeite-emerald | accent-marble | dark-marble | travertine | granite",
-  "recognizedVariety": "e.g. Calacatta White, Calacatta Gold, Arabescato Vagli, Pandora, Patagonia, Prada Green, Panda White, Fendi White, Blue Jade, Bulgari Purple, Roman Travertine (or leave empty if unsure)",
+  "recognizedVariety": "EXACT worldwide commercial stone trade name based on veining pattern, color, and mineral structure — e.g. Arabescato Vagli, Arabescato Corchia, Arabescato Altissimo, Calacatta Gold, Calacatta Viola, Calacatta Borghini, Statuario, Bianco Carrara, Volakas, Pietra Grey, Athens Grey, Fior di Bosco, Grigio Carnico, Nero Marquina, Sahara Noir, Portoro, Verde Alpi, Prada Green, Panda White, Fendi White, Taj Mahal, Patagonia, Pandora, White Macaubas, Super White, Cristallo, Blue Roma, Azul Macaubas, Honey Onyx, White Onyx, Green Onyx, Roman Travertine, Silver Travertine, Navona Travertine, Crema Marfil, Botticino, Dark Emperador, Light Emperador, Daino Reale, Rosso Levanto, Baida Jadeite, Blue Jade, Bulgari Purple",
+  "origin": "Typical quarry origin country, e.g. Italy, Brazil, Turkey, Iran, Spain, Greece, China, India, Pakistan, Mexico",
   "toneFamily": "White | Grey | Warm | Green | Dark",
-  "veiningStyle": "short phrase describing BOTH veining pattern and vein color, e.g. Diagonal gold & amber linear veining, Flowing grey & violet brecciated veining, Fine charcoal veining",
+  "veiningStyle": "short phrase describing veining pattern and vein color",
   "finish": "Polished | Honed / Matte | Leathered / Textured | Rough / Unfinished",
   "dominantTones": ["tone1", "tone2", "tone3"],
   "summary": "concise 1-sentence expert description of the isolated natural stone",
@@ -1008,12 +1009,15 @@ Return ONLY valid JSON with this exact schema:
 }
 Rules:
 - box must be normalized [x0, y0, x1, y1] between 0 and 1 tightly framing ONLY the natural stone surface (exclude cabinets/furniture).
-- stoneType MUST be geologically accurate and one of the 5 types above — NEVER a color description:
-  * Calacatta, Arabescato, Carrara, Statuario, Panda White, Fendi White/Pink, Bulgari/Viola, Prada Green / Verde Alpi -> "Natural Marble" (NOT Quartzite!)
-  * Pandora, Patagonia, Taj Mahal, Cristallo -> "Natural Quartzite"
+- stoneType MUST be geologically accurate and one of the 7 types above — NEVER a color description:
+  * Calacatta, Arabescato (Vagli / Corchia / Altissimo / Classico), Carrara, Statuario, Volakas, Pietra Grey, Athens Grey, Fior di Bosco, Grigio Carnico, Nero Marquina, Sahara Noir, Portoro, Crema Marfil, Emperador, Panda White, Fendi White/Pink, Bulgari/Viola, Prada Green / Verde Alpi -> "Natural Marble" (NOT Quartzite!)
+  * Pandora, Patagonia, Taj Mahal, White Macaubas, Super White, Cristallo, Blue Roma, Azul Macaubas, Mont Blanc -> "Natural Quartzite"
+  * Honey Onyx, White Onyx, Green Onyx, Pink Onyx -> "Natural Onyx"
   * Baida Jadeite, Emerald Jade, Blue Jade, Amazonite -> "Natural Jadeite"
-  * Travertine / Roman Travertine -> "Natural Travertine"
+  * Travertine / Roman Travertine / Silver Travertine / Navona -> "Natural Travertine"
   * Granite -> "Natural Granite"
+  * Limestone / Jura / Moca Cream -> "Natural Limestone"
+- ALWAYS identify the closest real worldwide commercial trade name in recognizedVariety (e.g. "Arabescato Vagli", "Taj Mahal", "Pietra Grey", "Calacatta Gold", "Pandora") from its veining & mineral structure.
 - toneFamily MUST be one of: White, Grey, Warm, Green, Dark (reflecting the stone's TRUE physical color, not warm/cool room lighting).`;
 
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1776,6 +1780,7 @@ export default async function handler(req, res) {
       stoneCategory: topGeo.category,
       stoneSubType: recognizedSubType,
       recognizedVariety,
+      origin: (visionRes?.data?.origin && String(visionRes.data.origin).trim()) || '',
       toneFamily: recognizedTone,
       veiningStyle: recognizedVeining,
       finish: recognizedFinish,
