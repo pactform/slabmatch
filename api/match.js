@@ -874,9 +874,13 @@ Return ONLY valid JSON with this exact schema:
       "thickness": "e.g. Mixed fine hairline (1-3 mm) & bold ribbons (15-30 mm)",
       "density": "e.g. Moderate with open breathing areas",
       "branching": "e.g. Forking / dendritic with secondary hairline offshoots",
-      "directionality": "e.g. Diagonal sweeping flow"
+      "directionality": "e.g. Diagonal sweeping flow",
+      "edgeSharpness": "e.g. Soft-feathered with subtle mineral halos (or Crisp-defined)"
     },
-    "grainCharacteristics": "e.g. Fine tight micro-crystalline marble grain with smooth polished reflection",
+    "grainCharacteristics": {
+      "structure": "e.g. Fine tight micro-crystalline marble grain",
+      "crystalPockets": "e.g. No — tight uniform matrix (or Yes — translucent quartz clusters & mineral flecks)"
+    },
     "colorZones": {
       "hasZones": true,
       "areaCoverage": "e.g. ~30% of slab in concentrated upper-right & center pockets (empty if hasZones is false)",
@@ -1614,8 +1618,17 @@ export default async function handler(req, res) {
         density: (rawProfile?.veinCharacteristics?.density && String(rawProfile.veinCharacteristics.density).trim()) || '',
         branching: (rawProfile?.veinCharacteristics?.branching && String(rawProfile.veinCharacteristics.branching).trim()) || '',
         directionality: (rawProfile?.veinCharacteristics?.directionality && String(rawProfile.veinCharacteristics.directionality).trim()) || '',
+        edgeSharpness: (rawProfile?.veinCharacteristics?.edgeSharpness && String(rawProfile.veinCharacteristics.edgeSharpness).trim()) || '',
       },
-      grainCharacteristics: (rawProfile?.grainCharacteristics && String(rawProfile.grainCharacteristics).trim()) || '',
+      grainCharacteristics: typeof rawProfile?.grainCharacteristics === 'object' && rawProfile.grainCharacteristics
+        ? {
+            structure: (rawProfile.grainCharacteristics.structure && String(rawProfile.grainCharacteristics.structure).trim()) || '',
+            crystalPockets: (rawProfile.grainCharacteristics.crystalPockets && String(rawProfile.grainCharacteristics.crystalPockets).trim()) || '',
+          }
+        : {
+            structure: (typeof rawProfile?.grainCharacteristics === 'string' && rawProfile.grainCharacteristics.trim()) || '',
+            crystalPockets: '',
+          },
       colorZones: {
         hasZones,
         areaCoverage: hasZones ? ((rawProfile?.colorZones?.areaCoverage && String(rawProfile.colorZones.areaCoverage).trim()) || '') : '',

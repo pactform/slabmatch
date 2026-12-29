@@ -1501,9 +1501,14 @@ function renderStoneDna(el,s2,swatches){
   const veinDensity=p.veinCharacteristics?.density||(t.vein_density?fmtTag(t.vein_density):'Moderate');
   const veinBranching=p.veinCharacteristics?.branching||(t.pattern_type==='webbed_net'?'Reticulated / webbed network':t.pattern_type==='brecciated_chunky'?'Fractured brecciated clusters':t.pattern_type==='banded_layered'?'Parallel layered non-branching':'Organic forking branches');
   const veinDirection=p.veinCharacteristics?.directionality||(t.vein_direction?fmtTag(t.vein_direction):'Flowing Organic');
+  const veinSharpness=p.veinCharacteristics?.edgeSharpness||(t.contrast_level==='high_bold'?'Crisp-defined mineral edges':t.contrast_level==='low_subtle'?'Soft-feathered transitions':'Defined with subtle tonal halos');
 
-  const grainText=p.grainCharacteristics||(s2?.stoneSubType==='pandora-crystalline'?'Coarse crystalline quartz clusters with polished mineral pockets':s2?.stoneSubType==='travertine'?'Linear porous sedimentary grain':'Fine tight micro-crystalline natural grain');
-  const opticalText=[t.translucency?fmtTag(t.translucency):'Opaque',t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast'].filter(Boolean).join(' · ');
+  const grainObj=typeof p.grainCharacteristics==='object'&&p.grainCharacteristics?p.grainCharacteristics:{structure:typeof p.grainCharacteristics==='string'?p.grainCharacteristics:'',crystalPockets:''};
+  const grainStructure=grainObj.structure||(s2?.stoneSubType==='pandora-crystalline'?'Coarse crystalline quartz structure':s2?.stoneSubType==='travertine'?'Porous linear sedimentary grain':'Fine micro-crystalline natural grain');
+  const crystalPockets=grainObj.crystalPockets||(s2?.stoneSubType==='pandora-crystalline'?'Yes — translucent quartz clusters & mineral pockets':'No — tight uniform stone matrix');
+
+  const translucencyText=t.translucency?fmtTag(t.translucency):'Opaque';
+  const contrastText=t.contrast_level?fmtTag(t.contrast_level):'Medium Contrast';
 
   const cz=p.colorZones||{};
   const hasZones=typeof cz.hasZones==='boolean'?cz.hasZones:(t.color_distribution==='zoned_patches'||t.color_distribution==='high_contrast_islands');
@@ -1511,12 +1516,12 @@ function renderStoneDna(el,s2,swatches){
     ?[
       {k:'Detected',v:'Yes'},
       {k:'Area Coverage',v:cz.areaCoverage||'Distinct localized patches across slab'},
-      {k:'Zone Base Color',v:cz.baseColor||`${basePrimary} / ${baseSecondary}`},
-      {k:'Zone Vein Color',v:cz.veinColor||`${veinPrimary} / ${veinSecondary}`},
-      {k:'Zone Grain',v:cz.grain||grainText}
+      {k:'Base Color',v:cz.baseColor||`Primary: ${basePrimary} / Secondary: ${baseSecondary}`},
+      {k:'Vein Color',v:cz.veinColor||`Primary: ${veinPrimary} / Secondary: ${veinSecondary}`},
+      {k:'Grain Characteristics',v:cz.grain||grainStructure}
     ]
     :[
-      {k:'Detected',v:'No — consistent distribution across slab'}
+      {k:'Detected',v:'No — uniform distribution across slab'}
     ];
 
   const specialNotes=p.specialNotes||(t.pattern_type==='brecciated_chunky'?'Brecciated mineral islands & crystalline pockets; inspect full slab layout before cutting':'Continuous natural mineral movement; suitable for bookmatch & waterfall edges');
@@ -1526,14 +1531,19 @@ function renderStoneDna(el,s2,swatches){
   const rightHtml=`<div class="res-dossier-right">${mkBlock('Vein Characteristics',[
     {k:'Thickness',v:veinThickness},
     {k:'Density',v:veinDensity},
-    {k:'Branching',v:veinBranching},
-    {k:'Directionality',v:veinDirection}
-  ])}${mkBlock('Structure & Classification',[
-    {k:'Geological Class',v:`${stoneType} · ${finish}`},
-    {k:'Grain Characteristics',v:grainText},
-    {k:'Translucency & Contrast',v:opticalText},
+    {k:'Branching Characteristics',v:veinBranching},
+    {k:'Directionality',v:veinDirection},
+    {k:'Edge Sharpness',v:veinSharpness}
+  ])}${mkBlock('Classification, Grain & Optical',[
+    {k:'Geological Type & Finish',v:`${stoneType} · ${finish}`},
+    {k:'Grain Size & Structure',v:grainStructure},
+    {k:'Crystal Pockets / Inclusions',v:crystalPockets},
+    {k:'Translucency',v:translucencyText},
+    {k:'Overall Contrast',v:contrastText}
+  ])}${mkBlock('Color Zones & Special Notes',[
+    ...zoneRows,
     {k:'Special Notes',v:specialNotes}
-  ])}${mkBlock('Color Zones',zoneRows)}</div>`;
+  ])}</div>`;
 
   el.hidden=false;
   el.innerHTML=`${leftHtml}${rightHtml}`;
