@@ -65,7 +65,7 @@ function autoFrameStone(img){
 }
 
 export function setPhoto(url,name){
-  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.matchAvailOnly=false;
+  S.photo=url;S.photoName=name;S.userCropped=false;S.matches=null;S.matchMeta=null;S.eyedroppedPalette=null;S.matchAvailOnly=false;
   ensureSlabSigs();
   ensureCatalogueData();
   $$('#resBox,#xImg').forEach(b=>{const su=url?safeUrl(url):'';b.style.background=su?`center/cover url("${su.replace(/"/g,'\\"')}")`:'';b.classList.toggle('kit',!url)});
@@ -1007,10 +1007,15 @@ async function runAutoMatch(){
                   reason:'Natural stone surface isolated'
                 },
                 stage2:s2,
-                swatches:primarySig?{
-                  baseColors:(Array.isArray(primarySig.basePalette)&&primarySig.basePalette.length)?primarySig.basePalette:[labToHex(primarySig.baseL??primarySig.meanL,primarySig.baseA??primarySig.meanA,primarySig.baseB??primarySig.meanB)],
-                  veinColors:(Array.isArray(primarySig.veinPalette)&&primarySig.veinPalette.length)?primarySig.veinPalette:[labToHex(primarySig.veinL??primarySig.meanL,primarySig.veinA??primarySig.meanA,primarySig.veinB??primarySig.meanB)]
-                }:null,
+                swatches:(S.eyedroppedPalette&&(S.eyedroppedPalette.baseColors?.length||S.eyedroppedPalette.veinColors?.length))
+                  ?{
+                    baseColors:S.eyedroppedPalette.baseColors.slice(),
+                    veinColors:S.eyedroppedPalette.veinColors.slice()
+                  }
+                  :(primarySig?{
+                    baseColors:(Array.isArray(primarySig.basePalette)&&primarySig.basePalette.length)?primarySig.basePalette:[labToHex(primarySig.baseL??primarySig.meanL,primarySig.baseA??primarySig.meanA,primarySig.baseB??primarySig.meanB)],
+                    veinColors:(Array.isArray(primarySig.veinPalette)&&primarySig.veinPalette.length)?primarySig.veinPalette:[labToHex(primarySig.veinL??primarySig.meanL,primarySig.veinA??primarySig.meanA,primarySig.veinB??primarySig.meanB)]
+                  }:null),
                 stage3:{
                   ...(data.stage3||{}),
                   scannedPhotos:data.stage3?.scannedPhotos||getInventoryStats().photos,
@@ -1176,10 +1181,15 @@ async function runAutoMatch(){
       tones:stage2.dominantTones,
       stage1,
       stage2,
-      swatches:qSig?{
-        baseColors:(Array.isArray(qSig.basePalette)&&qSig.basePalette.length)?qSig.basePalette:[labToHex(qSig.baseL??qSig.meanL,qSig.baseA??qSig.meanA,qSig.baseB??qSig.meanB)],
-        veinColors:(Array.isArray(qSig.veinPalette)&&qSig.veinPalette.length)?qSig.veinPalette:[labToHex(qSig.veinL??qSig.meanL,qSig.veinA??qSig.meanA,qSig.veinB??qSig.meanB)]
-      }:null,
+      swatches:(S.eyedroppedPalette&&(S.eyedroppedPalette.baseColors?.length||S.eyedroppedPalette.veinColors?.length))
+        ?{
+          baseColors:S.eyedroppedPalette.baseColors.slice(),
+          veinColors:S.eyedroppedPalette.veinColors.slice()
+        }
+        :(qSig?{
+          baseColors:(Array.isArray(qSig.basePalette)&&qSig.basePalette.length)?qSig.basePalette:[labToHex(qSig.baseL??qSig.meanL,qSig.baseA??qSig.meanA,qSig.baseB??qSig.meanB)],
+          veinColors:(Array.isArray(qSig.veinPalette)&&qSig.veinPalette.length)?qSig.veinPalette:[labToHex(qSig.veinL??qSig.meanL,qSig.veinA??qSig.meanA,qSig.veinB??qSig.meanB)]
+        }:null),
       stage3:{
         scannedPhotos:inventory.reduce((acc,p)=>acc+(Array.isArray(p.imgs)?p.imgs.length:1),0),
         scannedAlbums:inventory.length,
@@ -1338,7 +1348,7 @@ function startVeinLaserScan(img,crop,canvas){
     return{r,g,b,hex,lab:rgbToLab(r,g,b)};
   };
 
-  const baseCands=[],veinCands=[];
+  const baseCands=[],veinCands=[],allSamples=[];
   const padX=Math.max(12,Math.floor(aw*0.12)),padY=Math.max(12,Math.floor(ah*0.12));
   const step=Math.max(4,Math.floor(Math.min(aw,ah)/28));
   for(let y=padY;y<ah-padY;y+=step){
@@ -1346,30 +1356,61 @@ function startVeinLaserScan(img,crop,canvas){
       const idx=y*aw+x;
       const m=mags[idx];
       const sp=samplePatchRgb(x,y);
-      if(m<thresh*0.65)baseCands.push({nx:x/aw,ny:y/ah,m,...sp});
-      else if(m>=thresh*1.12)veinCands.push({nx:x/aw,ny:y/ah,m,...sp});
+      allSamples.push({nx:x/aw,ny:y/ah,m,...sp});
     }
   }
-  // Prefer smooth low-gradient base pixels and crisp high-gradient vein pixels
-  baseCands.sort((a,b)=>a.m-b.m);
-  veinCands.sort((a,b)=>b.m-a.m);
+  // Separate true BASE ground vs VEIN pixels using luminance distribution + Lab contrast + Sobel edges
+  const byLum=allSamples.slice().sort((a,b)=>a.lab[0]-b.lab[0]);
+  const nS=Math.max(1,byLum.length);
+  const medL=byLum[nS>>1]?.lab[0]??60;
+  const isLightStone=medL>=46;
+  const groundSlice=isLightStone
+    ?byLum.slice(Math.floor(nS*0.42),Math.max(Math.floor(nS*0.42)+1,Math.floor(nS*0.92)))
+    :byLum.slice(Math.floor(nS*0.08),Math.max(Math.floor(nS*0.08)+1,Math.floor(nS*0.58)));
+  let gL=0,gA=0,gB=0;
+  for(const s of groundSlice){gL+=s.lab[0];gA+=s.lab[1];gB+=s.lab[2];}
+  gL/=Math.max(1,groundSlice.length);gA/=Math.max(1,groundSlice.length);gB/=Math.max(1,groundSlice.length);
+  const cutLowL=byLum[Math.floor(nS*0.28)]?.lab[0]??35;
+  const cutHighL=byLum[Math.floor(nS*0.72)]?.lab[0]??72;
+
+  for(const s of allSamples){
+    const deFromGround=Math.hypot(s.lab[0]-gL,s.lab[1]-gA,s.lab[2]-gB);
+    const isVeinLum=isLightStone?(s.lab[0]<=cutLowL):(s.lab[0]>=cutHighL);
+    const isVein=isVeinLum||deFromGround>=18||(s.m>=thresh*1.12&&deFromGround>=10);
+    if(isVein){
+      veinCands.push({...s,veinScore:deFromGround+s.m*0.22});
+    }else if(s.m<thresh*0.85){
+      baseCands.push({...s,baseScore:deFromGround+s.m*0.25});
+    }
+  }
+  // Strongest contrast veins first; cleanest ground pixels first
+  veinCands.sort((a,b)=>b.veinScore-a.veinScore);
+  baseCands.sort((a,b)=>a.baseScore-b.baseScore);
 
   const pins=[];
   const pickDistinct=(pool,kind,minDe,minDist)=>{
     for(const c of pool){
       const farEnough=pins.every(p=>Math.hypot(c.nx-p.nx,c.ny-p.ny)>=minDist);
-      const diffColor=pins.every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
-      if(farEnough&&diffColor){
+      const diffInKind=pins.filter(p=>p.kind===kind).every(p=>Math.hypot(c.lab[0]-p.lab[0],c.lab[1]-p.lab[1],c.lab[2]-p.lab[2])>=minDe);
+      if(farEnough&&diffInKind){
         pins.push({kind,nx:c.nx,ny:c.ny,hex:c.hex,lab:c.lab});
       }
     }
   };
-  pickDistinct(baseCands,'BASE',12,0.12);
-  pickDistinct(veinCands,'VEIN',12,0.12);
-  if(pins.length<2){
-    pickDistinct(baseCands,'BASE',6.5,0.14);
-    pickDistinct(veinCands,'VEIN',6.5,0.14);
+  // Pick distinct VEIN colors first so veins are never crowded out by BASE pins, then all distinct BASE colors
+  pickDistinct(veinCands,'VEIN',12,0.11);
+  pickDistinct(baseCands,'BASE',12,0.11);
+  if(!pins.some(p=>p.kind==='VEIN')&&veinCands.length){
+    pickDistinct(veinCands,'VEIN',7,0.09);
   }
+  if(!pins.some(p=>p.kind==='BASE')&&baseCands.length){
+    pickDistinct(baseCands,'BASE',7,0.09);
+  }
+  // Save the EXACT eyedropped BASE & VEIN hex lists so Material Dossier matches 1-to-1
+  S.eyedroppedPalette={
+    baseColors:pins.filter(p=>p.kind==='BASE').map(p=>p.hex),
+    veinColors:pins.filter(p=>p.kind==='VEIN').map(p=>p.hex)
+  };
   pins.sort((a,b)=>a.ny-b.ny);
   const stepMs=Math.max(120,Math.min(280,Math.round(1600/Math.max(1,pins.length))));
   pins.forEach((p,idx)=>{
@@ -1458,12 +1499,12 @@ function startVeinLaserScan(img,crop,canvas){
         ctx.fillStyle=pin.hex;
         ctx.fill();
 
-        // Sharp 90° architectural micro-badge (BASE #HEX or VEIN #HEX)
-        const label=`${pin.kind} ${pin.hex}`;
-        ctx.font='600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        // Sharp 90° architectural micro-badge (BASE COLOR #HEX or VEIN COLOR #HEX)
+        const label=`${pin.kind==='VEIN'?'VEIN COLOR':'BASE COLOR'} ${pin.hex}`;
+        ctx.font='600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
         const tw=ctx.measureText(label).width;
         const bw=tw+22,bh=18;
-        const placeLeft=px>cssW*0.56;
+        const placeLeft=px>cssW*0.54;
         const bx=placeLeft?Math.max(6,px-14-bw):Math.min(cssW-bw-6,px+14);
         const by=Math.max(6,Math.min(cssH-bh-6,py-bh/2));
 
@@ -1473,14 +1514,14 @@ function startVeinLaserScan(img,crop,canvas){
         ctx.beginPath();
         ctx.moveTo(px+(placeLeft?-8:8),py);
         ctx.lineTo(placeLeft?bx+bw:bx,by+bh/2);
-        ctx.strokeStyle='rgba(232,198,128,0.65)';
+        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.85)':'rgba(255,255,255,0.55)';
         ctx.lineWidth=1;
         ctx.stroke();
 
         // Sharp 90° dark tag box
-        ctx.fillStyle='rgba(10,10,9,0.84)';
+        ctx.fillStyle='rgba(10,10,9,0.86)';
         ctx.fillRect(bx,by,bw,bh);
-        ctx.strokeStyle='rgba(255,255,255,0.22)';
+        ctx.strokeStyle=pin.kind==='VEIN'?'rgba(232,198,128,0.55)':'rgba(255,255,255,0.22)';
         ctx.lineWidth=0.8;
         ctx.strokeRect(bx+0.4,by+0.4,bw-0.8,bh-0.8);
 
@@ -1490,8 +1531,8 @@ function startVeinLaserScan(img,crop,canvas){
         ctx.strokeStyle='rgba(255,255,255,0.35)';
         ctx.strokeRect(bx+4,by+4,10,10);
 
-        // Crisp HEX label
-        ctx.fillStyle='#f3f0ea';
+        // Crisp label (gold accent for VEIN COLOR, warm white for BASE COLOR)
+        ctx.fillStyle=pin.kind==='VEIN'?'#ebd29b':'#f3f0ea';
         ctx.textBaseline='middle';
         ctx.fillText(label,bx+18,by+bh/2+0.5);
         ctx.restore();
@@ -1585,9 +1626,10 @@ function nameHexShade(hex){
   if(L<28&&C<9)return 'Obsidian Black';
   if(L<42&&C<8)return 'Charcoal Grey';
   if(L<44&&bb>=8)return 'Dark Umber';
-  if(L<56&&bb>=12)return 'Rust Amber';
-  if(L>=56&&bb>=14)return 'Warm Gold';
-  if(L>=52&&bb>=7)return 'Sand Beige';
+  if(L<52&&a>=10&&bb>=16)return 'Rust Amber';
+  if(L>=56&&bb>=16)return 'Warm Gold';
+  if(L>=50&&bb>=9)return 'Warm Taupe';
+  if(L>=62&&bb>=6)return 'Sand Beige';
   if(L>=42&&bb>=4)return 'Warm Taupe';
   if(L>=62&&C<8)return 'Silver Grey';
   return 'Stone Grey';
