@@ -858,9 +858,10 @@ CRITICAL RULES:
 
   const visionModel = (process.env.GEMINI_VISION_MODEL || 'gemini-3.1-flash-lite').trim();
   const modelsToTry = Array.from(new Set([visionModel, 'gemini-3.1-flash-lite', 'gemini-3.8-flash']));
+  let lastErr = 'no_models';
   for (const m of modelsToTry) {
     const mCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 5500) : null;
+    const mTimer = mCtrl ? setTimeout(() => mCtrl.abort(), 9000) : null;
     try {
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
@@ -870,14 +871,20 @@ CRITICAL RULES:
           signal: mCtrl ? mCtrl.signal : undefined,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 380 },
           }),
         }
       );
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        lastErr = `${m}:HTTP_${resp.status}`;
+        continue;
+      }
       const payload = await resp.json();
       const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
+      if (!rawText) {
+        lastErr = `${m}:empty_text`;
+        continue;
+      }
       const cleaned = String(rawText).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
       const parsed = JSON.parse(cleaned);
       if (parsed && typeof parsed === 'object') {
@@ -898,13 +905,13 @@ CRITICAL RULES:
           excludeBoxes,
         };
       }
-    } catch {
-      // try next model
+    } catch (e) {
+      lastErr = `${m}:${e?.name || e?.message || 'err'}`;
     } finally {
       if (mTimer) clearTimeout(mTimer);
     }
   }
-  return null;
+  return { ok: false, reason: 'locate_unavailable', detail: lastErr };
 }
 
 async function runVisionLLMStage12(imageDataUrl) {

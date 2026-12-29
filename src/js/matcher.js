@@ -58,7 +58,7 @@ async function aiLocateStone(img){
     if(location.hostname==='localhost'||location.hostname==='127.0.0.1')endpoints.push('/api/match');
     for(const ep of endpoints){
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-      const timer=ctrl?setTimeout(()=>ctrl.abort(),6000):null;
+      const timer=ctrl?setTimeout(()=>ctrl.abort(),9500):null;
       try{
         const resp=await fetch(ep,{
           method:'POST',
@@ -2245,7 +2245,7 @@ export function initMatcherListeners() {
     // Wait briefly for AI stone auto-locator + TV/obstacle exclusion mask if still running
     if(pendingLocateJob&&!S.aiLocate){
       updateCropHint('Isolating natural stone & excluding non-stone objects…');
-      await Promise.race([pendingLocateJob,new Promise(r=>setTimeout(r,2600))]);
+      await Promise.race([pendingLocateJob,new Promise(r=>setTimeout(r,3800))]);
     }
     const stopLaser=startVeinLaserScan($('#revImg'),S.crop,$('#revScanCanvas'),S.excludeBoxes||[]);
     if(scanBtn){scanBtn.textContent='Sampling veins & eyedropping colors…';}
