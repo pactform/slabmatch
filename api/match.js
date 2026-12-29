@@ -869,7 +869,7 @@ Return ONLY valid JSON using Gemini native 0-1000 integer coordinates ([ymin, xm
 CRITICAL RULES:
 - Every coordinate is integer 0..1000 (0 = top/left edge, 1000 = bottom/right edge).
 - stone_box_2d: tight bounding box around ONLY the foreground natural stone object/slab (ignore mirror reflections, surrounding white desks/vanities, walls, ceilings, wood panels, floors, rugs, sofas, chairs).
-- stone_polygon_2d: 4 to 8 ordered [y, x] corner vertices tracing the EXACT real silhouette/perspective edges of the natural stone surface (essential for angled/diagonal trays, islands, countertops, or round tables so background corners outside the stone are excluded!).
+- stone_polygon_2d: 4 to 8 ordered [y, x] corner vertices tracing the EXACT real silhouette/perspective edges of the natural stone surface. If the tray, tabletop, or island is viewed at a diagonal angle, output its ACTUAL tilted corner vertices (e.g. topmost corner, rightmost corner, bottommost corner, leftmost corner) — NEVER an axis-aligned rectangle — so surrounding white desk/floor triangles outside the stone are 100% excluded!
 - exclude_boxes_2d: list EVERY non-stone object sitting on, mounted on, or overlapping the stone — including BOTH large items (TVs, soundbars, sinks, faucets, chairs, lamps, cabinets) AND small items (watches, rings, necklaces, jewelry, cups, plates, bowls, bottles, books, candles, vases, hands). Return [] only if the stone surface is completely bare.
 - clean_stone_box_2d: the largest 100% UNOBSTRUCTED rectangular patch of pure natural stone INSIDE stone_polygon_2d that contains ZERO excluded objects and ZERO surrounding background/desk/wall.
 - If there is no clear natural stone surface in the photo, set hasStone to false.`;
