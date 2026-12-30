@@ -111,14 +111,33 @@ export function updateInventoryCounts() {
   });
 }
 
+function formatPublicSlabName(rawName, nameEnVisible = true, nameZhVisible = false) {
+  const parts = String(rawName || '').split('|').map((s) => s.trim());
+  const en = parts[0] || '';
+  const zh = parts[1] || '';
+  const out = [];
+  if (nameEnVisible !== false && en) out.push(en);
+  if (nameZhVisible === true && zh) out.push(zh);
+  return out.join(' | ');
+}
+
 export function hydrateCatalogueFromWindow() {
   if (catalogueLoaded) return;
   const raw = Array.isArray(window.CATALOGUE_SLABS) ? window.CATALOGUE_SLABS : [];
-  const mapped = raw.map((s) => ({
-    ...s,
-    img: assetUrl(s.img),
-    imgs: Array.isArray(s.imgs) ? s.imgs.map(assetUrl) : s.imgs,
-  }));
+  const mapped = raw.map((s) => {
+    const rawName = String(s.n || '').trim();
+    const nameEnVisible = s.nameEnVisible !== false;
+    const nameZhVisible = Boolean(s.nameZhVisible === true);
+    return {
+      ...s,
+      rawName,
+      nameEnVisible,
+      nameZhVisible,
+      n: formatPublicSlabName(rawName, nameEnVisible, nameZhVisible) || s.c || '',
+      img: assetUrl(s.img),
+      imgs: Array.isArray(s.imgs) ? s.imgs.map(assetUrl) : s.imgs,
+    };
+  });
   extraCatalogue.push(...mapped);
   allProducts.push(...mapped);
   catalogueLoaded = true;
@@ -173,11 +192,19 @@ export function loadCloudCatalogue() {
         const photos = Array.isArray(r.photos) ? r.photos.filter(Boolean).map(assetUrl) : [];
         if (!photos.length && !matchedIdxs.length) return;
         const availFlag = meta.available !== false;
+        const nameEnVisible = meta.nameEnVisible !== undefined ? Boolean(meta.nameEnVisible) : true;
+        const nameZhVisible = meta.nameZhVisible !== undefined ? Boolean(meta.nameZhVisible) : false;
         if (matchedIdxs.length) {
           matchedIdxs.forEach((idx) => {
             const cur = allProducts[idx];
+            const rawName = String(r.name || cur.rawName || cur.n || '').trim();
+            const displayName = formatPublicSlabName(rawName, nameEnVisible, nameZhVisible) || cur.c || '';
             allProducts[idx] = {
               ...cur,
+              rawName,
+              nameEnVisible,
+              nameZhVisible,
+              n: displayName,
               k: String(meta.k || cur.k || 'Marble'),
               w: Number(meta.w) || cur.w || 300,
               h: Number(meta.h) || cur.h || 180,
@@ -188,8 +215,14 @@ export function loadCloudCatalogue() {
           });
           extraCatalogue.forEach((cur, idx) => {
             if (cur.c === code || cur.album === code) {
+              const rawName = String(r.name || cur.rawName || cur.n || '').trim();
+              const displayName = formatPublicSlabName(rawName, nameEnVisible, nameZhVisible) || cur.c || '';
               extraCatalogue[idx] = {
                 ...cur,
+                rawName,
+                nameEnVisible,
+                nameZhVisible,
+                n: displayName,
                 k: String(meta.k || cur.k || 'Marble'),
                 w: Number(meta.w) || cur.w || 300,
                 h: Number(meta.h) || cur.h || 180,
@@ -199,9 +232,14 @@ export function loadCloudCatalogue() {
           });
           changed++;
         } else {
+          const itemCode = code || 'SM-' + String(allProducts.length + 1);
+          const rawName = String(r.name || itemCode).trim();
           const item = {
-            c: code || 'SM-' + String(allProducts.length + 1),
-            n: String(r.name || code).trim(),
+            c: itemCode,
+            rawName,
+            nameEnVisible,
+            nameZhVisible,
+            n: formatPublicSlabName(rawName, nameEnVisible, nameZhVisible) || itemCode,
             k: String(meta.k || 'Marble'),
             tone: String(meta.tone || 'White'),
             w: Number(meta.w) || 300,

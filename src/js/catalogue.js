@@ -101,7 +101,7 @@ export function renderInv(keepCount) {
     invLastFilterKey = filterKey;
   }
   let l = allProducts.filter((s) => {
-    if (q && !(s.n + s.c + s.k + (s.origin || '')).toLowerCase().includes(q)) return false;
+    if (q && !(s.n + ' ' + (s.rawName || '') + ' ' + s.c + ' ' + s.k + ' ' + (s.origin || '')).toLowerCase().includes(q)) return false;
     if (invFilter.avail === 'available' && s.available === false) return false;
     if (invFilter.avail === 'unavailable' && s.available !== false) return false;
     if (invFilter.type !== 'all' && s.k !== invFilter.type) return false;

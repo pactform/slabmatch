@@ -3119,6 +3119,8 @@
       w: meta.w !== undefined ? (Number(meta.w) || 0) : (r.w !== undefined ? (Number(r.w) || 0) : (isMapDraft ? 0 : 300)),
       h: meta.h !== undefined ? (Number(meta.h) || 0) : (r.h !== undefined ? (Number(r.h) || 0) : (isMapDraft ? 0 : 180)),
       available: meta.available !== false,
+      nameEnVisible: meta.nameEnVisible !== undefined ? Boolean(meta.nameEnVisible) : (r.nameEnVisible !== undefined ? Boolean(r.nameEnVisible) : true),
+      nameZhVisible: meta.nameZhVisible !== undefined ? Boolean(meta.nameZhVisible) : (r.nameZhVisible !== undefined ? Boolean(r.nameZhVisible) : false),
       supplier: String(meta.supplier || r.supplier || '').trim(),
       supplierVisible: Boolean(meta.supplierVisible === true || r.supplierVisible === true),
       photos: Array.isArray(r.photos) ? r.photos.filter(Boolean) : [],
@@ -3146,6 +3148,8 @@
         w: item.w,
         h: item.h,
         available: item.available !== false,
+        nameEnVisible: item.nameEnVisible !== false,
+        nameZhVisible: Boolean(item.nameZhVisible),
         supplier: item.supplier || '',
         supplierVisible: Boolean(item.supplierVisible),
         fromMap: Boolean(item.fromMap),
@@ -3192,6 +3196,8 @@
           w: 0,
           h: 0,
           available: true,
+          nameEnVisible: true,
+          nameZhVisible: false,
           supplier: sup.name || '',
           supplierVisible: false,
           photos: [u],
@@ -3219,6 +3225,8 @@
       w: s.w,
       h: s.h,
       available: s.available !== false,
+      nameEnVisible: s.nameEnVisible !== false,
+      nameZhVisible: Boolean(s.nameZhVisible),
       supplier: s.supplier || '',
       supplierVisible: Boolean(s.supplierVisible),
       photos: Array.isArray(s.imgs) && s.imgs.length ? s.imgs : (s.img ? [s.img] : []),
@@ -3313,6 +3321,46 @@
     const curHidden = $('#catHidden')?.value === '1';
     syncCatSlabVisUI(!curHidden);
   });
+
+  function syncCatNameEnVisUI(isVis) {
+    const btn = $('#catNameEnVisBtn');
+    const hid = $('#catNameEnVis');
+    if (hid) hid.value = isVis ? '1' : '0';
+    if (!btn) return;
+    btn.classList.toggle('is-vis', Boolean(isVis));
+    btn.setAttribute('aria-pressed', isVis ? 'true' : 'false');
+    btn.innerHTML = `${isVis ? EYE_ON_SVG : EYE_OFF_SVG}<span id="catNameEnVisLabel">${isVis ? 'Visible' : 'Hidden'}</span>`;
+  }
+
+  $('#catNameEnVisBtn')?.addEventListener('click', () => {
+    const cur = $('#catNameEnVis')?.value !== '0';
+    syncCatNameEnVisUI(!cur);
+  });
+
+  function syncCatNameZhVisUI(isVis) {
+    const btn = $('#catNameZhVisBtn');
+    const hid = $('#catNameZhVis');
+    if (hid) hid.value = isVis ? '1' : '0';
+    if (!btn) return;
+    btn.classList.toggle('is-vis', Boolean(isVis));
+    btn.setAttribute('aria-pressed', isVis ? 'true' : 'false');
+    btn.innerHTML = `${isVis ? EYE_ON_SVG : EYE_OFF_SVG}<span id="catNameZhVisLabel">${isVis ? 'Visible' : 'Hidden'}</span>`;
+  }
+
+  $('#catNameZhVisBtn')?.addEventListener('click', () => {
+    const cur = $('#catNameZhVis')?.value === '1';
+    syncCatNameZhVisUI(!cur);
+  });
+
+  function formatCatDisplayName(it) {
+    const parts = String(it?.name || '').split('|').map((s) => s.trim());
+    const en = parts[0] || '';
+    const zh = parts[1] || '';
+    const out = [];
+    if (it?.nameEnVisible !== false && en) out.push(en);
+    if (it?.nameZhVisible === true && zh) out.push(zh);
+    return out.join(' | ');
+  }
 
   function renderCatAdminPhotos() {
     const box = $('#catPhotoPreview');
@@ -3429,6 +3477,8 @@
     if ($('#catSupplier')) $('#catSupplier').value = '';
     syncCatSupplierVisUI(false);
     syncCatSlabVisUI(false);
+    syncCatNameEnVisUI(true);
+    syncCatNameZhVisUI(false);
     syncCatSupplierList();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
     if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Add Catalogue Product';
@@ -3480,6 +3530,8 @@
     $('#catSupplier').value = it.supplier || '';
     syncCatSupplierVisUI(Boolean(it.supplierVisible));
     syncCatSlabVisUI(Boolean(it.hidden));
+    syncCatNameEnVisUI(it.nameEnVisible !== false);
+    syncCatNameZhVisUI(Boolean(it.nameZhVisible));
     $('#catKind').value = it.k || '';
     $('#catTone').value = it.tone || '';
     $('#catW').value = it.w ? String(it.w) : '';
@@ -3549,7 +3601,8 @@
       const cover = it.photos[0] || '';
       const coverSrc = resolveCatImg(cover);
       const displayCode = it.code || 'FROM MAP';
-      const displayName = it.name || 'Untitled slab (fill details)';
+      const shownName = formatCatDisplayName(it);
+      const displayName = shownName || (it.name ? 'Name hidden' : 'Untitled slab (fill details)');
       const dims = (it.w && it.h) ? `${it.w}×${it.h} cm` : 'Size not set';
       const subParts = [it.k || 'Type not set', it.tone || 'Tone not set', dims];
       const facHidden = isFactoryHiddenForItem(it);
@@ -3565,7 +3618,7 @@
         </div>
         <div class="gal-body">
           <div class="gal-cat">${esc(displayCode)}${it.code && it.fromMap ? ' · FROM MAP' : ''}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn && !it.fromMap ? ' · NEW' : '')}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
-          <div class="gal-name" title="${esc(displayName)}">${it.name ? esc(displayName) : `<em style="color:var(--mu)">${esc(displayName)}</em>`}</div>
+          <div class="gal-name" title="${esc(displayName)}">${shownName ? esc(shownName) : `<em style="color:var(--mu)">${esc(displayName)}</em>`}</div>
           <div class="gal-sub">${esc(subParts.join(' · '))}</div>
           <div class="cat-admin-sup">
             <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Click to hide factory name' : 'Click to reveal factory name'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
@@ -3586,8 +3639,9 @@
       el.addEventListener('click', () => {
         const it = getMergedCatalogue().find((x) => x.id === el.dataset.catLb);
         if (!it || !it.photos.length) return;
+        const lbName = formatCatDisplayName(it) || it.code || 'Slab';
         openLightbox(
-          it.photos.map((u, i) => ({ type: 'image', url: resolveCatImg(u), supId: it.id, caption: `${it.code} · ${it.name} (${i + 1}/${it.photos.length})` })),
+          it.photos.map((u, i) => ({ type: 'image', url: resolveCatImg(u), supId: it.id, caption: `${it.code} · ${lbName} (${i + 1}/${it.photos.length})` })),
           0
         );
       });
@@ -3681,6 +3735,8 @@
       w: parseInt($('#catW').value, 10) || 0,
       h: parseInt($('#catH').value, 10) || 0,
       available: $('#catAvail').value !== 'false',
+      nameEnVisible: $('#catNameEnVis')?.value !== '0',
+      nameZhVisible: $('#catNameZhVis')?.value === '1',
       supplier: ($('#catSupplier')?.value || '').trim(),
       supplierVisible: $('#catSupplierVis')?.value === '1',
       photos: [...pendingCatPhotos],
