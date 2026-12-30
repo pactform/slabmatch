@@ -272,7 +272,7 @@ export function loadCloudCatalogue() {
 export function ensureCatalogueData() {
   if (catalogueLoaded) return Promise.resolve(allProducts);
   if (catalogueHydratePromise) return catalogueHydratePromise;
-  catalogueHydratePromise = loadScriptOnce('/catalogue-data.js?v=7')
+  catalogueHydratePromise = loadScriptOnce('/catalogue-data.js?v=8')
     .then(() => {
       hydrateCatalogueFromWindow();
       loadCloudCatalogue();

@@ -56,11 +56,38 @@ function setModalStatus(stEl, isAvail) {
   stEl.append(s1, sep, s2);
 }
 
-function renderSpecRows(container, rows) {
+function getStoneGuide(s) {
+  const g = window.SLAB_GEOLOGY_GUIDE;
+  if (!g || !s) return null;
+  const album = s.album || String(s.c || '').replace(/-\d+$/, '');
+  return g[album] || g[s.c] || null;
+}
+
+function formatTradeSubtitle(guide, displayName) {
+  if (!guide || !guide.trade) return '';
+  const same = String(displayName || '').toLowerCase().startsWith(guide.trade.toLowerCase());
+  if (same || guide.tier === 'LOCAL') return '';
+  if (guide.tier === 'TRADE') return `Trade name: ${guide.trade}`;
+  if (guide.tier === 'CANDIDATE') return `Also known as ${guide.trade}`;
+  if (guide.tier === 'LISTED') return `Also listed as ${guide.trade}`;
+  return '';
+}
+
+function renderSpecRows(container, rows, guide, displayName) {
   if (!container) return;
-  container.innerHTML = rows
-    .map((r) => `<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`)
-    .join('');
+  const metaLine = rows.map((r) => `<span>${esc(r[1])}</span>`).join('<span class="sm-dot">·</span>');
+  const sub = formatTradeSubtitle(guide, displayName);
+  const geoBlock = guide
+    ? `<div class="sm-ed-geo">` +
+      (guide.geo ? `<p class="sm-ed-label">${esc(guide.geo)}</p>` : '') +
+      (guide.form ? `<p class="sm-ed-text">${esc(guide.form)}</p>` : '') +
+      `<p class="sm-ed-caveat">Origin and stone type confirmed on inquiry.</p>` +
+      `</div>`
+    : '';
+  container.innerHTML =
+    (sub ? `<p class="sm-ed-trade">${esc(sub)}</p>` : '') +
+    `<div class="sm-ed-meta">${metaLine}</div>` +
+    geoBlock;
 }
 
 let invOrderMode = 'random';
@@ -101,7 +128,9 @@ export function renderInv(keepCount) {
     invLastFilterKey = filterKey;
   }
   let l = allProducts.filter((s) => {
-    if (q && !(s.n + ' ' + (s.rawName || '') + ' ' + s.c + ' ' + s.k + ' ' + (s.origin || '')).toLowerCase().includes(q)) return false;
+    const g = getStoneGuide(s);
+    const guideText = g ? `${g.trade || ''} ${(g.aliases || []).join(' ')} ${g.geo || ''}` : '';
+    if (q && !(s.n + ' ' + (s.rawName || '') + ' ' + s.c + ' ' + s.k + ' ' + (s.origin || '') + ' ' + guideText).toLowerCase().includes(q)) return false;
     if (invFilter.avail === 'available' && s.available === false) return false;
     if (invFilter.avail === 'unavailable' && s.available !== false) return false;
     if (invFilter.type !== 'all' && s.k !== invFilter.type) return false;
@@ -228,14 +257,15 @@ export function openMaterialModal(s) {
       mCnt.hidden = !hasMulti;
       if (hasMulti) mCnt.textContent = `${v.variantIdx} / ${v.variantTotal}`;
     }
+    const guide = getStoneGuide(base);
     const rows = [
       ['Stone Type', base.k],
-      ['Slab dimensions', `${base.w} × ${base.h} cm`],
+      ['Dimensions', `${base.w} × ${base.h} cm`],
       ['Thickness', '20 mm'],
     ];
-    if (hasMulti) rows.unshift(['Selected piece', `#${v.variantIdx} of ${v.variantTotal} (${v.c})`]);
+    if (hasMulti) rows.unshift(['Selected Piece', `Slab #${v.variantIdx} of ${v.variantTotal}`]);
     if (base.price) rows.push(['Price', base.price]);
-    renderSpecRows($('#mSpec'), rows);
+    renderSpecRows($('#mSpec'), rows, guide, base.n);
     if (mGal && hasMulti) {
       const thumbs = mGal.querySelectorAll('.sm-modal-thumb');
       thumbs.forEach((b, bi) => {
