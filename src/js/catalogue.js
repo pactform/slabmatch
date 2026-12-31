@@ -133,7 +133,14 @@ export function renderInv(keepCount) {
     if (q && !(s.n + ' ' + (s.rawName || '') + ' ' + s.c + ' ' + s.k + ' ' + (s.origin || '') + ' ' + guideText).toLowerCase().includes(q)) return false;
     if (invFilter.avail === 'available' && s.available === false) return false;
     if (invFilter.avail === 'unavailable' && s.available !== false) return false;
-    if (invFilter.type !== 'all' && s.k !== invFilter.type) return false;
+    if (invFilter.type !== 'all') {
+      const mainTypes = ['Marble', 'Granite', 'Quartzite', 'Travertine', 'Onyx', 'Limestone'];
+      if (invFilter.type === 'Others') {
+        if (mainTypes.includes(s.k)) return false;
+      } else if (s.k !== invFilter.type) {
+        return false;
+      }
+    }
     if (invFilter.tone !== 'all' && getTone(s) !== invFilter.tone) return false;
     if (invFilter.origin !== 'all') {
       if (invFilter.origin === 'Direct') {

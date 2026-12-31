@@ -524,6 +524,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .cat-star-toggle.is-starred{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.14)}
 .cat-code-hint{font-size:10.5px;color:#8a867d;margin-top:3px;letter-spacing:.02em}
 .cat-code-builder{display:grid;grid-template-columns:1fr 84px;gap:8px}
+.cat-code-locked{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.16);gap:0}
+.cat-code-locked:focus-within{border-bottom-color:#f5f2eb}
+.cat-code-pfx{flex:none;padding:7px 2px 7px 0;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--gold);user-select:none;font-variant-numeric:tabular-nums}
+.cat-code-pfx.is-empty{color:#6a665e}
+#catEditDialog .cat-code-locked .f-in{border-bottom:0!important;flex:1;min-width:0;padding-left:2px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .cat-var-save-chk{display:inline-flex;align-items:center;gap:7px;margin-top:6px;font-size:11px;color:#8f8a80;cursor:pointer;user-select:none}
 .cat-var-save-chk input{accent-color:var(--gold);width:13px;height:13px;margin:0;cursor:pointer}
 .cat-var-save-chk:hover{color:#dedad2}
@@ -549,8 +554,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .cat-tag-field .f-sel:focus{outline:none;border-bottom-color:#f5f2eb}
 .cat-tag-field .f-sel option,.cat-tag-field .f-sel optgroup{background:#12110f;color:#f2efe9}
 .cat-tag-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:4px}
-.cat-tag-chip{appearance:none;border:1px solid rgba(255,255,255,.18);background:transparent;color:#e6e2da;border-radius:0;padding:3px 9px;font-size:10.5px;letter-spacing:.04em;cursor:pointer;transition:border-color .14s,color .14s}
+.cat-tag-chip{appearance:none;border:1px solid rgba(255,255,255,.18);background:transparent;color:#e6e2da;border-radius:0;padding:3px 9px;font-size:10.5px;letter-spacing:.04em;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .14s,color .14s}
 .cat-tag-chip:hover{border-color:#e07a70;color:#e07a70}
+.cat-tag-swatch{width:10px;height:10px;flex:none;border:1px solid rgba(255,255,255,.28);display:inline-block}
+.cat-combo-swatch{width:13px;height:13px;flex:none;border:1px solid rgba(255,255,255,.22);display:inline-block}
+.cat-tag-hint{font-size:10px;color:#726e66;line-height:1.4}
 .cat-tag-empty{font-size:11px;color:#66625a}
 .cat-tag-custom-row{display:flex;align-items:center;gap:12px}
 .cat-tag-custom-row .f-in{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.14);border-radius:0;padding:6px 0;font-size:12px;color:#e6e2da}
@@ -1255,7 +1263,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
             <button type="button" class="cat-dd-opt" data-dd-type="Granite"><span>Granite</span><span class="cat-dd-opt-meta">SM04</span></button>
             <button type="button" class="cat-dd-opt" data-dd-type="Onyx"><span>Onyx</span><span class="cat-dd-opt-meta">SM05</span></button>
             <button type="button" class="cat-dd-opt" data-dd-type="Limestone"><span>Limestone</span><span class="cat-dd-opt-meta">SM06</span></button>
-            <button type="button" class="cat-dd-opt" data-dd-type="Jadeite"><span>Jadeite</span><span class="cat-dd-opt-meta">SM07</span></button>
+            <button type="button" class="cat-dd-opt" data-dd-type="Others"><span>Others</span><span class="cat-dd-opt-meta">SM07</span></button>
           </div>
           <input type="hidden" id="catTypeFilter" value="all">
         </div>
@@ -1298,7 +1306,7 @@ button,input,select,textarea{font-family:inherit;color:inherit}
                   <option value="Granite">Granite (SM04)</option>
                   <option value="Onyx">Onyx (SM05)</option>
                   <option value="Limestone">Limestone (SM06)</option>
-                  <option value="Jadeite">Jadeite (SM07)</option>
+                  <option value="Others">Others (SM07)</option>
                 </select>
               </div>
               <div class="f-group">
@@ -1328,9 +1336,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}
             </div>
 
             <div class="f-group">
-              <label class="f-label" for="catCode">Product Code *</label>
-              <input type="text" id="catCode" class="f-in" placeholder="e.g. SM03-010201" maxlength="24" required>
-              <div class="cat-code-hint" id="catCodeHint">Format: SM03 (Quartzite) - 0102 (Variant) + 01 (Manual order)</div>
+              <label class="f-label" for="catCodeSuffix">Product Code *</label>
+              <div class="cat-code-locked">
+                <span class="cat-code-pfx is-empty" id="catCodePrefix" title="Locked to Stone Type — cannot be edited directly">SM—</span>
+                <input type="text" id="catCodeSuffix" class="f-in" placeholder="010201" maxlength="10" inputmode="numeric" autocomplete="off" required>
+              </div>
+              <input type="hidden" id="catCode">
+              <div class="cat-code-hint" id="catCodeHint">Prefix locks automatically to Stone Type (SM01–SM07).</div>
             </div>
           </div>
 
@@ -1411,70 +1423,198 @@ button,input,select,textarea{font-family:inherit;color:inherit}
                 </label>
               </div>
               <div class="cat-tags-box" id="catTagsBox" hidden>
+                <div class="cat-tag-hint">Internal visual tags (Stone Tagging Handbook v1.1) — hidden from public website, used by AI Stone Identifier.</div>
                 <div class="cat-tag-dropdowns">
                   <div class="cat-tag-field">
-                    <span class="cat-tag-sublbl">Color Tone</span>
-                    <select id="catTagToneSel" class="f-sel" aria-label="Add Color Tone tag">
+                    <span class="cat-tag-sublbl">01 Base Color</span>
+                    <div class="cat-combo" id="catBaseColorCombo">
+                      <input type="text" id="catBaseColorIn" class="f-in" placeholder="Pick or search swatch…" autocomplete="off" style="font-size:12px;height:32px;padding:6px 22px 6px 0">
+                      <button type="button" class="cat-combo-arrow" id="catBaseColorArrow" aria-label="Show base colors" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button>
+                      <div class="cat-combo-menu" id="catBaseColorMenu" hidden></div>
+                    </div>
+                  </div>
+                  <div class="cat-tag-field">
+                    <span class="cat-tag-sublbl">02 Vein Color</span>
+                    <div class="cat-combo" id="catVeinColorCombo">
+                      <input type="text" id="catVeinColorIn" class="f-in" placeholder="Pick or search swatch…" autocomplete="off" style="font-size:12px;height:32px;padding:6px 22px 6px 0">
+                      <button type="button" class="cat-combo-arrow" id="catVeinColorArrow" aria-label="Show vein colors" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button>
+                      <div class="cat-combo-menu" id="catVeinColorMenu" hidden></div>
+                    </div>
+                  </div>
+                  <div class="cat-tag-field">
+                    <span class="cat-tag-sublbl">03 Vein Characteristics</span>
+                    <select id="catTagVeinSel" class="f-sel" aria-label="Add Vein Characteristic tag">
                       <option value="">Select…</option>
-                      <option value="White">White</option>
-                      <option value="Warm">Warm</option>
-                      <option value="Dark">Dark</option>
-                      <option value="Green">Green</option>
-                      <option value="Grey">Grey</option>
-                      <option value="Pink">Pink</option>
-                      <option value="Blue">Blue</option>
-                      <option value="Gold">Gold</option>
+                      <optgroup label="Thickness">
+                        <option value="Vein: Hairline">Hairline</option>
+                        <option value="Vein: Very thin">Very thin</option>
+                        <option value="Vein: Thin">Thin</option>
+                        <option value="Vein: Medium">Medium</option>
+                        <option value="Vein: Thick">Thick</option>
+                        <option value="Vein: Broad">Broad</option>
+                        <option value="Vein: Massive">Massive</option>
+                      </optgroup>
+                      <optgroup label="Density">
+                        <option value="Density: Very sparse">Very sparse</option>
+                        <option value="Density: Sparse">Sparse</option>
+                        <option value="Density: Moderate">Moderate</option>
+                        <option value="Density: Dense">Dense</option>
+                        <option value="Density: Very dense">Very dense</option>
+                      </optgroup>
+                      <optgroup label="Vein Shape">
+                        <option value="Shape: Straight">Straight</option>
+                        <option value="Shape: Curved">Curved</option>
+                        <option value="Shape: Wavy">Wavy</option>
+                        <option value="Shape: Angular line">Angular line</option>
+                        <option value="Shape: Zigzag">Zigzag</option>
+                        <option value="Shape: Jagged">Jagged</option>
+                        <option value="Shape: Sinuous">Sinuous</option>
+                        <option value="Shape: Thread-like">Thread-like</option>
+                        <option value="Shape: Ribbon-like">Ribbon-like</option>
+                        <option value="Shape: Lightning-like">Lightning-like</option>
+                        <option value="Shape: Dendritic">Dendritic</option>
+                        <option value="Shape: Feather-like">Feather-like</option>
+                        <option value="Shape: Brushstroke-like">Brushstroke-like</option>
+                        <option value="Shape: Fracture-like">Fracture-like</option>
+                      </optgroup>
+                      <optgroup label="Network &amp; Direction">
+                        <option value="Network: Meandering">Meandering</option>
+                        <option value="Network: Braided">Braided</option>
+                        <option value="Network: Spiderweb">Spiderweb</option>
+                        <option value="Network: Reticulated">Reticulated</option>
+                        <option value="Network: Cloud-like vein">Cloud-like vein</option>
+                        <option value="Network: Parallel">Parallel</option>
+                        <option value="Network: Converging">Converging</option>
+                        <option value="Network: Diverging">Diverging</option>
+                        <option value="Network: Perpendicular">Perpendicular</option>
+                        <option value="Network: Interrupted">Interrupted</option>
+                        <option value="Network: Bordered vein">Bordered vein</option>
+                        <option value="Network: Tapered">Tapered</option>
+                        <option value="Direction: Diagonal">Diagonal</option>
+                        <option value="Direction: Horizontal">Horizontal</option>
+                        <option value="Direction: Vertical">Vertical</option>
+                        <option value="Direction: Multidirectional">Multidirectional</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div class="cat-tag-field">
-                    <span class="cat-tag-sublbl">Geology</span>
-                    <select id="catTagGeoSel" class="f-sel" aria-label="Add Geology tag">
+                    <span class="cat-tag-sublbl">04–06 Pattern &amp; Formation</span>
+                    <select id="catTagPatSel" class="f-sel" aria-label="Add Pattern or Formation tag">
                       <option value="">Select…</option>
-                      <option value="Marble">Marble</option>
-                      <option value="Quartzite">Quartzite</option>
-                      <option value="Granite">Granite</option>
-                      <option value="Pegmatite">Pegmatite</option>
-                      <option value="Gneiss">Gneiss</option>
-                      <option value="Schist">Schist</option>
-                      <option value="Limestone">Limestone</option>
-                      <option value="Travertine">Travertine</option>
-                      <option value="Onyx">Onyx</option>
-                      <option value="Serpentinite">Serpentinite</option>
-                      <option value="Ophicalcite">Ophicalcite</option>
-                      <option value="Jadeitite">Jadeitite</option>
-                      <option value="Breccia">Breccia</option>
-                      <option value="Labradorite">Labradorite</option>
-                      <option value="Amazonite">Amazonite</option>
-                      <option value="Dolostone">Dolostone</option>
+                      <optgroup label="Whole-Slab Pattern">
+                        <option value="Pattern: Homogeneous">Homogeneous</option>
+                        <option value="Pattern: Veined">Veined</option>
+                        <option value="Pattern: Banded">Banded</option>
+                        <option value="Pattern: Striped">Striped</option>
+                        <option value="Pattern: Layered">Layered</option>
+                        <option value="Pattern: Clouded">Clouded</option>
+                        <option value="Pattern: Mottled">Mottled</option>
+                        <option value="Pattern: Speckled">Speckled</option>
+                        <option value="Pattern: Granular">Granular</option>
+                        <option value="Pattern: Crystalline-looking">Crystalline-looking</option>
+                        <option value="Pattern: Brecciated-looking">Brecciated-looking</option>
+                        <option value="Pattern: Conglomeratic-looking">Conglomeratic-looking</option>
+                        <option value="Pattern: Swirled">Swirled</option>
+                        <option value="Pattern: Folded">Folded</option>
+                        <option value="Pattern: Flowing">Flowing</option>
+                        <option value="Pattern: Networked">Networked</option>
+                        <option value="Pattern: Tree-like">Tree-like</option>
+                        <option value="Pattern: Orbicular">Orbicular</option>
+                        <option value="Pattern: Fossil-like">Fossil-like</option>
+                        <option value="Pattern: Pitted / cavity-bearing">Pitted / cavity-bearing</option>
+                        <option value="Pattern: Striated">Striated</option>
+                        <option value="Pattern: Landscape-like">Landscape-like</option>
+                        <option value="Pattern: Mosaic-like">Mosaic-like</option>
+                        <option value="Pattern: Fragmented">Fragmented</option>
+                        <option value="Pattern: Patchwork">Patchwork</option>
+                        <option value="Pattern: Radial">Radial</option>
+                        <option value="Pattern: Scattered">Scattered</option>
+                        <option value="Pattern: Peripheral">Peripheral</option>
+                        <option value="Pattern: Localized">Localized</option>
+                      </optgroup>
+                      <optgroup label="Formation &amp; Grain">
+                        <option value="Body: Block">Block</option>
+                        <option value="Body: Mass">Mass</option>
+                        <option value="Body: Nodule">Nodule</option>
+                        <option value="Body: Lens">Lens</option>
+                        <option value="Body: Island">Island</option>
+                        <option value="Body: Crystal-like body">Crystal-like body</option>
+                        <option value="Body: Interlocking">Interlocking</option>
+                        <option value="Body: Embedded">Embedded</option>
+                        <option value="Body: Angular">Angular</option>
+                        <option value="Body: Rounded">Rounded</option>
+                        <option value="Grain: Fine">Fine grain</option>
+                        <option value="Grain: Medium">Medium grain</option>
+                        <option value="Grain: Coarse">Coarse grain</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div class="cat-tag-field">
-                    <span class="cat-tag-sublbl">Selection &amp; Finish</span>
-                    <select id="catTagSelSel" class="f-sel" aria-label="Add Selection or Finish tag">
+                    <span class="cat-tag-sublbl">07–11 Optical, Inclusions &amp; Surface</span>
+                    <select id="catTagOptSel" class="f-sel" aria-label="Add Optical, Inclusion, or Surface tag">
                       <option value="">Select…</option>
-                      <option value="Rough Slab">Rough Slab</option>
-                      <option value="Small Slab">Small Slab</option>
-                      <option value="Strip Slab">Strip Slab</option>
-                      <option value="Joined Slabs">Joined Slabs</option>
-                      <option value="Leathered Finish">Leathered Finish</option>
-                      <option value="Large Crystals">Large Crystals</option>
-                      <option value="Premium">Premium</option>
+                      <optgroup label="Optical &amp; Translucency">
+                        <option value="Optical: Opaque-looking">Opaque-looking</option>
+                        <option value="Optical: Semi-translucent">Semi-translucent</option>
+                        <option value="Optical: Translucent / Backlit">Translucent / Backlit</option>
+                        <option value="Optical: Glassy">Glassy</option>
+                        <option value="Optical: Milky">Milky</option>
+                        <option value="Optical: Cloudy">Cloudy</option>
+                        <option value="Optical: Smoky">Smoky</option>
+                        <option value="Optical: Pearlescent-looking">Pearlescent-looking</option>
+                        <option value="Optical: Metallic / Sparkling">Metallic / Sparkling</option>
+                      </optgroup>
+                      <optgroup label="Inclusions &amp; Irregularities">
+                        <option value="Inclusion: Speck / Spot">Speck / Spot</option>
+                        <option value="Inclusion: Blotch / Patch">Blotch / Patch</option>
+                        <option value="Inclusion: Streak / Cloud">Streak / Cloud</option>
+                        <option value="Inclusion: Halo / Border">Halo / Border</option>
+                        <option value="Inclusion: Pocket">Pocket</option>
+                        <option value="Inclusion: Shard / Blade">Shard / Blade</option>
+                        <option value="Inclusion: Wedge / Needle">Wedge / Needle</option>
+                        <option value="Inclusion: Fleck / Flake">Fleck / Flake</option>
+                        <option value="Inclusion: Fan / Rosette">Fan / Rosette</option>
+                      </optgroup>
+                      <optgroup label="Surface Finish">
+                        <option value="Surface: Polished">Polished</option>
+                        <option value="Surface: Honed">Honed</option>
+                        <option value="Surface: Matte">Matte</option>
+                        <option value="Surface: Leathered / Textured">Leathered / Textured</option>
+                        <option value="Surface: Rough">Rough</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div class="cat-tag-field">
-                    <span class="cat-tag-sublbl">Naming Tier</span>
-                    <select id="catTagTierSel" class="f-sel" aria-label="Add Naming Tier tag">
+                    <span class="cat-tag-sublbl">12–13 Contrast &amp; Relationships</span>
+                    <select id="catTagRelSel" class="f-sel" aria-label="Add Contrast or Spatial Relationship tag">
                       <option value="">Select…</option>
-                      <option value="Trade">Trade</option>
-                      <option value="Candidate">Candidate</option>
-                      <option value="Listed">Listed</option>
-                      <option value="Local">Local</option>
+                      <optgroup label="Contrast &amp; Distribution">
+                        <option value="Contrast: Low / Subtle">Low / Subtle contrast</option>
+                        <option value="Contrast: Medium">Medium contrast</option>
+                        <option value="Contrast: High / Bold">High / Bold contrast</option>
+                        <option value="Distribution: Uniform base">Uniform base</option>
+                        <option value="Distribution: Soft gradient">Soft gradient</option>
+                        <option value="Distribution: Zoned patches">Zoned patches</option>
+                        <option value="Distribution: High-contrast islands">High-contrast islands</option>
+                      </optgroup>
+                      <optgroup label="Spatial Relationships">
+                        <option value="Rel: Surrounding">Surrounding</option>
+                        <option value="Rel: Enclosed within">Enclosed within</option>
+                        <option value="Rel: Following">Following</option>
+                        <option value="Rel: Intersecting">Intersecting</option>
+                        <option value="Rel: Branching from">Branching from</option>
+                        <option value="Rel: Radiating from">Radiating from</option>
+                        <option value="Rel: Concentrated along">Concentrated along</option>
+                        <option value="Rel: Alternating with">Alternating with</option>
+                        <option value="Rel: Transitioning into">Transitioning into</option>
+                        <option value="Rel: Cutting across">Cutting across</option>
+                      </optgroup>
                     </select>
                   </div>
                 </div>
                 <div class="cat-tag-chips" id="catSelectedTags"></div>
                 <div class="cat-tag-custom-row">
-                  <input type="text" id="catCustomTagInput" class="f-in" placeholder="Add custom tag…">
+                  <input type="text" id="catCustomTagInput" class="f-in" placeholder="Add special note / custom tag (Field 13)…">
                   <button type="button" class="btn is-sm" id="catAddTagBtn">+ Add</button>
                 </div>
               </div>
@@ -1596,6 +1736,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=8"></script>
-<script src="suppliers.js?v=54"></script>
+<script src="suppliers.js?v=57"></script>
 </body>
 </html>

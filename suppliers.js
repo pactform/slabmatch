@@ -3121,6 +3121,7 @@
       available: meta.available !== false,
       starred: Boolean(meta.starred === true || r.starred === true),
       tags: Array.isArray(meta.tags) ? meta.tags.filter(Boolean) : (Array.isArray(r.tags) ? r.tags.filter(Boolean) : []),
+      matcherTags: (meta.matcherTags && typeof meta.matcherTags === 'object') ? meta.matcherTags : ((r.matcherTags && typeof r.matcherTags === 'object') ? r.matcherTags : null),
       nameEnVisible: meta.nameEnVisible !== undefined ? Boolean(meta.nameEnVisible) : (r.nameEnVisible !== undefined ? Boolean(r.nameEnVisible) : true),
       nameZhVisible: meta.nameZhVisible !== undefined ? Boolean(meta.nameZhVisible) : (r.nameZhVisible !== undefined ? Boolean(r.nameZhVisible) : false),
       supplier: String(meta.supplier || r.supplier || '').trim(),
@@ -3152,6 +3153,7 @@
         available: item.available !== false,
         starred: Boolean(item.starred),
         tags: Array.isArray(item.tags) ? item.tags.filter(Boolean) : [],
+        matcherTags: (item.matcherTags && typeof item.matcherTags === 'object') ? item.matcherTags : null,
         nameEnVisible: item.nameEnVisible !== false,
         nameZhVisible: Boolean(item.nameZhVisible),
         supplier: item.supplier || '',
@@ -3423,7 +3425,7 @@
     Granite: 'SM04',
     Onyx: 'SM05',
     Limestone: 'SM06',
-    Jadeite: 'SM07'
+    Others: 'SM07'
   };
 
   const STONE_VARIANT_PRESETS = {
@@ -3441,13 +3443,96 @@
     ]
   };
 
-  const PDF_TAG_GROUPS = {
-    tone: ['White', 'Warm', 'Dark', 'Green', 'Grey', 'Pink', 'Blue', 'Gold'],
-    tier: ['Trade', 'Candidate', 'Listed', 'Local'],
-    geology: ['Marble', 'Quartzite', 'Granite', 'Pegmatite', 'Gneiss', 'Schist', 'Limestone', 'Travertine', 'Onyx', 'Serpentinite', 'Ophicalcite', 'Jadeitite', 'Breccia', 'Labradorite', 'Amazonite', 'Dolostone'],
-    selection: ['Rough Slab', 'Small Slab', 'Strip Slab', 'Joined Slabs', 'Leathered Finish', 'Large Crystals', 'Premium']
-  };
-  const ALL_PRESET_TAGS = new Set(Object.values(PDF_TAG_GROUPS).flat());
+  /* Stone Tagging Handbook v1.1 — 82-Color sRGB Swatch Dictionary (Pages 4–6) */
+  const HANDBOOK_PALETTE = [
+    // Light & neutral tones (Page 4)
+    { name: 'Pure white', fam: 'WHITE', hex: '#FFFFFF', tone: 'White', baseKey: 'pure_white', veinKey: 'white' },
+    { name: 'Snow white', fam: 'WHITE', hex: '#FFFAFA', tone: 'White', baseKey: 'pure_white', veinKey: 'white' },
+    { name: 'Milky white', fam: 'WHITE', hex: '#F3F3EB', tone: 'White', baseKey: 'pure_white', veinKey: 'white' },
+    { name: 'Off-white', fam: 'WHITE', hex: '#F6F3ED', tone: 'White', baseKey: 'warm_white_cream', veinKey: 'white' },
+    { name: 'Ivory', fam: 'WHITE', hex: '#FFFFF0', tone: 'White', baseKey: 'warm_white_cream', veinKey: 'white' },
+    { name: 'Alabaster', fam: 'WHITE', hex: '#EDE7DC', tone: 'White', baseKey: 'warm_white_cream', veinKey: 'white' },
+    { name: 'Cream', fam: 'CREAM', hex: '#FFF2CE', tone: 'Warm', baseKey: 'warm_white_cream', veinKey: 'gold_amber' },
+    { name: 'Vanilla', fam: 'CREAM', hex: '#F3E5AB', tone: 'Warm', baseKey: 'warm_white_cream', veinKey: 'gold_amber' },
+    { name: 'Buttercream', fam: 'CREAM', hex: '#F9E6A0', tone: 'Warm', baseKey: 'warm_white_cream', veinKey: 'gold_amber' },
+    { name: 'Champagne', fam: 'CREAM', hex: '#EFD9B5', tone: 'Warm', baseKey: 'warm_white_cream', veinKey: 'gold_amber' },
+    { name: 'Light beige', fam: 'BEIGE', hex: '#E4D6C2', tone: 'Warm', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Sandy beige', fam: 'BEIGE', hex: '#CEB696', tone: 'Warm', baseKey: 'beige_sand', veinKey: 'brown_rust' },
+    { name: 'Honey beige', fam: 'BEIGE', hex: '#D3A46F', tone: 'Warm', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Greige', fam: 'BEIGE', hex: '#B5ABA0', tone: 'Grey', baseKey: 'light_grey', veinKey: 'cool_grey' },
+    { name: 'Camel', fam: 'BEIGE', hex: '#B78757', tone: 'Warm', baseKey: 'beige_sand', veinKey: 'brown_rust' },
+    { name: 'Silver grey', fam: 'GREY', hex: '#CBCDCF', tone: 'Grey', baseKey: 'light_grey', veinKey: 'cool_grey' },
+    { name: 'Pearl grey', fam: 'GREY', hex: '#DDDDD7', tone: 'Grey', baseKey: 'light_grey', veinKey: 'cool_grey' },
+    { name: 'Ash grey', fam: 'GREY', hex: '#A5A7A3', tone: 'Grey', baseKey: 'light_grey', veinKey: 'cool_grey' },
+    { name: 'Smoke grey', fam: 'GREY', hex: '#858788', tone: 'Grey', baseKey: 'light_grey', veinKey: 'cool_grey' },
+    { name: 'Slate grey', fam: 'GREY', hex: '#637481', tone: 'Grey', baseKey: 'blue_grey', veinKey: 'cool_grey' },
+    { name: 'Graphite', fam: 'GREY', hex: '#43474D', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    { name: 'Charcoal', fam: 'GREY', hex: '#323437', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    { name: 'Jet black', fam: 'BLACK', hex: '#131416', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    { name: 'Soft black', fam: 'BLACK', hex: '#252326', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    { name: 'Brownish black', fam: 'BLACK', hex: '#2E221E', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    { name: 'Bluish black', fam: 'BLACK', hex: '#18232E', tone: 'Dark', baseKey: 'charcoal_black', veinKey: 'black_charcoal' },
+    // Warm tones (Page 5)
+    { name: 'Taupe', fam: 'BROWN', hex: '#877569', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Tan', fam: 'BROWN', hex: '#D2B48C', tone: 'Warm', baseKey: 'beige_sand', veinKey: 'brown_rust' },
+    { name: 'Caramel', fam: 'BROWN', hex: '#B87534', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Coffee', fam: 'BROWN', hex: '#78503C', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Chocolate', fam: 'BROWN', hex: '#633A2B', tone: 'Dark', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Chestnut', fam: 'BROWN', hex: '#934D36', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Espresso', fam: 'BROWN', hex: '#402920', tone: 'Dark', baseKey: 'brown_bronze', veinKey: 'black_charcoal' },
+    { name: 'Pale yellow', fam: 'YELLOW', hex: '#FFF0A6', tone: 'Warm', baseKey: 'warm_white_cream', veinKey: 'gold_amber' },
+    { name: 'Lemon', fam: 'YELLOW', hex: '#F4E040', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Mustard', fam: 'YELLOW', hex: '#D4A820', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Ochre', fam: 'YELLOW', hex: '#B78029', tone: 'Gold', baseKey: 'brown_bronze', veinKey: 'gold_amber' },
+    { name: 'Pale gold', fam: 'GOLD', hex: '#E9CF88', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Champagne gold', fam: 'GOLD', hex: '#DABE86', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Honey gold', fam: 'GOLD', hex: '#D29832', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Antique gold', fam: 'GOLD', hex: '#AB873B', tone: 'Gold', baseKey: 'brown_bronze', veinKey: 'gold_amber' },
+    { name: 'Amber', fam: 'GOLD', hex: '#F3A426', tone: 'Gold', baseKey: 'beige_sand', veinKey: 'gold_amber' },
+    { name: 'Peach', fam: 'ORANGE', hex: '#F4C5A1', tone: 'Warm', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Apricot', fam: 'ORANGE', hex: '#F5AC74', tone: 'Warm', baseKey: 'rose_pink', veinKey: 'gold_amber' },
+    { name: 'Tangerine', fam: 'ORANGE', hex: '#F3812C', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Terracotta', fam: 'ORANGE', hex: '#C7694D', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Rust', fam: 'ORANGE', hex: '#A34723', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Burnt orange', fam: 'ORANGE', hex: '#C75113', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Blush pink', fam: 'PINK', hex: '#EFC3C5', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Dusty pink', fam: 'PINK', hex: '#C59498', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Rose pink', fam: 'PINK', hex: '#D87E95', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Salmon pink', fam: 'PINK', hex: '#EE9887', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Coral pink', fam: 'PINK', hex: '#F17F79', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Peach pink', fam: 'PINK', hex: '#EBB49F', tone: 'Pink', baseKey: 'rose_pink', veinKey: 'pink_rose' },
+    { name: 'Brick red', fam: 'RED', hex: '#A54335', tone: 'Warm', baseKey: 'brown_bronze', veinKey: 'brown_rust' },
+    { name: 'Crimson', fam: 'RED', hex: '#BA173A', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Ruby red', fam: 'RED', hex: '#9B183A', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Burgundy', fam: 'RED', hex: '#70233B', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Maroon', fam: 'RED', hex: '#681F23', tone: 'Dark', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Wine red', fam: 'RED', hex: '#592336', tone: 'Dark', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    // Cool tones (Page 6)
+    { name: 'Mint', fam: 'GREEN', hex: '#A6DAC1', tone: 'Green', baseKey: 'jade_aqua', veinKey: 'green_jade' },
+    { name: 'Sage', fam: 'GREEN', hex: '#A3AD91', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Jade green', fam: 'GREEN', hex: '#429879', tone: 'Green', baseKey: 'jade_aqua', veinKey: 'green_jade' },
+    { name: 'Olive', fam: 'GREEN', hex: '#818343', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Moss', fam: 'GREEN', hex: '#637743', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Emerald', fam: 'GREEN', hex: '#16744D', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Forest green', fam: 'GREEN', hex: '#244F36', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Dark green', fam: 'GREEN', hex: '#17382C', tone: 'Green', baseKey: 'emerald_green', veinKey: 'green_jade' },
+    { name: 'Ice blue', fam: 'BLUE', hex: '#D6EAF0', tone: 'Blue', baseKey: 'blue_grey', veinKey: 'blue_grey' },
+    { name: 'Sky blue', fam: 'BLUE', hex: '#96C7E8', tone: 'Blue', baseKey: 'blue_grey', veinKey: 'blue_grey' },
+    { name: 'Steel blue', fam: 'BLUE', hex: '#557E9A', tone: 'Blue', baseKey: 'blue_grey', veinKey: 'blue_grey' },
+    { name: 'Petrol blue', fam: 'BLUE', hex: '#215667', tone: 'Blue', baseKey: 'blue_grey', veinKey: 'blue_grey' },
+    { name: 'Cobalt', fam: 'BLUE', hex: '#244FA1', tone: 'Blue', baseKey: 'blue_grey', veinKey: 'blue_grey' },
+    { name: 'Navy', fam: 'BLUE', hex: '#1B2B4D', tone: 'Dark', baseKey: 'blue_grey', veinKey: 'black_charcoal' },
+    { name: 'Aqua', fam: 'BLUE-GREEN', hex: '#78D8D9', tone: 'Blue', baseKey: 'jade_aqua', veinKey: 'green_jade' },
+    { name: 'Turquoise', fam: 'BLUE-GREEN', hex: '#3EBDB4', tone: 'Green', baseKey: 'jade_aqua', veinKey: 'green_jade' },
+    { name: 'Teal', fam: 'BLUE-GREEN', hex: '#197977', tone: 'Green', baseKey: 'jade_aqua', veinKey: 'green_jade' },
+    { name: 'Lavender', fam: 'PURPLE', hex: '#C8BBE3', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Lilac', fam: 'PURPLE', hex: '#C8A4D6', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Mauve', fam: 'PURPLE', hex: '#B68DAA', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Violet', fam: 'PURPLE', hex: '#7650A6', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Plum', fam: 'PURPLE', hex: '#713D64', tone: 'Pink', baseKey: 'violet_purple', veinKey: 'violet_burgundy' },
+    { name: 'Aubergine', fam: 'PURPLE', hex: '#42233F', tone: 'Dark', baseKey: 'violet_purple', veinKey: 'violet_burgundy' }
+  ];
+  const PALETTE_BY_NAME = new Map(HANDBOOK_PALETTE.map((c) => [c.name.toLowerCase(), c]));
   let pendingCatTags = [];
 
   function syncCatStarUI(isStarred) {
@@ -3553,6 +3638,8 @@
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#catSupplierCombo') && $('#catSupplierMenu')) $('#catSupplierMenu').hidden = true;
     if (!e.target.closest('#catVariantCombo') && $('#catVariantMenu')) $('#catVariantMenu').hidden = true;
+    if (!e.target.closest('#catBaseColorCombo') && $('#catBaseColorMenu')) $('#catBaseColorMenu').hidden = true;
+    if (!e.target.closest('#catVeinColorCombo') && $('#catVeinColorMenu')) $('#catVeinColorMenu').hidden = true;
   });
 
   function extractVariantDigits(raw) {
@@ -3560,22 +3647,45 @@
     return m ? m[1] : '';
   }
 
+  function syncLockedCodePrefix(kind) {
+    const prefix = STONE_TYPE_CODE_MAP[kind] || '';
+    const pfxEl = $('#catCodePrefix');
+    if (pfxEl) {
+      pfxEl.textContent = prefix ? `${prefix}-` : 'SM—';
+      pfxEl.classList.toggle('is-empty', !prefix);
+    }
+    return prefix;
+  }
+
+  function syncFullCodeValue() {
+    const kind = $('#catKind')?.value || '';
+    const prefix = syncLockedCodePrefix(kind);
+    const sufEl = $('#catCodeSuffix');
+    const cleanSuf = (sufEl?.value || '').replace(/[^0-9-]/g, '').slice(0, 10);
+    if (sufEl && sufEl.value !== cleanSuf) sufEl.value = cleanSuf;
+    const full = prefix ? `${prefix}-${cleanSuf}` : '';
+    if ($('#catCode')) $('#catCode').value = full;
+    return full;
+  }
+
   function composeCatProductCode() {
     const kind = $('#catKind')?.value || '';
-    const prefix = STONE_TYPE_CODE_MAP[kind] || '';
+    const prefix = syncLockedCodePrefix(kind);
     const rawVar = ($('#catVariantCode')?.value || '').trim();
     const varDigits = extractVariantDigits(rawVar);
     const seqDigits = ($('#catSeqCode')?.value || '').replace(/\D+/g, '').slice(0, 3);
     const hint = $('#catCodeHint');
+    if (varDigits || seqDigits) {
+      if ($('#catCodeSuffix')) $('#catCodeSuffix').value = `${varDigits}${seqDigits}`;
+    }
+    syncFullCodeValue();
     if (!prefix) {
-      if (hint) hint.textContent = 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
+      if (hint) hint.textContent = 'Select Stone Type first to lock SM01–SM07 prefix.';
       return;
     }
-    const composed = `${prefix}-${varDigits}${seqDigits}`;
-    if ($('#catCode')) $('#catCode').value = composed;
     const presetName = rawVar.replace(/^\d{2,4}\s*/, '').trim();
     if (hint) {
-      const parts = [`${prefix} (${kind})`];
+      const parts = [`${prefix} (${kind}) locked`];
       if (varDigits) parts.push(`${varDigits}${presetName ? ` ${presetName}` : ''}`);
       if (seqDigits) parts.push(`#${seqDigits}`);
       hint.textContent = `Code: ${parts.join(' · ')}`;
@@ -3588,6 +3698,7 @@
   });
   $('#catVariantCode')?.addEventListener('input', composeCatProductCode);
   $('#catSeqCode')?.addEventListener('input', composeCatProductCode);
+  $('#catCodeSuffix')?.addEventListener('input', syncFullCodeValue);
 
   function syncCatTagsEnabledUI(enabled) {
     const chk = $('#catEnableTagsChk');
@@ -3600,16 +3711,144 @@
     syncCatTagsEnabledUI(Boolean(e.target.checked));
   });
 
+  function extractSwatchHex(tag) {
+    const m = String(tag || '').match(/#[0-9A-Fa-f]{6}/);
+    return m ? m[0] : '';
+  }
+
+  function renderHandbookSwatchMenu(role, filterText) {
+    const menuId = role === 'base' ? '#catBaseColorMenu' : '#catVeinColorMenu';
+    const inpId = role === 'base' ? '#catBaseColorIn' : '#catVeinColorIn';
+    const menu = $(menuId);
+    if (!menu) return;
+    const q = String(filterText || '').trim().toLowerCase();
+    const extra = role === 'vein'
+      ? [{ name: 'Multi-color', fam: 'MIXED', hex: '#bfa066' }, { name: 'None (no veins)', fam: 'NONE', hex: '#2a2824' }]
+      : [];
+    const pool = [...extra, ...HANDBOOK_PALETTE];
+    const matched = q
+      ? pool.filter((c) => c.name.toLowerCase().includes(q) || c.fam.toLowerCase().includes(q) || c.hex.toLowerCase().includes(q))
+      : pool;
+    if (!matched.length) {
+      menu.innerHTML = '<div class="cat-combo-empty">No matching swatch</div>';
+      return;
+    }
+    menu.innerHTML = matched.map((c) => {
+      const label = role === 'base' ? `Base: ${c.name} (${c.hex})` : `Vein: ${c.name} (${c.hex})`;
+      return `<button type="button" class="cat-combo-item" data-pick-swatch="${esc(label)}">` +
+        `<span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="cat-combo-swatch" style="background:${esc(c.hex)}"></span><span class="cat-combo-item-main">${esc(c.name)}</span></span>` +
+        `<span class="cat-combo-item-code">${esc(c.fam)}</span>` +
+        `</button>`;
+    }).join('');
+    menu.querySelectorAll('[data-pick-swatch]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const tag = btn.dataset.pickSwatch || '';
+        if (tag && !pendingCatTags.includes(tag)) {
+          pendingCatTags.push(tag);
+          renderCatTagPicker();
+        }
+        if ($(inpId)) $(inpId).value = '';
+        menu.hidden = true;
+      });
+    });
+  }
+
+  [['base', '#catBaseColorIn', '#catBaseColorArrow', '#catBaseColorMenu'],
+   ['vein', '#catVeinColorIn', '#catVeinColorArrow', '#catVeinColorMenu']].forEach(([role, inpSel, arrSel, menuSel]) => {
+    $(inpSel)?.addEventListener('focus', () => {
+      renderHandbookSwatchMenu(role, $(inpSel)?.value || '');
+      if ($(menuSel)) $(menuSel).hidden = false;
+    });
+    $(inpSel)?.addEventListener('input', () => {
+      renderHandbookSwatchMenu(role, $(inpSel)?.value || '');
+      if ($(menuSel)) $(menuSel).hidden = false;
+    });
+    $(arrSel)?.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const menu = $(menuSel);
+      if (!menu) return;
+      if (!menu.hidden) { menu.hidden = true; return; }
+      renderHandbookSwatchMenu(role, '');
+      menu.hidden = false;
+      $(inpSel)?.focus();
+    });
+  });
+
+  function buildMatcherTagsFromHandbook(tags) {
+    if (!Array.isArray(tags) || !tags.length) return { matcherTags: null, tone: '' };
+    const out = {};
+    let derivedTone = '';
+    const veinMatches = [];
+    for (const raw of tags) {
+      const t = String(raw || '').trim();
+      const low = t.toLowerCase();
+      if (low.startsWith('base:')) {
+        const namePart = t.slice(5).replace(/\s*\(#[0-9a-f]{6}\)\s*/i, '').trim().toLowerCase();
+        const pal = PALETTE_BY_NAME.get(namePart);
+        if (pal) {
+          if (!out.base_color) out.base_color = pal.baseKey;
+          if (!derivedTone) derivedTone = pal.tone;
+        }
+      } else if (low.startsWith('vein:')) {
+        const namePart = t.slice(5).replace(/\s*\(#[0-9a-f]{6}\)\s*/i, '').trim().toLowerCase();
+        if (namePart.includes('multi')) out.vein_color = 'multi_color';
+        else if (namePart.includes('none')) out.vein_color = 'none';
+        else {
+          const pal = PALETTE_BY_NAME.get(namePart);
+          if (pal) veinMatches.push(pal.veinKey);
+        }
+      } else if (low.startsWith('pattern:') || low.startsWith('network:') || low.startsWith('body:')) {
+        if (/brecciated|fragmented|mosaic|crystalline|block|angular/.test(low)) out.pattern_type = 'brecciated_chunky';
+        else if (/spiderweb|reticulated|networked|braided/.test(low)) out.pattern_type = 'webbed_net';
+        else if (/banded|striped|layered|folded|striated/.test(low)) out.pattern_type = 'banded_layered';
+        else if (/clouded|mottled|landscape|swirled/.test(low)) out.pattern_type = 'cloudy_watercolor';
+        else if (/speckled|granular|conglomeratic|pitted/.test(low)) out.pattern_type = 'speckled_granular';
+        else if (/veined|linear|tree|flowing/.test(low)) out.pattern_type = 'linear_veined';
+      } else if (low.startsWith('density:')) {
+        if (/very sparse|sparse/.test(low)) out.vein_density = 'minimal';
+        else if (/moderate/.test(low)) out.vein_density = 'moderate';
+        else if (/dense/.test(low)) out.vein_density = 'heavy_dramatic';
+      } else if (low.startsWith('direction:')) {
+        if (/diagonal/.test(low)) out.vein_direction = 'diagonal';
+        else if (/horizontal/.test(low)) out.vein_direction = 'horizontal';
+        else if (/vertical/.test(low)) out.vein_direction = 'vertical';
+        else if (/multi/.test(low)) out.vein_direction = 'chaotic_random';
+      } else if (low.startsWith('distribution:')) {
+        if (/uniform/.test(low)) out.color_distribution = 'uniform_base';
+        else if (/gradient/.test(low)) out.color_distribution = 'soft_gradient';
+        else if (/zoned/.test(low)) out.color_distribution = 'zoned_patches';
+        else if (/island/.test(low)) out.color_distribution = 'high_contrast_islands';
+      } else if (low.startsWith('optical:')) {
+        if (/backlit|translucent \/ backlit/.test(low)) out.translucency = 'translucent_backlit';
+        else if (/semi-translucent|translucent|glassy/.test(low)) out.translucency = 'semi_translucent_quartz';
+        else if (/opaque/.test(low)) out.translucency = 'opaque';
+      } else if (low.startsWith('contrast:')) {
+        if (/low|subtle/.test(low)) out.contrast_level = 'low_subtle';
+        else if (/medium/.test(low)) out.contrast_level = 'medium';
+        else if (/high|bold/.test(low)) out.contrast_level = 'high_bold';
+      } else if (/^(white|warm|dark|green|grey|pink|blue|gold)$/i.test(t) && !derivedTone) {
+        derivedTone = t[0].toUpperCase() + t.slice(1).toLowerCase();
+      }
+    }
+    if (!out.vein_color && veinMatches.length) {
+      out.vein_color = new Set(veinMatches).size > 1 ? 'multi_color' : veinMatches[0];
+    }
+    return { matcherTags: Object.keys(out).length ? out : null, tone: derivedTone };
+  }
+
   function renderCatTagPicker() {
     const list = $('#catSelectedTags');
     if (!list) return;
     if (!pendingCatTags.length) {
-      list.innerHTML = '<span class="cat-tag-empty">No tags selected yet. Pick from the 3 dropdowns above.</span>';
+      list.innerHTML = '<span class="cat-tag-empty">No tags selected yet. Pick from the handbook fields above.</span>';
       return;
     }
-    list.innerHTML = pendingCatTags.map((tag) => (
-      `<button type="button" class="cat-tag-chip" data-cat-tag="${esc(tag)}" title="Click to remove">${esc(tag)} ×</button>`
-    )).join('');
+    list.innerHTML = pendingCatTags.map((tag) => {
+      const hex = extractSwatchHex(tag);
+      const sw = hex ? `<span class="cat-tag-swatch" style="background:${esc(hex)}"></span>` : '';
+      return `<button type="button" class="cat-tag-chip" data-cat-tag="${esc(tag)}" title="Click to remove">${sw}<span>${esc(tag)} ×</span></button>`;
+    }).join('');
     list.querySelectorAll('[data-cat-tag]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.catTag;
@@ -3620,7 +3859,7 @@
     });
   }
 
-  ['#catTagToneSel', '#catTagGeoSel', '#catTagSelSel', '#catTagTierSel'].forEach((sel) => {
+  ['#catTagVeinSel', '#catTagPatSel', '#catTagOptSel', '#catTagRelSel'].forEach((sel) => {
     $(sel)?.addEventListener('change', (e) => {
       const val = (e.target.value || '').trim();
       if (val && !pendingCatTags.includes(val)) {
@@ -3767,9 +4006,11 @@
     $('#catAdminForm')?.reset();
     if ($('#catEditId')) $('#catEditId').value = '';
     if ($('#catCode')) $('#catCode').value = '';
+    if ($('#catCodeSuffix')) $('#catCodeSuffix').value = '';
+    syncLockedCodePrefix('');
     if ($('#catVariantCode')) $('#catVariantCode').value = '';
     if ($('#catSeqCode')) $('#catSeqCode').value = '';
-    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
+    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Select Stone Type first to lock SM01–SM07 prefix.';
     if ($('#catW')) $('#catW').value = '300';
     if ($('#catH')) $('#catH').value = '180';
     if ($('#catAvail')) $('#catAvail').value = 'true';
@@ -3828,7 +4069,14 @@
     const parts = (it.name || '').split('|').map((s) => s.trim());
     syncCatSupplierList();
     $('#catEditId').value = it.id;
-    $('#catCode').value = it.code || (it.isMapDraftOnly ? '' : nextCatalogueCode());
+    const mappedKind = STONE_TYPE_CODE_MAP[it.k] ? it.k : (it.k ? 'Others' : '');
+    $('#catKind').value = mappedKind;
+    syncLockedCodePrefix(mappedKind);
+    const rawCode = String(it.code || '').trim();
+    const newFmtMatch = rawCode.match(/^SM\d{2}-(\d{4})(\d{2,3})$/i);
+    const legacySuf = rawCode.replace(/^SM\d{0,2}-/i, '').replace(/[^0-9-]/g, '');
+    if ($('#catCodeSuffix')) $('#catCodeSuffix').value = newFmtMatch ? `${newFmtMatch[1]}${newFmtMatch[2]}` : legacySuf;
+    syncFullCodeValue();
     $('#catNameEn').value = parts[0] || '';
     $('#catNameZh').value = parts[1] || '';
     $('#catSupplier').value = it.supplier || '';
@@ -3837,23 +4085,21 @@
     syncCatSlabVisUI(Boolean(it.hidden));
     syncCatNameEnVisUI(it.nameEnVisible !== false);
     syncCatNameZhVisUI(Boolean(it.nameZhVisible));
-    $('#catKind').value = it.k || '';
-    syncCatVariantOptions(it.k || '');
-    const codeMatch = String(it.code || '').match(/^SM\d{2}-(\d{4})(\d{2,3})$/i);
+    syncCatVariantOptions(mappedKind);
     if ($('#catVariantCode')) {
-      if (codeMatch) {
-        const preset = getVariantPresetsForType(it.k || '').find((p) => p.code === codeMatch[1]);
-        $('#catVariantCode').value = preset ? `${preset.code}${preset.name ? ' ' + preset.name : ''}` : codeMatch[1];
+      if (newFmtMatch) {
+        const preset = getVariantPresetsForType(mappedKind).find((p) => p.code === newFmtMatch[1]);
+        $('#catVariantCode').value = preset ? `${preset.code}${preset.name ? ' ' + preset.name : ''}` : newFmtMatch[1];
       } else {
         $('#catVariantCode').value = '';
       }
     }
-    if ($('#catSeqCode')) $('#catSeqCode').value = codeMatch ? codeMatch[2] : '';
+    if ($('#catSeqCode')) $('#catSeqCode').value = newFmtMatch ? newFmtMatch[2] : '';
     if ($('#catCodeHint')) {
-      const pfx = STONE_TYPE_CODE_MAP[it.k];
+      const pfx = STONE_TYPE_CODE_MAP[mappedKind];
       $('#catCodeHint').textContent = pfx
-        ? `Stone Type prefix: ${pfx} (${it.k}) · Format: ${pfx}-010201`
-        : 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
+        ? `Prefix ${pfx}- (${mappedKind}) is locked to Stone Type.`
+        : 'Select Stone Type first to lock SM01–SM07 prefix.';
     }
     pendingCatTags = Array.isArray(it.tags) && it.tags.length
       ? [...it.tags]
@@ -3909,7 +4155,14 @@
     const typeVal = ($('#catTypeFilter')?.value || 'all');
     const pool = catAdminFilter === 'from_map' ? mapDrafts : catalogOnly;
     const filtered = pool.filter((it) => {
-      if (typeVal !== 'all' && it.k !== typeVal) return false;
+      if (typeVal !== 'all') {
+        const mainTypes = ['Marble', 'Granite', 'Quartzite', 'Travertine', 'Onyx', 'Limestone'];
+        if (typeVal === 'Others') {
+          if (mainTypes.includes(it.k)) return false;
+        } else if (it.k !== typeVal) {
+          return false;
+        }
+      }
       if (catAdminFilter === 'starred' && !it.starred) return false;
       if (catAdminFilter === 'unstarred' && it.starred) return false;
       if (catAdminFilter === 'custom' && !it.isOverridden) return false;
@@ -4111,13 +4364,17 @@
     e.preventDefault();
     const en = ($('#catNameEn').value || '').trim();
     const zh = ($('#catNameZh').value || '').trim();
-    const code = ($('#catCode').value || nextCatalogueCode()).trim().toUpperCase();
+    const stoneKind = $('#catKind').value || '';
+    const prefix = STONE_TYPE_CODE_MAP[stoneKind] || '';
+    const suffix = ($('#catCodeSuffix')?.value || '').replace(/[^0-9-]/g, '').trim();
+    if (!stoneKind || !prefix) { toast('Please select a Stone Type first so the SM01–SM07 prefix is locked.'); return; }
+    if (!suffix) { toast('Please enter the numeric product code after ' + prefix + '-.'); return; }
+    const code = `${prefix}-${suffix}`.toUpperCase();
     if (!en) { toast('Please enter an English stone name.'); return; }
     if (!pendingCatPhotos.length) { toast('Please upload at least 1 slab photo.'); return; }
 
     const editId = $('#catEditId').value;
     const existing = editId ? getMergedCatalogue().find((x) => x.id === editId) : null;
-    const stoneKind = $('#catKind').value || '';
     if ($('#catSaveVariantChk')?.checked && stoneKind) {
       const rawVar = ($('#catVariantCode')?.value || '').trim();
       const varCode = extractVariantDigits(rawVar);
@@ -4128,7 +4385,8 @@
     }
     const tagsEnabled = $('#catEnableTagsChk') ? $('#catEnableTagsChk').checked : true;
     const finalTags = tagsEnabled ? [...pendingCatTags] : [];
-    const derivedTone = finalTags.find((t) => PDF_TAG_GROUPS.tone.includes(t)) || '';
+    const mapped = buildMatcherTagsFromHandbook(finalTags);
+    const derivedTone = mapped.tone || (existing ? (existing.tone || '') : '');
     const item = normCatalogueRow({
       id: editId || ('cat-' + Date.now()),
       code,
@@ -4136,6 +4394,7 @@
       k: stoneKind,
       tone: derivedTone,
       tags: finalTags,
+      matcherTags: mapped.matcherTags,
       starred: $('#catStarred')?.value === '1',
       w: parseInt($('#catW').value, 10) || 0,
       h: parseInt($('#catH').value, 10) || 0,

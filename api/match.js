@@ -228,6 +228,8 @@ async function fetchLiveAvailabilityMap() {
           h: Number(meta.h) || null,
           k: typeof meta.k === 'string' && meta.k.trim() ? meta.k.trim() : null,
           tone: typeof meta.tone === 'string' && meta.tone.trim() ? meta.tone.trim() : null,
+          matcherTags: (meta.matcherTags && typeof meta.matcherTags === 'object') ? meta.matcherTags : null,
+          tags: Array.isArray(meta.tags) ? meta.tags.filter(Boolean) : null,
           photoCount: Array.isArray(r.photos) ? r.photos.filter(Boolean).length : null,
         });
       }
@@ -1614,8 +1616,10 @@ export default async function handler(req, res) {
       // 2. Real pixel CIELAB comparison (when client sent isolated crop Lab + slab-sigs.js exists)
       const labCmp = compareLabSigs(activeLab, slabSig);
 
-      // 2b. Structured 8-category Gemini visual filter tags (base color, vein color, pattern, gradient, translucency)
-      const sTag = slabTags.get(code) || slabTags.get(albumBase) || null;
+      // 2b. Structured 8-category visual filter tags (admin Handbook v1.1 tags override default slab-tags.json)
+      const baseTag = slabTags.get(code) || slabTags.get(albumBase) || null;
+      const adminTag = liveOverride?.matcherTags || null;
+      const sTag = adminTag ? { ...(baseTag || {}), ...adminTag } : baseTag;
       const tagCmp = compareStructuredTags(visionRes?.data?.tags || null, sTag);
 
       // 3. Subtle geological subtype & finish tie-breakers (kept small so heuristics NEVER override true visual matches!)
