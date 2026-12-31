@@ -3605,6 +3605,7 @@
       btn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         if ($('#catVariantCode')) $('#catVariantCode').value = btn.dataset.pickVar || '';
+        catLegacySuffix = '';
         menu.hidden = true;
         composeCatProductCode();
       });
@@ -3647,6 +3648,8 @@
     return m ? m[1] : '';
   }
 
+  let catLegacySuffix = '';
+
   function syncLockedCodePrefix(kind) {
     const prefix = STONE_TYPE_CODE_MAP[kind] || '';
     const pfxEl = $('#catCodePrefix');
@@ -3657,38 +3660,33 @@
     return prefix;
   }
 
-  function syncFullCodeValue() {
-    const kind = $('#catKind')?.value || '';
-    const prefix = syncLockedCodePrefix(kind);
-    const sufEl = $('#catCodeSuffix');
-    const cleanSuf = (sufEl?.value || '').replace(/[^0-9-]/g, '').slice(0, 10);
-    if (sufEl && sufEl.value !== cleanSuf) sufEl.value = cleanSuf;
-    const full = prefix ? `${prefix}-${cleanSuf}` : '';
-    if ($('#catCode')) $('#catCode').value = full;
-    return full;
-  }
-
   function composeCatProductCode() {
     const kind = $('#catKind')?.value || '';
     const prefix = syncLockedCodePrefix(kind);
     const rawVar = ($('#catVariantCode')?.value || '').trim();
     const varDigits = extractVariantDigits(rawVar);
-    const seqDigits = ($('#catSeqCode')?.value || '').replace(/\D+/g, '').slice(0, 3);
-    const hint = $('#catCodeHint');
-    if (varDigits || seqDigits) {
-      if ($('#catCodeSuffix')) $('#catCodeSuffix').value = `${varDigits}${seqDigits}`;
+    const seqEl = $('#catSeqCode');
+    const seqDigits = (seqEl?.value || '').replace(/\D+/g, '').slice(0, 3);
+    if (seqEl && seqEl.value !== seqDigits) seqEl.value = seqDigits;
+    const suffix = (varDigits || seqDigits) ? `${varDigits}${seqDigits}` : catLegacySuffix;
+    const valEl = $('#catCodeVal');
+    if (valEl) {
+      valEl.textContent = suffix || '010201';
+      valEl.classList.toggle('is-empty', !suffix);
     }
-    syncFullCodeValue();
+    const full = (prefix && suffix) ? `${prefix}-${suffix}` : '';
+    if ($('#catCode')) $('#catCode').value = full;
+    const hint = $('#catCodeHint');
     if (!prefix) {
-      if (hint) hint.textContent = 'Select Stone Type first to lock SM01–SM07 prefix.';
+      if (hint) hint.textContent = 'Select Stone Type, Variant Code, and 2-Digit Order above.';
       return;
     }
     const presetName = rawVar.replace(/^\d{2,4}\s*/, '').trim();
     if (hint) {
-      const parts = [`${prefix} (${kind}) locked`];
+      const parts = [`${prefix} (${kind})`];
       if (varDigits) parts.push(`${varDigits}${presetName ? ` ${presetName}` : ''}`);
       if (seqDigits) parts.push(`#${seqDigits}`);
-      hint.textContent = `Code: ${parts.join(' · ')}`;
+      hint.textContent = `Locked: ${parts.join(' · ')}`;
     }
   }
 
@@ -3696,9 +3694,14 @@
     syncCatVariantOptions($('#catKind')?.value || '');
     composeCatProductCode();
   });
-  $('#catVariantCode')?.addEventListener('input', composeCatProductCode);
-  $('#catSeqCode')?.addEventListener('input', composeCatProductCode);
-  $('#catCodeSuffix')?.addEventListener('input', syncFullCodeValue);
+  $('#catVariantCode')?.addEventListener('input', () => {
+    catLegacySuffix = '';
+    composeCatProductCode();
+  });
+  $('#catSeqCode')?.addEventListener('input', () => {
+    catLegacySuffix = '';
+    composeCatProductCode();
+  });
 
   function syncCatTagsEnabledUI(enabled) {
     const chk = $('#catEnableTagsChk');
@@ -4005,12 +4008,11 @@
   function resetCatAdminForm() {
     $('#catAdminForm')?.reset();
     if ($('#catEditId')) $('#catEditId').value = '';
+    catLegacySuffix = '';
     if ($('#catCode')) $('#catCode').value = '';
-    if ($('#catCodeSuffix')) $('#catCodeSuffix').value = '';
-    syncLockedCodePrefix('');
     if ($('#catVariantCode')) $('#catVariantCode').value = '';
     if ($('#catSeqCode')) $('#catSeqCode').value = '';
-    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Select Stone Type first to lock SM01–SM07 prefix.';
+    composeCatProductCode();
     if ($('#catW')) $('#catW').value = '300';
     if ($('#catH')) $('#catH').value = '180';
     if ($('#catAvail')) $('#catAvail').value = 'true';
@@ -4071,12 +4073,9 @@
     $('#catEditId').value = it.id;
     const mappedKind = STONE_TYPE_CODE_MAP[it.k] ? it.k : (it.k ? 'Others' : '');
     $('#catKind').value = mappedKind;
-    syncLockedCodePrefix(mappedKind);
     const rawCode = String(it.code || '').trim();
     const newFmtMatch = rawCode.match(/^SM\d{2}-(\d{4})(\d{2,3})$/i);
-    const legacySuf = rawCode.replace(/^SM\d{0,2}-/i, '').replace(/[^0-9-]/g, '');
-    if ($('#catCodeSuffix')) $('#catCodeSuffix').value = newFmtMatch ? `${newFmtMatch[1]}${newFmtMatch[2]}` : legacySuf;
-    syncFullCodeValue();
+    catLegacySuffix = newFmtMatch ? '' : rawCode.replace(/^SM\d{0,2}-/i, '').replace(/[^0-9-]/g, '');
     $('#catNameEn').value = parts[0] || '';
     $('#catNameZh').value = parts[1] || '';
     $('#catSupplier').value = it.supplier || '';
@@ -4095,12 +4094,7 @@
       }
     }
     if ($('#catSeqCode')) $('#catSeqCode').value = newFmtMatch ? newFmtMatch[2] : '';
-    if ($('#catCodeHint')) {
-      const pfx = STONE_TYPE_CODE_MAP[mappedKind];
-      $('#catCodeHint').textContent = pfx
-        ? `Prefix ${pfx}- (${mappedKind}) is locked to Stone Type.`
-        : 'Select Stone Type first to lock SM01–SM07 prefix.';
-    }
+    composeCatProductCode();
     pendingCatTags = Array.isArray(it.tags) && it.tags.length
       ? [...it.tags]
       : (it.tone ? [it.tone] : []);
@@ -4366,9 +4360,14 @@
     const zh = ($('#catNameZh').value || '').trim();
     const stoneKind = $('#catKind').value || '';
     const prefix = STONE_TYPE_CODE_MAP[stoneKind] || '';
-    const suffix = ($('#catCodeSuffix')?.value || '').replace(/[^0-9-]/g, '').trim();
-    if (!stoneKind || !prefix) { toast('Please select a Stone Type first so the SM01–SM07 prefix is locked.'); return; }
-    if (!suffix) { toast('Please enter the numeric product code after ' + prefix + '-.'); return; }
+    const varDigits = extractVariantDigits($('#catVariantCode')?.value || '');
+    const seqDigits = ($('#catSeqCode')?.value || '').replace(/\D+/g, '');
+    if (!stoneKind || !prefix) { toast('Please select a Stone Type first.'); return; }
+    if (!catLegacySuffix) {
+      if (!varDigits) { toast('Please select or enter a 4-digit Family / Variant Code.'); $('#catVariantCode')?.focus(); return; }
+      if (!seqDigits) { toast('Please enter the manual 2-digit order (e.g. 01).'); $('#catSeqCode')?.focus(); return; }
+    }
+    const suffix = (varDigits || seqDigits) ? `${varDigits}${seqDigits}` : catLegacySuffix;
     const code = `${prefix}-${suffix}`.toUpperCase();
     if (!en) { toast('Please enter an English stone name.'); return; }
     if (!pendingCatPhotos.length) { toast('Please upload at least 1 slab photo.'); return; }

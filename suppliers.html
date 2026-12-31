@@ -524,11 +524,11 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 .cat-star-toggle.is-starred{border-color:var(--gold);color:var(--gold);background:rgba(191,160,102,.14)}
 .cat-code-hint{font-size:10.5px;color:#8a867d;margin-top:3px;letter-spacing:.02em}
 .cat-code-builder{display:grid;grid-template-columns:1fr 84px;gap:8px}
-.cat-code-locked{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.16);gap:0}
-.cat-code-locked:focus-within{border-bottom-color:#f5f2eb}
-.cat-code-pfx{flex:none;padding:7px 2px 7px 0;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--gold);user-select:none;font-variant-numeric:tabular-nums}
+.cat-code-locked{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.12);padding:7px 0;min-height:34px;user-select:all}
+.cat-code-pfx{flex:none;font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--gold);font-variant-numeric:tabular-nums}
 .cat-code-pfx.is-empty{color:#6a665e}
-#catEditDialog .cat-code-locked .f-in{border-bottom:0!important;flex:1;min-width:0;padding-left:2px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.cat-code-val{font-size:14px;font-weight:500;letter-spacing:.06em;color:#f5f2eb;font-variant-numeric:tabular-nums}
+.cat-code-val.is-empty{color:#5e5a53;font-weight:400}
 .cat-var-save-chk{display:inline-flex;align-items:center;gap:7px;margin-top:6px;font-size:11px;color:#8f8a80;cursor:pointer;user-select:none}
 .cat-var-save-chk input{accent-color:var(--gold);width:13px;height:13px;margin:0;cursor:pointer}
 .cat-var-save-chk:hover{color:#dedad2}
@@ -1336,13 +1336,12 @@ button,input,select,textarea{font-family:inherit;color:inherit}
             </div>
 
             <div class="f-group">
-              <label class="f-label" for="catCodeSuffix">Product Code *</label>
-              <div class="cat-code-locked">
-                <span class="cat-code-pfx is-empty" id="catCodePrefix" title="Locked to Stone Type — cannot be edited directly">SM—</span>
-                <input type="text" id="catCodeSuffix" class="f-in" placeholder="010201" maxlength="10" inputmode="numeric" autocomplete="off" required>
+              <label class="f-label">Product Code * (Auto-generated &amp; Locked)</label>
+              <div class="cat-code-locked" id="catCodeLockedBox" title="Automatically generated from Stone Type, Family/Variant Code, and Manual 2-Digit Order">
+                <span class="cat-code-pfx is-empty" id="catCodePrefix">SM—</span><span class="cat-code-val is-empty" id="catCodeVal">010201</span>
               </div>
               <input type="hidden" id="catCode">
-              <div class="cat-code-hint" id="catCodeHint">Prefix locks automatically to Stone Type (SM01–SM07).</div>
+              <div class="cat-code-hint" id="catCodeHint">Locked automatically to Stone Type + Variant + 2-Digit Order.</div>
             </div>
           </div>
 
@@ -1736,6 +1735,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="/catalogue-data.js?v=8"></script>
-<script src="suppliers.js?v=57"></script>
+<script src="suppliers.js?v=58"></script>
 </body>
 </html>
