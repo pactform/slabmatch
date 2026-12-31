@@ -3782,7 +3782,7 @@
     syncCatNameZhVisUI(false);
     syncCatSupplierList();
     pendingCatTags = [];
-    syncCatTagsEnabledUI(true);
+    syncCatTagsEnabledUI(false);
     renderCatTagPicker();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
     if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Add Catalogue Product';
@@ -3899,14 +3899,12 @@
     const all = getMergedCatalogue();
     const mapDrafts = all.filter((it) => it.isMapDraftOnly);
     const catalogOnly = all.filter((it) => !it.isMapDraftOnly);
-    const fromMapBtn = $('#catFilterFromMapBtn');
-    if (fromMapBtn) fromMapBtn.textContent = mapDrafts.length > 0 ? `From Maps (${mapDrafts.length})` : 'From Maps';
     const starredCount = catalogOnly.filter((it) => it.starred).length;
     const unstarredCount = catalogOnly.length - starredCount;
-    const starBtn = $('#catFilterStarredBtn');
-    if (starBtn) starBtn.textContent = `★ Checked (${starredCount})`;
-    const unstarBtn = $('#catFilterUnstarredBtn');
-    if (unstarBtn) unstarBtn.textContent = `Unchecked (${unstarredCount})`;
+    if ($('#catDDAllCnt')) $('#catDDAllCnt').textContent = String(catalogOnly.length);
+    if ($('#catDDStarCnt')) $('#catDDStarCnt').textContent = String(starredCount);
+    if ($('#catDDUnstarCnt')) $('#catDDUnstarCnt').textContent = String(unstarredCount);
+    if ($('#catDDMapCnt')) $('#catDDMapCnt').textContent = String(mapDrafts.length);
     const q = ($('#catAdminSearch')?.value || '').trim().toLowerCase();
     const typeVal = ($('#catTypeFilter')?.value || 'all');
     const pool = catAdminFilter === 'from_map' ? mapDrafts : catalogOnly;
@@ -4039,13 +4037,59 @@
   }
 
   $('#catAdminSearch')?.addEventListener('input', renderCatAdminList);
-  $('#catTypeFilter')?.addEventListener('change', renderCatAdminList);
-  $('#catFilterRow')?.querySelectorAll('[data-cat-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      catAdminFilter = btn.dataset.catFilter;
-      $('#catFilterRow').querySelectorAll('.cat-pill').forEach((p) => p.classList.toggle('is-active', p === btn));
-      renderCatAdminList();
+
+  function closeToolbarDropdowns(exceptId) {
+    ['catFilterDD', 'catTypeDD'].forEach((id) => {
+      if (id === exceptId) return;
+      const wrap = $(`#${id}`);
+      const menu = $(`#${id}Menu`);
+      const btn = $(`#${id}Btn`);
+      if (wrap) wrap.classList.remove('is-open');
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
     });
+  }
+
+  function wireToolbarDropdown(id, onPick) {
+    const wrap = $(`#${id}`);
+    const btn = $(`#${id}Btn`);
+    const menu = $(`#${id}Menu`);
+    const lbl = $(`#${id}Label`);
+    if (!wrap || !btn || !menu) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = menu.hidden;
+      closeToolbarDropdowns(willOpen ? id : null);
+      menu.hidden = !willOpen;
+      wrap.classList.toggle('is-open', willOpen);
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    menu.querySelectorAll('.cat-dd-opt').forEach((opt) => {
+      opt.addEventListener('click', () => {
+        menu.querySelectorAll('.cat-dd-opt').forEach((o) => o.classList.toggle('is-active', o === opt));
+        const text = opt.querySelector('span')?.textContent || opt.textContent.trim();
+        if (lbl) lbl.textContent = text;
+        closeToolbarDropdowns();
+        onPick(opt);
+      });
+    });
+  }
+
+  wireToolbarDropdown('catFilterDD', (opt) => {
+    catAdminFilter = opt.dataset.ddFilter || 'all';
+    renderCatAdminList();
+  });
+
+  wireToolbarDropdown('catTypeDD', (opt) => {
+    if ($('#catTypeFilter')) $('#catTypeFilter').value = opt.dataset.ddType || 'all';
+    renderCatAdminList();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.cat-dd')) closeToolbarDropdowns();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeToolbarDropdowns();
   });
 
   $('#catAddPhotosBtn')?.addEventListener('click', () => $('#catPhotoInput')?.click());
