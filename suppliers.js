@@ -3119,6 +3119,8 @@
       w: meta.w !== undefined ? (Number(meta.w) || 0) : (r.w !== undefined ? (Number(r.w) || 0) : (isMapDraft ? 0 : 300)),
       h: meta.h !== undefined ? (Number(meta.h) || 0) : (r.h !== undefined ? (Number(r.h) || 0) : (isMapDraft ? 0 : 180)),
       available: meta.available !== false,
+      starred: Boolean(meta.starred === true || r.starred === true),
+      tags: Array.isArray(meta.tags) ? meta.tags.filter(Boolean) : (Array.isArray(r.tags) ? r.tags.filter(Boolean) : []),
       nameEnVisible: meta.nameEnVisible !== undefined ? Boolean(meta.nameEnVisible) : (r.nameEnVisible !== undefined ? Boolean(r.nameEnVisible) : true),
       nameZhVisible: meta.nameZhVisible !== undefined ? Boolean(meta.nameZhVisible) : (r.nameZhVisible !== undefined ? Boolean(r.nameZhVisible) : false),
       supplier: String(meta.supplier || r.supplier || '').trim(),
@@ -3148,6 +3150,8 @@
         w: item.w,
         h: item.h,
         available: item.available !== false,
+        starred: Boolean(item.starred),
+        tags: Array.isArray(item.tags) ? item.tags.filter(Boolean) : [],
         nameEnVisible: item.nameEnVisible !== false,
         nameZhVisible: Boolean(item.nameZhVisible),
         supplier: item.supplier || '',
@@ -3196,6 +3200,8 @@
           w: 0,
           h: 0,
           available: true,
+          starred: false,
+          tags: [],
           nameEnVisible: true,
           nameZhVisible: false,
           supplier: sup.name || '',
@@ -3225,6 +3231,8 @@
       w: s.w,
       h: s.h,
       available: s.available !== false,
+      starred: Boolean(s.starred),
+      tags: Array.isArray(s.tags) ? s.tags.filter(Boolean) : [],
       nameEnVisible: s.nameEnVisible !== false,
       nameZhVisible: Boolean(s.nameZhVisible),
       supplier: s.supplier || '',
@@ -3284,12 +3292,65 @@
     return `SM-${maxNum + 1}`;
   }
 
-  function syncCatSupplierList() {
-    const dl = $('#catSupplierList');
-    if (!dl) return;
-    const names = [...new Set(suppliers.map((s) => s.name).filter(Boolean))].sort();
-    dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
+  function renderCatSupplierMenu(filterText) {
+    const menu = $('#catSupplierMenu');
+    if (!menu) return;
+    const q = String(filterText || '').trim().toLowerCase();
+    const seen = new Set();
+    const items = [];
+    suppliers.forEach((s) => {
+      if (!s || s.category === CAT_CATEGORY || !s.name) return;
+      const key = s.name.trim().toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({ name: s.name.trim(), code: s.code || '' });
+    });
+    items.sort((a, b) => a.name.localeCompare(b.name));
+    const matched = q
+      ? items.filter((it) => it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q))
+      : items;
+    if (!matched.length) {
+      menu.innerHTML = `<div class="cat-combo-empty">${q ? 'No matching supplier — type to use custom name' : 'No suppliers saved yet'}</div>`;
+      return;
+    }
+    menu.innerHTML = matched.slice(0, 60).map((it) => (
+      `<button type="button" class="cat-combo-item" data-pick-sup="${esc(it.name)}">` +
+      `<span class="cat-combo-item-main">${esc(it.name)}</span>` +
+      (it.code ? `<span class="cat-combo-item-code">${esc(it.code)}</span>` : '') +
+      `</button>`
+    )).join('');
+    menu.querySelectorAll('[data-pick-sup]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if ($('#catSupplier')) $('#catSupplier').value = btn.dataset.pickSup || '';
+        menu.hidden = true;
+      });
+    });
   }
+
+  function syncCatSupplierList() {
+    if ($('#catSupplierMenu') && !$('#catSupplierMenu').hidden) {
+      renderCatSupplierMenu($('#catSupplier')?.value || '');
+    }
+  }
+
+  $('#catSupplier')?.addEventListener('focus', () => {
+    renderCatSupplierMenu($('#catSupplier')?.value || '');
+    if ($('#catSupplierMenu')) $('#catSupplierMenu').hidden = false;
+  });
+  $('#catSupplier')?.addEventListener('input', () => {
+    renderCatSupplierMenu($('#catSupplier')?.value || '');
+    if ($('#catSupplierMenu')) $('#catSupplierMenu').hidden = false;
+  });
+  $('#catSupplierArrow')?.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const menu = $('#catSupplierMenu');
+    if (!menu) return;
+    if (!menu.hidden) { menu.hidden = true; return; }
+    renderCatSupplierMenu('');
+    menu.hidden = false;
+    $('#catSupplier')?.focus();
+  });
 
   function syncCatSupplierVisUI(isVis) {
     const btn = $('#catSupplierVisBtn');
@@ -3350,6 +3411,241 @@
   $('#catNameZhVisBtn')?.addEventListener('click', () => {
     const cur = $('#catNameZhVis')?.value === '1';
     syncCatNameZhVisUI(!cur);
+  });
+
+  const STAR_ON_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+  const STAR_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+
+  const STONE_TYPE_CODE_MAP = {
+    Marble: 'SM01',
+    Travertine: 'SM02',
+    Quartzite: 'SM03',
+    Granite: 'SM04',
+    Onyx: 'SM05',
+    Limestone: 'SM06',
+    Jadeite: 'SM07'
+  };
+
+  const STONE_VARIANT_PRESETS = {
+    Quartzite: [
+      { code: '0101', name: 'Patagonia' },
+      { code: '0102', name: 'Absolut Patagonia' },
+      { code: '0103', name: 'Patagonia Blanco' },
+      { code: '0104', name: 'Patagonia Oro' },
+      { code: '0105', name: 'Patagonia Rosa' },
+      { code: '0106', name: 'Patagonia Azul' },
+      { code: '0107', name: 'Patagonia Albite Vittro' },
+      { code: '0108', name: 'Alpinus Patagonia' },
+      { code: '0109', name: 'Patagonia Verde' },
+      { code: '0110', name: 'Patagonia Negro' }
+    ]
+  };
+
+  const PDF_TAG_GROUPS = {
+    tone: ['White', 'Warm', 'Dark', 'Green', 'Grey', 'Pink', 'Blue', 'Gold'],
+    tier: ['Trade', 'Candidate', 'Listed', 'Local'],
+    geology: ['Marble', 'Quartzite', 'Granite', 'Pegmatite', 'Gneiss', 'Schist', 'Limestone', 'Travertine', 'Onyx', 'Serpentinite', 'Ophicalcite', 'Jadeitite', 'Breccia', 'Labradorite', 'Amazonite', 'Dolostone'],
+    selection: ['Rough Slab', 'Small Slab', 'Strip Slab', 'Joined Slabs', 'Leathered Finish', 'Large Crystals', 'Premium']
+  };
+  const ALL_PRESET_TAGS = new Set(Object.values(PDF_TAG_GROUPS).flat());
+  let pendingCatTags = [];
+
+  function syncCatStarUI(isStarred) {
+    const btn = $('#catStarBtn');
+    const hid = $('#catStarred');
+    if (hid) hid.value = isStarred ? '1' : '0';
+    if (!btn) return;
+    btn.classList.toggle('is-starred', Boolean(isStarred));
+    btn.setAttribute('aria-pressed', isStarred ? 'true' : 'false');
+    btn.innerHTML = `${isStarred ? STAR_ON_SVG : STAR_OFF_SVG}<span id="catStarLabel">${isStarred ? 'Checked' : 'Unchecked'}</span>`;
+  }
+
+  $('#catStarBtn')?.addEventListener('click', () => {
+    const cur = $('#catStarred')?.value === '1';
+    syncCatStarUI(!cur);
+  });
+
+  const CUSTOM_VARIANTS_KEY = 'slabmatch_custom_variants_v1';
+
+  function loadCustomVariants() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(CUSTOM_VARIANTS_KEY) || '{}');
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch { return {}; }
+  }
+
+  function saveCustomVariant(stoneType, code, name) {
+    if (!stoneType || !code) return;
+    const all = loadCustomVariants();
+    const list = Array.isArray(all[stoneType]) ? all[stoneType] : [];
+    const builtIn = STONE_VARIANT_PRESETS[stoneType] || [];
+    if (builtIn.some((p) => p.code === code)) return;
+    const idx = list.findIndex((p) => p.code === code);
+    const entry = { code, name: String(name || '').trim() };
+    if (idx !== -1) list[idx] = entry;
+    else list.push(entry);
+    list.sort((a, b) => a.code.localeCompare(b.code));
+    all[stoneType] = list;
+    try { localStorage.setItem(CUSTOM_VARIANTS_KEY, JSON.stringify(all)); } catch { /* ignore */ }
+  }
+
+  function getVariantPresetsForType(stoneType) {
+    const builtIn = STONE_VARIANT_PRESETS[stoneType] || [];
+    const custom = loadCustomVariants()[stoneType] || [];
+    const seen = new Set(builtIn.map((p) => p.code));
+    return [...builtIn, ...custom.filter((p) => p && p.code && !seen.has(p.code))];
+  }
+
+  function renderCatVariantMenu(filterText) {
+    const menu = $('#catVariantMenu');
+    if (!menu) return;
+    const stoneType = $('#catKind')?.value || '';
+    const presets = getVariantPresetsForType(stoneType);
+    const q = String(filterText || '').trim().toLowerCase();
+    const matched = q
+      ? presets.filter((p) => p.code.toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q))
+      : presets;
+    if (!matched.length) {
+      menu.innerHTML = `<div class="cat-combo-empty">${stoneType ? 'Type a new 4-digit code (e.g. 0201 Name)' : 'Select Stone Type first'}</div>`;
+      return;
+    }
+    menu.innerHTML = matched.map((p) => {
+      const full = `${p.code}${p.name ? ' ' + p.name : ''}`;
+      return `<button type="button" class="cat-combo-item" data-pick-var="${esc(full)}">` +
+        `<span class="cat-combo-item-main">${esc(p.name || p.code)}</span>` +
+        `<span class="cat-combo-item-code">${esc(p.code)}</span>` +
+        `</button>`;
+    }).join('');
+    menu.querySelectorAll('[data-pick-var]').forEach((btn) => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if ($('#catVariantCode')) $('#catVariantCode').value = btn.dataset.pickVar || '';
+        menu.hidden = true;
+        composeCatProductCode();
+      });
+    });
+  }
+
+  function syncCatVariantOptions(stoneType) {
+    if ($('#catVariantMenu') && !$('#catVariantMenu').hidden) {
+      renderCatVariantMenu($('#catVariantCode')?.value || '');
+    }
+  }
+
+  $('#catVariantCode')?.addEventListener('focus', () => {
+    renderCatVariantMenu($('#catVariantCode')?.value || '');
+    if ($('#catVariantMenu')) $('#catVariantMenu').hidden = false;
+  });
+  $('#catVariantCode')?.addEventListener('input', () => {
+    renderCatVariantMenu($('#catVariantCode')?.value || '');
+    if ($('#catVariantMenu')) $('#catVariantMenu').hidden = false;
+  });
+  $('#catVariantArrow')?.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const menu = $('#catVariantMenu');
+    if (!menu) return;
+    if (!menu.hidden) { menu.hidden = true; return; }
+    renderCatVariantMenu('');
+    menu.hidden = false;
+    $('#catVariantCode')?.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#catSupplierCombo') && $('#catSupplierMenu')) $('#catSupplierMenu').hidden = true;
+    if (!e.target.closest('#catVariantCombo') && $('#catVariantMenu')) $('#catVariantMenu').hidden = true;
+  });
+
+  function extractVariantDigits(raw) {
+    const m = String(raw || '').trim().match(/^(\d{2,4})/);
+    return m ? m[1] : '';
+  }
+
+  function composeCatProductCode() {
+    const kind = $('#catKind')?.value || '';
+    const prefix = STONE_TYPE_CODE_MAP[kind] || '';
+    const rawVar = ($('#catVariantCode')?.value || '').trim();
+    const varDigits = extractVariantDigits(rawVar);
+    const seqDigits = ($('#catSeqCode')?.value || '').replace(/\D+/g, '').slice(0, 3);
+    const hint = $('#catCodeHint');
+    if (!prefix) {
+      if (hint) hint.textContent = 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
+      return;
+    }
+    const composed = `${prefix}-${varDigits}${seqDigits}`;
+    if ($('#catCode')) $('#catCode').value = composed;
+    const presetName = rawVar.replace(/^\d{2,4}\s*/, '').trim();
+    if (hint) {
+      const parts = [`${prefix} (${kind})`];
+      if (varDigits) parts.push(`${varDigits}${presetName ? ` ${presetName}` : ''}`);
+      if (seqDigits) parts.push(`#${seqDigits}`);
+      hint.textContent = `Code: ${parts.join(' · ')}`;
+    }
+  }
+
+  $('#catKind')?.addEventListener('change', () => {
+    syncCatVariantOptions($('#catKind')?.value || '');
+    composeCatProductCode();
+  });
+  $('#catVariantCode')?.addEventListener('input', composeCatProductCode);
+  $('#catSeqCode')?.addEventListener('input', composeCatProductCode);
+
+  function syncCatTagsEnabledUI(enabled) {
+    const chk = $('#catEnableTagsChk');
+    const box = $('#catTagsBox');
+    if (chk) chk.checked = Boolean(enabled);
+    if (box) box.hidden = !enabled;
+  }
+
+  $('#catEnableTagsChk')?.addEventListener('change', (e) => {
+    syncCatTagsEnabledUI(Boolean(e.target.checked));
+  });
+
+  function renderCatTagPicker() {
+    const list = $('#catSelectedTags');
+    if (!list) return;
+    if (!pendingCatTags.length) {
+      list.innerHTML = '<span class="cat-tag-empty">No tags selected yet. Pick from the 3 dropdowns above.</span>';
+      return;
+    }
+    list.innerHTML = pendingCatTags.map((tag) => (
+      `<button type="button" class="cat-tag-chip" data-cat-tag="${esc(tag)}" title="Click to remove">${esc(tag)} ×</button>`
+    )).join('');
+    list.querySelectorAll('[data-cat-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.catTag;
+        const idx = pendingCatTags.indexOf(t);
+        if (idx !== -1) pendingCatTags.splice(idx, 1);
+        renderCatTagPicker();
+      });
+    });
+  }
+
+  ['#catTagToneSel', '#catTagGeoSel', '#catTagSelSel', '#catTagTierSel'].forEach((sel) => {
+    $(sel)?.addEventListener('change', (e) => {
+      const val = (e.target.value || '').trim();
+      if (val && !pendingCatTags.includes(val)) {
+        pendingCatTags.push(val);
+        renderCatTagPicker();
+      }
+      e.target.value = '';
+    });
+  });
+
+  function addCustomCatTag() {
+    const inp = $('#catCustomTagInput');
+    const val = (inp?.value || '').trim();
+    if (!val) return;
+    if (!pendingCatTags.includes(val)) pendingCatTags.push(val);
+    if (inp) inp.value = '';
+    renderCatTagPicker();
+  }
+
+  $('#catAddTagBtn')?.addEventListener('click', addCustomCatTag);
+  $('#catCustomTagInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustomCatTag();
+    }
   });
 
   function formatCatDisplayName(it) {
@@ -3470,16 +3766,24 @@
   function resetCatAdminForm() {
     $('#catAdminForm')?.reset();
     if ($('#catEditId')) $('#catEditId').value = '';
-    if ($('#catCode')) $('#catCode').value = nextCatalogueCode();
+    if ($('#catCode')) $('#catCode').value = '';
+    if ($('#catVariantCode')) $('#catVariantCode').value = '';
+    if ($('#catSeqCode')) $('#catSeqCode').value = '';
+    if ($('#catCodeHint')) $('#catCodeHint').textContent = 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
     if ($('#catW')) $('#catW').value = '300';
     if ($('#catH')) $('#catH').value = '180';
     if ($('#catAvail')) $('#catAvail').value = 'true';
     if ($('#catSupplier')) $('#catSupplier').value = '';
+    syncCatStarUI(false);
+    syncCatVariantOptions('');
     syncCatSupplierVisUI(false);
     syncCatSlabVisUI(false);
     syncCatNameEnVisUI(true);
     syncCatNameZhVisUI(false);
     syncCatSupplierList();
+    pendingCatTags = [];
+    syncCatTagsEnabledUI(true);
+    renderCatTagPicker();
     if ($('#catSaveBtn')) $('#catSaveBtn').textContent = 'Save to Catalogue';
     if ($('#catAdminTitle')) $('#catAdminTitle').textContent = 'Add Catalogue Product';
     pendingCatPhotos = [];
@@ -3528,12 +3832,34 @@
     $('#catNameEn').value = parts[0] || '';
     $('#catNameZh').value = parts[1] || '';
     $('#catSupplier').value = it.supplier || '';
+    syncCatStarUI(Boolean(it.starred));
     syncCatSupplierVisUI(Boolean(it.supplierVisible));
     syncCatSlabVisUI(Boolean(it.hidden));
     syncCatNameEnVisUI(it.nameEnVisible !== false);
     syncCatNameZhVisUI(Boolean(it.nameZhVisible));
     $('#catKind').value = it.k || '';
-    $('#catTone').value = it.tone || '';
+    syncCatVariantOptions(it.k || '');
+    const codeMatch = String(it.code || '').match(/^SM\d{2}-(\d{4})(\d{2,3})$/i);
+    if ($('#catVariantCode')) {
+      if (codeMatch) {
+        const preset = getVariantPresetsForType(it.k || '').find((p) => p.code === codeMatch[1]);
+        $('#catVariantCode').value = preset ? `${preset.code}${preset.name ? ' ' + preset.name : ''}` : codeMatch[1];
+      } else {
+        $('#catVariantCode').value = '';
+      }
+    }
+    if ($('#catSeqCode')) $('#catSeqCode').value = codeMatch ? codeMatch[2] : '';
+    if ($('#catCodeHint')) {
+      const pfx = STONE_TYPE_CODE_MAP[it.k];
+      $('#catCodeHint').textContent = pfx
+        ? `Stone Type prefix: ${pfx} (${it.k}) · Format: ${pfx}-010201`
+        : 'Select Stone Type to set SM01–SM07 prefix (e.g. SM03-010201).';
+    }
+    pendingCatTags = Array.isArray(it.tags) && it.tags.length
+      ? [...it.tags]
+      : (it.tone ? [it.tone] : []);
+    syncCatTagsEnabledUI(pendingCatTags.length > 0);
+    renderCatTagPicker();
     $('#catW').value = it.w ? String(it.w) : '';
     $('#catH').value = it.h ? String(it.h) : '';
     $('#catAvail').value = it.isMapDraftOnly ? '' : (it.available === false ? 'false' : 'true');
@@ -3575,16 +3901,24 @@
     const catalogOnly = all.filter((it) => !it.isMapDraftOnly);
     const fromMapBtn = $('#catFilterFromMapBtn');
     if (fromMapBtn) fromMapBtn.textContent = mapDrafts.length > 0 ? `From Maps (${mapDrafts.length})` : 'From Maps';
+    const starredCount = catalogOnly.filter((it) => it.starred).length;
+    const unstarredCount = catalogOnly.length - starredCount;
+    const starBtn = $('#catFilterStarredBtn');
+    if (starBtn) starBtn.textContent = `★ Checked (${starredCount})`;
+    const unstarBtn = $('#catFilterUnstarredBtn');
+    if (unstarBtn) unstarBtn.textContent = `Unchecked (${unstarredCount})`;
     const q = ($('#catAdminSearch')?.value || '').trim().toLowerCase();
     const typeVal = ($('#catTypeFilter')?.value || 'all');
     const pool = catAdminFilter === 'from_map' ? mapDrafts : catalogOnly;
     const filtered = pool.filter((it) => {
       if (typeVal !== 'all' && it.k !== typeVal) return false;
+      if (catAdminFilter === 'starred' && !it.starred) return false;
+      if (catAdminFilter === 'unstarred' && it.starred) return false;
       if (catAdminFilter === 'custom' && !it.isOverridden) return false;
       if (catAdminFilter === 'has_sup' && !it.supplier) return false;
       if (catAdminFilter === 'hidden_slab' && !it.hidden) return false;
       if (catAdminFilter === 'hidden_factory' && !isFactoryHiddenForItem(it)) return false;
-      if (q && ![it.code, it.name, it.k, it.tone, it.supplier, it.sourceSupplierName].join(' ').toLowerCase().includes(q)) return false;
+      if (q && ![it.code, it.name, it.k, it.tone, ...(it.tags || []), it.supplier, it.sourceSupplierName].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     if (countEl) {
@@ -3613,6 +3947,7 @@
           ${coverSrc
             ? `<img src="${esc(coverSrc)}"${catImgFallbackAttr(cover)} alt="${esc(displayName)}" loading="lazy">`
             : '<div class="gal-media-empty">No photo</div>'}
+          <button type="button" class="gal-star-btn${it.starred ? ' is-starred' : ''}" data-cat-star="${esc(it.id)}" aria-pressed="${it.starred ? 'true' : 'false'}" title="${it.starred ? 'Checked (click to remove star)' : 'Unchecked (click to star)'}">${it.starred ? STAR_ON_SVG : STAR_OFF_SVG}</button>
           <span class="gal-cnt">${it.photos.length} photo${it.photos.length === 1 ? '' : 's'}</span>
           ${it.hidden ? '<span class="gal-hidden-badge">Hidden</span>' : ''}
         </div>
@@ -3620,6 +3955,7 @@
           <div class="gal-cat">${esc(displayCode)}${it.code && it.fromMap ? ' · FROM MAP' : ''}${it.isOverridden && it.isBuiltIn ? ' · EDITED' : (!it.isBuiltIn && !it.fromMap ? ' · NEW' : '')}${it.available === false ? ' · UNAVAILABLE' : ''}</div>
           <div class="gal-name" title="${esc(displayName)}">${shownName ? esc(shownName) : `<em style="color:var(--mu)">${esc(displayName)}</em>`}</div>
           <div class="gal-sub">${esc(subParts.join(' · '))}</div>
+          ${(it.tags && it.tags.length) ? `<div class="cat-card-tags">${it.tags.slice(0, 5).map((t) => `<span class="cat-card-tag">${esc(t)}</span>`).join('')}${it.tags.length > 5 ? `<span class="cat-card-tag">+${it.tags.length - 5}</span>` : ''}</div>` : ''}
           <div class="cat-admin-sup">
             <button type="button" class="cat-eye-btn${it.supplierVisible ? ' is-vis' : ''}" data-cat-eye="${esc(it.id)}" title="${it.supplierVisible ? 'Click to hide factory name' : 'Click to reveal factory name'}">${it.supplierVisible ? EYE_ON_SVG : EYE_OFF_SVG}</button>
             <span>Factory: ${it.supplierVisible ? (facName ? esc(facName) : '<em>Not set</em>') : `<em>Hidden${facHidden && facName ? ' (Factory hidden)' : ''}</em>`}</span>
@@ -3634,6 +3970,17 @@
         </div>
       </div>`;
     }).join('');
+
+    list.querySelectorAll('[data-cat-star]').forEach((b) => {
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const it = getMergedCatalogue().find((x) => x.id === b.dataset.catStar);
+        if (!it) return;
+        const nextStar = !it.starred;
+        const updated = normCatalogueRow({ ...it, starred: nextStar, isMapDraftOnly: false });
+        await upsertCatalogueItem(updated, nextStar ? 'Marked as checked ★ (internal only).' : 'Star removed.');
+      });
+    });
 
     list.querySelectorAll('[data-cat-lb]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -3726,12 +4073,26 @@
 
     const editId = $('#catEditId').value;
     const existing = editId ? getMergedCatalogue().find((x) => x.id === editId) : null;
+    const stoneKind = $('#catKind').value || '';
+    if ($('#catSaveVariantChk')?.checked && stoneKind) {
+      const rawVar = ($('#catVariantCode')?.value || '').trim();
+      const varCode = extractVariantDigits(rawVar);
+      if (varCode) {
+        const varLabel = rawVar.replace(/^\d{2,4}\s*/, '').trim() || en;
+        saveCustomVariant(stoneKind, varCode, varLabel);
+      }
+    }
+    const tagsEnabled = $('#catEnableTagsChk') ? $('#catEnableTagsChk').checked : true;
+    const finalTags = tagsEnabled ? [...pendingCatTags] : [];
+    const derivedTone = finalTags.find((t) => PDF_TAG_GROUPS.tone.includes(t)) || '';
     const item = normCatalogueRow({
       id: editId || ('cat-' + Date.now()),
       code,
       name: zh ? `${en} | ${zh}` : en,
-      k: $('#catKind').value || '',
-      tone: $('#catTone').value || '',
+      k: stoneKind,
+      tone: derivedTone,
+      tags: finalTags,
+      starred: $('#catStarred')?.value === '1',
       w: parseInt($('#catW').value, 10) || 0,
       h: parseInt($('#catH').value, 10) || 0,
       available: $('#catAvail').value !== 'false',
