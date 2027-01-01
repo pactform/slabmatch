@@ -185,68 +185,102 @@ function getSlabSearchIndex(s) {
   return cached;
 }
 
+const SEARCH_SYNONYMS = {
+  grey: ['gray', 'grey', 'silver'],
+  gray: ['grey', 'gray', 'silver'],
+  black: ['dark', 'nero', 'obsidian', 'charcoal'],
+  dark: ['black', 'nero', 'obsidian'],
+  beige: ['warm', 'cream', 'ivory', 'champagne', 'sand'],
+  cream: ['warm', 'beige', 'ivory', 'white'],
+  ivory: ['warm', 'cream', 'beige', 'white'],
+  brown: ['warm', 'coffee', 'bronze', 'amber'],
+  gold: ['warm', 'golden', 'yellow', 'calacatta'],
+  jade: ['jadeite', 'emerald', 'green'],
+  jadeite: ['jade', 'emerald', 'green'],
+  rose: ['pink', 'fendi'],
+  pink: ['rose', 'fendi'],
+  violet: ['purple', 'bulgari', 'lavender'],
+  purple: ['violet', 'bulgari', 'lavender'],
+  rough: ['unfinished'],
+  unfinished: ['rough'],
+};
+
+const QUICK_SEARCH_CHIPS = [
+  'White',
+  'Dark',
+  'Green',
+  'Warm',
+  'Pandora',
+  'Fendi White',
+  'Snow Mountain Blue',
+  'Calacatta',
+  'Prada Green',
+  'Bulgari',
+  'Blue Jade',
+];
+
+function scoreSingleToken(idx, tok) {
+  let tokScore = 0;
+  if (/^\d+$/.test(tok)) {
+    const nKey = String(parseInt(tok, 10));
+    if (idx.numSet.has(nKey)) return 95;
+    for (let j = 0; j < idx.words.length; j++) {
+      if (idx.words[j].startsWith(tok)) return 55;
+    }
+    return 0;
+  }
+  for (let j = 0; j < idx.nameWords.length; j++) {
+    const w = idx.nameWords[j];
+    if (w === tok) {
+      tokScore = Math.max(tokScore, 110);
+      break;
+    }
+    if (w.startsWith(tok)) tokScore = Math.max(tokScore, 80);
+  }
+  if (!tokScore) {
+    for (let j = 0; j < idx.words.length; j++) {
+      const w = idx.words[j];
+      if (w === tok) {
+        tokScore = Math.max(tokScore, 85);
+        break;
+      }
+      if (w.startsWith(tok)) tokScore = Math.max(tokScore, 60);
+    }
+  }
+  if (!tokScore && idx.codeCompact && idx.codeCompact.includes(tok)) tokScore = 75;
+  if (!tokScore && idx.nameNorm.includes(tok)) tokScore = 55;
+  if (!tokScore && idx.fullNorm.includes(tok)) tokScore = 40;
+  if (!tokScore && /^[a-z]{4,}$/.test(tok)) {
+    const maxDist = tok.length >= 7 ? 2 : 1;
+    for (let j = 0; j < idx.words.length; j++) {
+      const w = idx.words[j];
+      if (!/^[a-z]+$/.test(w) || w.length < 3) continue;
+      const d = levenshteinBounded(tok, w, maxDist);
+      if (d <= maxDist) {
+        tokScore = Math.max(tokScore, 28 - d * 6);
+        break;
+      }
+      if (w.length > tok.length) {
+        const dp = levenshteinBounded(tok, w.slice(0, tok.length), 1);
+        if (dp <= 1) tokScore = Math.max(tokScore, 20);
+      }
+    }
+  }
+  return tokScore;
+}
+
 function scoreIndexMatch(idx, qs) {
   if (!qs.tokens.length) return 1;
   let score = 0;
   for (let i = 0; i < qs.tokens.length; i++) {
     const tok = qs.tokens[i];
-    let tokScore = 0;
-    if (/^\d+$/.test(tok)) {
-      const nKey = String(parseInt(tok, 10));
-      if (idx.numSet.has(nKey)) {
-        tokScore = 95;
-      } else {
-        for (let j = 0; j < idx.words.length; j++) {
-          if (idx.words[j].startsWith(tok)) {
-            tokScore = 55;
-            break;
-          }
-        }
-      }
-    } else {
-      for (let j = 0; j < idx.nameWords.length; j++) {
-        const w = idx.nameWords[j];
-        if (w === tok) {
-          tokScore = Math.max(tokScore, 110);
-          break;
-        }
-        if (w.startsWith(tok)) tokScore = Math.max(tokScore, 80);
-      }
-      if (!tokScore) {
-        for (let j = 0; j < idx.words.length; j++) {
-          const w = idx.words[j];
-          if (w === tok) {
-            tokScore = Math.max(tokScore, 85);
-            break;
-          }
-          if (w.startsWith(tok)) tokScore = Math.max(tokScore, 60);
-        }
-      }
-      if (!tokScore && idx.codeCompact && idx.codeCompact.includes(tok)) {
-        tokScore = 75;
-      }
-      if (!tokScore && idx.nameNorm.includes(tok)) {
-        tokScore = 55;
-      }
-      if (!tokScore && idx.fullNorm.includes(tok)) {
-        tokScore = 40;
-      }
-      if (!tokScore && /^[a-z]{4,}$/.test(tok)) {
-        const maxDist = tok.length >= 7 ? 2 : 1;
-        for (let j = 0; j < idx.words.length; j++) {
-          const w = idx.words[j];
-          if (!/^[a-z]+$/.test(w) || w.length < 3) continue;
-          const d = levenshteinBounded(tok, w, maxDist);
-          if (d <= maxDist) {
-            tokScore = Math.max(tokScore, 28 - d * 6);
-            break;
-          }
-          if (w.length > tok.length) {
-            const dp = levenshteinBounded(tok, w.slice(0, tok.length), 1);
-            if (dp <= 1) {
-              tokScore = Math.max(tokScore, 20);
-            }
-          }
+    let tokScore = scoreSingleToken(idx, tok);
+    if (!tokScore && SEARCH_SYNONYMS[tok]) {
+      const syns = SEARCH_SYNONYMS[tok];
+      for (let k = 0; k < syns.length; k++) {
+        const sScore = scoreSingleToken(idx, syns[k]);
+        if (sScore > 0) {
+          tokScore = Math.max(tokScore, Math.round(sScore * 0.65));
         }
       }
     }
@@ -268,35 +302,75 @@ function getBaseStoneName(n) {
   return String(n || '').replace(/\s*#\d+\s*$/, '').trim();
 }
 
+function getSeriesStoneName(n) {
+  return getBaseStoneName(n)
+    .replace(/\s*\((?:rough|unfinished|small|narrow|joined)[^)]*\)\s*$/i, '')
+    .replace(/\s*[-–—]\s*(?:small\s+)?(?:unfinished|rough|narrow|joined)\s*slabs?\s*$/i, '')
+    .replace(/\s+small\s+slab\s*$/i, '')
+    .replace(/\s+\d+$/, '')
+    .trim();
+}
+
 function getStoneFamilies() {
   const sig = `${allProducts.length}|${allProducts[0]?.c || ''}|${allProducts[allProducts.length - 1]?.c || ''}`;
   if (cachedFamilies && cachedFamiliesSig === sig) return cachedFamilies;
   const map = new Map();
   for (let i = 0; i < allProducts.length; i++) {
     const s = allProducts[i];
-    const baseName = getBaseStoneName(s.n) || s.n || s.c;
-    const key = s.album || baseName.toLowerCase();
+    const seriesName = getSeriesStoneName(s.n) || getBaseStoneName(s.n) || s.n || s.c;
+    const key = seriesName.toLowerCase();
     let fam = map.get(key);
     if (!fam) {
-      const g = getStoneGuide(s);
-      const guideText = g ? `${g.trade || ''} ${(g.aliases || []).join(' ')} ${g.geo || ''}` : '';
-      const extra = `${getBaseStoneName(s.rawName || '')} ${s.k || ''} ${s.tone || ''} ${s.origin || ''} ${guideText}`;
       fam = {
         key,
-        name: baseName,
-        code: s.album || s.c || '',
+        name: seriesName,
+        codes: new Set(),
         kind: s.k || '',
         count: 0,
         sample: s,
-        idx: buildSearchIndex(baseName, extra, s.album || s.c || '', s.album || ''),
+        extraParts: new Set(),
       };
       map.set(key, fam);
     }
     fam.count++;
+    if (s.album) fam.codes.add(s.album);
+    else if (s.c) fam.codes.add(s.c);
+    if (s.rawName) fam.extraParts.add(getBaseStoneName(s.rawName));
+    if (s.k) fam.extraParts.add(s.k);
+    if (s.tone) fam.extraParts.add(s.tone);
+    if (s.origin) fam.extraParts.add(s.origin);
+    const g = getStoneGuide(s);
+    if (g) {
+      if (g.trade) fam.extraParts.add(g.trade);
+      if (g.aliases?.length) fam.extraParts.add(g.aliases.join(' '));
+      if (g.geo) fam.extraParts.add(g.geo);
+    }
   }
-  cachedFamilies = Array.from(map.values());
+  cachedFamilies = Array.from(map.values()).map((fam) => {
+    const codeList = Array.from(fam.codes);
+    const codeDisplay =
+      codeList.length > 1 ? `${codeList[0]} +${codeList.length - 1}` : codeList[0] || '';
+    const extra = `${Array.from(fam.extraParts).join(' ')} ${codeList.join(' ')}`;
+    return {
+      key: fam.key,
+      name: fam.name,
+      code: codeDisplay,
+      kind: fam.kind,
+      count: fam.count,
+      sample: fam.sample,
+      idx: buildSearchIndex(fam.name, extra, codeList[0] || '', codeList[0] || ''),
+    };
+  });
+  cachedFamilies.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   cachedFamiliesSig = sig;
   return cachedFamilies;
+}
+
+function syncSearchClearBtn() {
+  const qEl = $('#q');
+  const clearBtn = $('#catSearchClear');
+  if (!clearBtn || !qEl) return;
+  clearBtn.hidden = !qEl.value.length;
 }
 
 function closeSearchSuggestions() {
@@ -330,6 +404,7 @@ function pickSuggestion(val) {
     qEl.value = val;
     qEl.blur();
   }
+  syncSearchClearBtn();
   closeSearchSuggestions();
   renderInv();
 }
@@ -337,12 +412,31 @@ function pickSuggestion(val) {
 function renderSearchSuggestions() {
   const sug = $('#catSearchSug');
   const qEl = $('#q');
-  if (!sug || !qEl) return;
+  if (!sug || !qEl || !catalogueLoaded) return;
   const raw = qEl.value.trim();
-  if (!raw || !catalogueLoaded) {
-    closeSearchSuggestions();
+  const families = getStoneFamilies();
+
+  // Zero-typing browse mode when search box is focused & empty
+  if (!raw) {
+    const chipsHtml = QUICK_SEARCH_CHIPS.map(
+      (label) => `<button type="button" class="cat-sug-chip" data-sug-val="${esc(label)}">${esc(label)}</button>`
+    ).join('');
+    const listHtml = families
+      .map(
+        (fam, idx) =>
+          `<button type="button" class="cat-sug-item" role="option" aria-selected="false" data-sug-val="${esc(fam.name)}" data-sug-idx="${idx}"><span class="cat-sug-swatch ${stoneBgClass(fam.sample)}"${stoneBgStyle(fam.sample)} aria-hidden="true"></span><span class="cat-sug-body"><span class="cat-sug-name">${esc(fam.name)}</span><span class="cat-sug-meta">${esc(fam.code ? `${fam.kind} · ${fam.code}` : fam.kind)}</span></span><span class="cat-sug-count">${esc(fam.count === 1 ? '1 slab' : `${fam.count} slabs`)}</span></button>`
+      )
+      .join('');
+    sug.innerHTML =
+      `<div class="cat-sug-quick"><p class="cat-sug-head">Quick picks</p><div class="cat-sug-chips">${chipsHtml}</div></div>` +
+      `<p class="cat-sug-head cat-sug-head-list">All stones (${families.length})</p>` +
+      listHtml;
+    sug.hidden = false;
+    qEl.setAttribute('aria-expanded', 'true');
+    sugActiveIdx = -1;
     return;
   }
+
   const qs = parseSearchQuery(raw);
   if (!qs.tokens.length) {
     closeSearchSuggestions();
@@ -377,8 +471,7 @@ function renderSearchSuggestions() {
     }
   }
 
-  // Score stone families (all ~159 albums)
-  const families = getStoneFamilies();
+  // Score deduplicated stone series
   const famHits = [];
   for (let i = 0; i < families.length; i++) {
     const fam = families[i];
@@ -387,7 +480,7 @@ function renderSearchSuggestions() {
   }
   famHits.sort((a, b) => b.sc - a.sc || a.i - b.i);
 
-  const maxTotal = 8;
+  const maxTotal = 10;
   for (let i = 0; i < famHits.length && results.length < maxTotal; i++) {
     const { fam } = famHits[i];
     if (seenVals.has(fam.name.toLowerCase())) continue;
@@ -549,6 +642,7 @@ export function resetInvFilters() {
   invFilter.size = 'all';
   const qEl = $('#q');
   if (qEl) qEl.value = '';
+  syncSearchClearBtn();
   closeSearchSuggestions();
   $$('.cat-chip').forEach((b) => b.classList.toggle('is-active', b.dataset.filterVal === 'all'));
   renderInv();
@@ -825,20 +919,21 @@ export function initCatalogueListeners() {
   const qEl = $('#q');
   const sugEl = $('#catSearchSug');
   const searchBox = $('#catSearchBox');
+  const clearBtn = $('#catSearchClear');
   if (qEl) {
+    syncSearchClearBtn();
     qEl.oninput = () => {
+      syncSearchClearBtn();
       renderInv();
       renderSearchSuggestions();
     };
     qEl.addEventListener('focus', () => {
-      if (qEl.value.trim()) {
-        if (!catalogueLoaded) {
-          ensureCatalogueData().then(() => {
-            if (document.activeElement === qEl) renderSearchSuggestions();
-          });
-        } else {
-          renderSearchSuggestions();
-        }
+      if (!catalogueLoaded) {
+        ensureCatalogueData().then(() => {
+          if (document.activeElement === qEl) renderSearchSuggestions();
+        });
+      } else {
+        renderSearchSuggestions();
       }
     });
     qEl.addEventListener('keydown', (e) => {
@@ -867,12 +962,22 @@ export function initCatalogueListeners() {
       }
     });
   }
+  if (clearBtn && qEl) {
+    clearBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    clearBtn.addEventListener('click', () => {
+      qEl.value = '';
+      syncSearchClearBtn();
+      renderInv();
+      qEl.focus();
+      renderSearchSuggestions();
+    });
+  }
   if (sugEl) {
     sugEl.addEventListener('mousedown', (e) => {
-      if (e.target.closest('.cat-sug-item')) e.preventDefault();
+      if (e.target.closest('[data-sug-val]')) e.preventDefault();
     });
     sugEl.addEventListener('click', (e) => {
-      const item = e.target.closest('.cat-sug-item');
+      const item = e.target.closest('[data-sug-val]');
       if (!item) return;
       pickSuggestion(item.dataset.sugVal || '');
     });
