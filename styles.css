@@ -2807,6 +2807,98 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){
 #q::placeholder{color:#6f6c65}
 .cat-top-right input:focus,
 #q:focus{outline:none;border-bottom-color:#f5f2eb;background:transparent}
+.cat-topbar{
+  position:relative;
+  z-index:45;
+}
+.cat-search-box{
+  position:relative;
+  flex:none;
+  z-index:50;
+}
+.cat-sug{
+  position:absolute;
+  top:calc(100% + 6px);
+  right:0;
+  left:auto;
+  width:min(360px,calc(100vw - 36px));
+  max-height:min(360px,52vh);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  color-scheme:dark;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.22) #0d0d0c;
+  background:#0d0d0c;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 18px 44px rgba(0,0,0,.72);
+  z-index:60;
+}
+.cat-sug[hidden]{display:none}
+.cat-sug-item{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:10px 12px;
+  min-height:48px;
+  background:transparent;
+  border:0;
+  border-bottom:1px solid rgba(255,255,255,.06);
+  border-radius:0;
+  color:#f5f2eb;
+  text-align:left;
+  cursor:pointer;
+  transition:background-color .14s ease,color .14s ease;
+}
+.cat-sug-item:last-child{border-bottom:0}
+.cat-sug-item:hover,
+.cat-sug-item.is-active{
+  background:rgba(255,255,255,.07);
+}
+.cat-sug-item:hover .cat-sug-name,
+.cat-sug-item.is-active .cat-sug-name{
+  color:var(--gold);
+}
+.cat-sug-swatch{
+  width:34px;
+  height:34px;
+  flex:none;
+  background-color:#181816;
+  border:1px solid rgba(255,255,255,.1);
+}
+.cat-sug-body{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.cat-sug-name{
+  font-size:13px;
+  font-weight:500;
+  line-height:1.25;
+  color:#f5f2eb;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  transition:color .14s ease;
+}
+.cat-sug-meta{
+  font-size:10.5px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:#858178;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cat-sug-count{
+  flex:none;
+  font-size:11px;
+  color:#9c988f;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
 .cat-filter-btn{
   height:36px;
   min-height:36px;
@@ -3005,6 +3097,10 @@ main.wrap:has(#inventory.on),main.wrap:has(#results.on){
   #invGrid .cat-card-meta{font-size:10px;color:rgba(245,244,240,.78)}
   .cat-order-opt{padding:7px 9px;font-size:10px}
   .cat-filter-panel{padding:16px}
+  .cat-top-right{flex-wrap:wrap;gap:12px 16px}
+  .cat-search-box{flex:1 1 100%;width:100%}
+  .cat-search-box #q{width:100%;font-size:16px}
+  .cat-sug{left:0;right:0;width:100%;max-height:46vh}
 }
 
 /* 8. Photo Review & Cropper (#review) — Synced with #results Minimalism */
